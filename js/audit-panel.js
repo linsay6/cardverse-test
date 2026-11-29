@@ -967,7 +967,7 @@ const AuditPanelModule = {
     batchBar.appendChild(allCheck);
     batchBar.appendChild(dedupBtn);
     batchBar.appendChild(moveWrap);
-    batchBar.appendChild(newCatBtn);
+    batchBar.appendChild(manageCatBtn);
 
     const listWrap = document.createElement("div");
     listWrap.style.cssText = `
