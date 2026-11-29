@@ -41,22 +41,13 @@ const AuditPanelModule = {
       this.updateFloatBallStyle();
     });
            const self = this;
-      EventBus.on("my-audit-data-updated", () => {
+         EventBus.on("my-audit-data-updated", () => {
       // 弹窗面板存在则刷新弹窗页面
       if (window.AuditPanelModule.panelEl) {
         window.AuditPanelModule.render(window.AuditPanelModule.panelEl.firstElementChild);
       }
-      // 直接从全局模块拿badgeEl，彻底不依赖回调内this
-      const badgeEl = window.AuditPanelModule.badgeEl;
-      if(badgeEl){
-        const count = window.AuditCardModule.pendingApply.length;
-        if(count <= 0){
-          badgeEl.style.display = "none";
-        }else{
-          badgeEl.style.display = "flex";
-          badgeEl.innerText = count > 99 ? "99+" : String(count);
-        }
-      }
+      // ✅ 直接调用自身的更新角标方法，确保同步更新
+      this.updateBadge();
     });
     this.initFloatBall();
   },
