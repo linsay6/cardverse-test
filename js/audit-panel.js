@@ -36,17 +36,27 @@ const AuditPanelModule = {
       this.updateFloatBallStyle();
     });
            const self = this;
-    EventBus.on("my-audit-data-updated", () => {
-      if (self.panelEl) self.render(self.panelEl.firstElementChild);
-      // 强制刷新悬浮球角标，不受this指向影响
-      if (self.updateBadge) {
-        self.updateBadge.call(self);
+        EventBus.on("my-audit-data-updated", () => {
+      // 弹窗面板存在则刷新弹窗页面
+      if (this.panelEl) {
+        this.render(this.panelEl.firstElementChild);
+      }
+      // ---------------- 直接在这里执行角标更新，不调用模块方法，避免this丢失 ----------------
+      const badgeEl = this.badgeEl;
+      if(badgeEl){
+        const count = window.AuditCardModule.pendingApply.length;
+        if(count <= 0){
+          badgeEl.style.display = "none";
+        }else{
+          badgeEl.style.display = "flex";
+          badgeEl.innerText = count > 99 ? "99+" : String(count);
+        }
       }
     });
     this.initFloatBall();
   },
   // ✅提升为顶层正式方法，不再在initFloatBall内部动态定义
-  updateBadge() {
+    updateBadge() {
     if(!this.badgeEl) return;
     const count = AuditCardModule.pendingApply.length;
     if(count <= 0){
@@ -120,8 +130,8 @@ const AuditPanelModule = {
     document.body.appendChild(wrapper);
     this.floatBallEl = wrapper;
     this.ballInner = ball;
-        this.badgeEl = badge;
-    // DOM创建完毕，强制初始化角标
+    this.badgeEl = badge;
+    // DOM创建完成初始化角标
     if(this.updateBadge){
        this.updateBadge.call(this);
     }
