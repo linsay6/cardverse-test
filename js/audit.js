@@ -122,7 +122,7 @@ system: {
     }
   },
       saveToStorage() {
-    localStorage.setItem("mochi_audit_v2", JSON.stringify({
+        localStorage.setItem("mochi_audit_v2", JSON.stringify({
       customCards: this.cardGroups.custom.list,
       customSubgroups: this.cardGroups.custom.subgroups,
       systemSubgroups: this.cardGroups.system.subgroups,
@@ -132,7 +132,7 @@ system: {
       auditConfig: this.auditConfig,
       hasImportOriginPresetCards: this.hasImportOriginPresetCards
     }));
-    EventBus.emit("my‑audit‑data‑updated", { pendingCount: this.pendingApply.length });
+    EventBus.emit("my-audit-data-updated", { pendingCount: this.pendingApply.length });
   },
 
   // ========== 分类操作API ==========
