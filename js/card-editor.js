@@ -593,7 +593,7 @@ export const CardEditorModule = {
         batchBar.appendChild(allCheck);
         batchBar.appendChild(dedupBtn);
         batchBar.appendChild(moveWrap);
-        batchBar.appendChild(newCatBtn);
+        batchBar.appendChild(manageCatBtn);
 
         const listWrap = document.createElement("div");
         listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;`;
