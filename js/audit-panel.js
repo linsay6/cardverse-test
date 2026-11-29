@@ -36,13 +36,13 @@ const AuditPanelModule = {
       this.updateFloatBallStyle();
     });
            const self = this;
-        EventBus.on("my-audit-data-updated", () => {
+      EventBus.on("my-audit-data-updated", () => {
       // 弹窗面板存在则刷新弹窗页面
-      if (this.panelEl) {
-        this.render(this.panelEl.firstElementChild);
+      if (window.AuditPanelModule.panelEl) {
+        window.AuditPanelModule.render(window.AuditPanelModule.panelEl.firstElementChild);
       }
-      // ---------------- 直接在这里执行角标更新，不调用模块方法，避免this丢失 ----------------
-      const badgeEl = this.badgeEl;
+      // 直接从全局模块拿badgeEl，彻底不依赖回调内this
+      const badgeEl = window.AuditPanelModule.badgeEl;
       if(badgeEl){
         const count = window.AuditCardModule.pendingApply.length;
         if(count <= 0){
