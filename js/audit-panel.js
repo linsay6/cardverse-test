@@ -35,10 +35,13 @@ const AuditPanelModule = {
       if (this.panelEl) this.render(this.panelEl.firstElementChild);
       this.updateFloatBallStyle();
     });
-        EventBus.on("my-audit-data-updated", () => {
-      if (this.panelEl) this.render(this.panelEl.firstElementChild);
-      // 角标更新，只在这里注册一次，不在initFloatBall内部重复注册
-      this.updateBadge?.();
+           const self = this;
+    EventBus.on("my-audit-data-updated", () => {
+      if (self.panelEl) self.render(self.panelEl.firstElementChild);
+      // 强制刷新悬浮球角标，不受this指向影响
+      if (self.updateBadge) {
+        self.updateBadge.call(self);
+      }
     });
     this.initFloatBall();
   },
@@ -117,9 +120,11 @@ const AuditPanelModule = {
     document.body.appendChild(wrapper);
     this.floatBallEl = wrapper;
     this.ballInner = ball;
-    this.badgeEl = badge;
-    // 初始化角标
-    this.updateBadge();
+        this.badgeEl = badge;
+    // DOM创建完毕，强制初始化角标
+    if(this.updateBadge){
+       this.updateBadge.call(this);
+    }
     // 读取配置，0是合法值，仅null/undefined用默认
     let currentX = (cfg.posX === null || cfg.posX === undefined) ? 50 : cfg.posX;
     let currentY = (cfg.posY === null || cfg.posY === undefined) ? 80 : cfg.posY;
