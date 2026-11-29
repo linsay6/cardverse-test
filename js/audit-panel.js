@@ -9,6 +9,11 @@ const ACTION_META = {
   restore:  { label: "恢复", color: "#af52de" }
 };
 
+// ✅ 新增 SVG 图标
+const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+const SVG_EYE_CLOSED = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+const SVG_SEND = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`;
+
 const AuditPanelModule = {
   panelEl: null,
   activeTab: "pending",
@@ -835,28 +840,19 @@ const AuditPanelModule = {
     allCheck.appendChild(allCheckInput);
     allCheck.appendChild(document.createTextNode("全选"));
 
-        const dedupBtn = document.createElement("button");
+             const dedupBtn = document.createElement("button");
     dedupBtn.textContent = "一键去重";
     dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
     dedupBtn.onclick = () => {
-      // ⚠️注意：M.deduplicateCategory模块内部逻辑，如果它内部跳过isDisabled=true卡片，则禁用卡片不会去重；需要修改AuditCardModule模块源码，去掉对isDisabled过滤
-      // 去重逻辑修改点（AuditCardModule内部deduplicateCategory）：遍历cat.cards全部，不要filter(!c.isDisabled)
-      if(categories.length === 0){
-        Toast.show("暂无分类");
-        return;
-      }
-      // 弹窗选择要去重的分类，修复原代码永远只操作第一个分类的bug
+      if(categories.length === 0){ Toast.show("暂无分类"); return; }
       const catNameList = categories.map((c,idx)=>`${idx}: ${c.name}`).join("\n");
       const inputVal = prompt(`选择需要去重的分类序号:\n${catNameList}`,"0");
       if(inputVal === null) return;
       const selIdx = Number(inputVal);
-      if(Number.isNaN(selIdx) || selIdx < 0 || selIdx >= categories.length){
-        Toast.show("输入序号无效");
-        return;
-      }
+      if(Number.isNaN(selIdx) || selIdx < 0 || selIdx >= categories.length){ Toast.show("输入序号无效"); return; }
       const targetCat = categories[selIdx];
       const count = M.deduplicateCategory(targetCat.id);
-      Toast.show(`去重完成【${targetCat.name}】，剩余 ${count} 张\n⚠️禁用字卡是否参与取决于模块内部逻辑`);
+      Toast.show(`去重完成【${targetCat.name}】，剩余 ${count} 张`);
       this.renderCardLib(body);
     };
 
@@ -864,10 +860,7 @@ const AuditPanelModule = {
     moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
     const moveSel = document.createElement("select");
     categories.forEach(c => {
-      const opt = document.createElement("option");
-      opt.value = c.id;
-      opt.textContent = c.name;
-      moveSel.appendChild(opt);
+      const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; moveSel.appendChild(opt);
     });
     moveSel.style.fontSize = "11px";
     const moveBtn = document.createElement("button");
@@ -879,9 +872,7 @@ const AuditPanelModule = {
       if(!selArr.length){Toast.show("请勾选字卡");return;}
       selArr.forEach(cardId=>{
         const info = allCards.find(x=>x.id===cardId);
-        if(info && info.categoryId !== targetCat){
-          M.moveCard(cardId, info.categoryId, targetCat);
-        }
+        if(info && info.categoryId !== targetCat){ M.moveCard(cardId, info.categoryId, targetCat); }
       });
       this._selectedCards.clear();
       Toast.show(`已批量转移${selArr.length}张`);
@@ -890,21 +881,16 @@ const AuditPanelModule = {
     moveWrap.appendChild(moveSel);
     moveWrap.appendChild(moveBtn);
 
-    const newCatBtn = document.createElement("button");
-    newCatBtn.textContent = "+ 新建分类";
-    newCatBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
-    newCatBtn.onclick = () => {
-      const name = prompt("输入分类名称");
-      if (!name) return;
-      M.addCategory(name.trim());
-      Toast.show("分类已创建");
-      this.renderCardLib(body);
-    };
+    // ✅ 新增管理分组按钮，替换原来的新建分类
+    const manageGroupBtn = document.createElement("button");
+    manageGroupBtn.innerHTML = "⚙ 管理分组";
+    manageGroupBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
+    manageGroupBtn.onclick = () => this.showManageGroupsModal(body);
 
     batchBar.appendChild(allCheck);
     batchBar.appendChild(dedupBtn);
     batchBar.appendChild(moveWrap);
-    batchBar.appendChild(newCatBtn);
+    batchBar.appendChild(manageGroupBtn);
 
     const listWrap = document.createElement("div");
     listWrap.style.cssText = `
@@ -971,30 +957,25 @@ const AuditPanelModule = {
         catName.style.flex = "1";
 
         //=====【整组状态切换按钮：自动切换整组禁用 / 整组启用】=====
-        const groupToggleBtn = document.createElement("button");
+               const groupToggleBtn = document.createElement("button");
         const allCardDisabled = cat.cards.length > 0 && cat.cards.every(c => c.isDisabled);
+        // ✅ 改为小眼睛
+        groupToggleBtn.innerHTML = allCardDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+        groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (allCardDisabled ? "color:#999;" : "color:var(--color-main);");
         if(allCardDisabled){
-          groupToggleBtn.textContent = "整组启用";
-          groupToggleBtn.style = "padding:2px 5px;border:1px solid var(--color-main);border-radius:4px;background:var(--color-bg);color:var(--color-main);font-size:10px;cursor:pointer;";
           groupToggleBtn.onclick = ()=>{
-            cat.cards.forEach(card=>{
-              M.updateCard(cat.id, card.id, {isDisabled:false, disabledBy:null});
-            });
+            cat.cards.forEach(card=>{ M.updateCard(cat.id, card.id, {isDisabled:false, disabledBy:null}); });
             Toast.show(`已将「${cat.name}」全部字卡设置为启用`);
             this.renderCardLib(body);
           };
         }else{
-          groupToggleBtn.textContent = "整组禁用";
-          groupToggleBtn.style = "padding:2px 5px;border:1px solid #ff9500;border-radius:4px;background:var(--color-bg);color:#ff9500;font-size:10px;cursor:pointer;";
           groupToggleBtn.onclick = ()=>{
             const myNick = M.getMyNick();
-            cat.cards.forEach(card=>{
-              M.updateCard(cat.id, card.id, {isDisabled:true, disabledBy: myNick});
-            });
+            cat.cards.forEach(card=>{ M.updateCard(cat.id, card.id, {isDisabled:true, disabledBy: myNick}); });
             Toast.show(`已将「${cat.name}」全部字卡设置为禁用`);
             this.renderCardLib(body);
           };
-        };
+        }
 
         const upBtn = document.createElement("button");
         upBtn.textContent = "↑";
@@ -1096,9 +1077,9 @@ const AuditPanelModule = {
               const ops = document.createElement("div");
               ops.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;";
 
-              const sendBtn = document.createElement("button");
-              sendBtn.textContent = "发送";
-              sendBtn.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
+                const sendBtn = document.createElement("button");
+              sendBtn.innerHTML = SVG_SEND; // ✅ 小飞机
+              sendBtn.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
               sendBtn.onclick = () => {
                 if (M.sendCardToChat(card)) Toast.show("已发送到聊天");
               };
@@ -1114,9 +1095,10 @@ const AuditPanelModule = {
                 }
               };
 
-              const toggleDisableBtn = document.createElement("button");
-              toggleDisableBtn.textContent = card.isDisabled ? "启用" : "禁用";
-              toggleDisableBtn.style.cssText = "padding:3px 6px;border:1px solid " + (card.isDisabled ? "var(--color-main)" : "#ff9500") + ";border-radius:4px;background:var(--color-bg);color:" + (card.isDisabled ? "var(--color-main)" : "#ff9500") + ";font-size:11px;cursor:pointer;";
+               const toggleDisableBtn = document.createElement("button");
+              // ✅ 改为小眼睛
+              toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+              toggleDisableBtn.style.cssText = "padding:4px 6px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;" + (card.isDisabled ? "color:#999;" : "color:var(--color-main);");
               toggleDisableBtn.onclick = () => {
                 if (card.isDisabled) {
                   M.updateCard(cat.id, card.id, { isDisabled: false, disabledBy: null });
@@ -1159,8 +1141,111 @@ const AuditPanelModule = {
     body.appendChild(listWrap);
   },
 
+    // ✅ 新增管理分组模态框（在 showTransferModal 之前插入）
+  showManageGroupsModal(body) {
+    const M = AuditCardModule;
+    const mask = document.createElement("div");
+    mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100002;";
+    const modal = document.createElement("div");
+    modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:85%;max-width:400px;max-height:80vh;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:flex;flex-direction:column;";
+    
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;";
+    header.innerHTML = `<div style="font-weight:bold;font-size:15px;color:var(--color-text);">管理分组</div>`;
+    const closeBtn = document.createElement("button");
+    closeBtn.innerHTML = "×";
+    closeBtn.style.cssText = "border:none;background:none;font-size:20px;cursor:pointer;color:var(--color-text-2);";
+    closeBtn.onclick = () => mask.remove();
+    header.appendChild(closeBtn);
+    modal.appendChild(header);
+
+    // 列表
+    const listContainer = document.createElement("div");
+    listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:16px;";
+    
+    const renderGroupList = () => {
+      listContainer.innerHTML = "";
+      const cats = M.getAuditCategories();
+      cats.forEach(c => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--color-border);";
+        row.innerHTML = `<span style="font-size:13px;color:var(--color-text);">${c.name}</span>`;
+        const btnWrap = document.createElement("div");
+        btnWrap.style.cssText = "display:flex;gap:6px;";
+        
+        const renameBtn = document.createElement("button");
+        renameBtn.textContent = "改名";
+        renameBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+        renameBtn.onclick = () => {
+          const newName = prompt("输入新的分组名称", c.name);
+          if (newName && newName.trim()) {
+            M.renameCategory(c.id, newName.trim());
+            renderGroupList();
+            if (this.panelEl) this.render(this.panelEl.firstElementChild);
+          }
+        };
+
+        const delBtn = document.createElement("button");
+        delBtn.textContent = "删除";
+        delBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid #ff3b30;color:#ff3b30;background:transparent;border-radius:4px;cursor:pointer;";
+        delBtn.onclick = () => {
+          if (cats.length <= 1) {
+            Toast.show("至少保留一个分组");
+            return;
+          }
+          if (c.cards.length > 0) {
+            mask.remove();
+            this.showTransferModal(c, cats, body, () => {
+              renderGroupList();
+              if (this.panelEl) this.render(this.panelEl.firstElementChild);
+            });
+          } else {
+            if (confirm(`确定删除空分组「${c.name}」？`)) {
+              M.deleteCategory(c.id, null);
+              renderGroupList();
+              if (this.panelEl) this.render(this.panelEl.firstElementChild);
+            }
+          }
+        };
+
+        btnWrap.appendChild(renameBtn);
+        btnWrap.appendChild(delBtn);
+        row.appendChild(btnWrap);
+        listContainer.appendChild(row);
+      });
+    };
+    renderGroupList();
+    modal.appendChild(listContainer);
+
+    // 新增分组
+    const addWrap = document.createElement("div");
+    addWrap.style.cssText = "display:flex;gap:8px;margin-top:10px;";
+    const addInput = document.createElement("input");
+    addInput.placeholder = "新分组名称";
+    addInput.style.cssText = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
+    const addBtn = document.createElement("button");
+    addBtn.textContent = "新增";
+    addBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:13px;cursor:pointer;";
+    addBtn.onclick = () => {
+      const name = addInput.value.trim();
+      if (!name) return Toast.show("请输入分组名称");
+      if (M.getAuditCategories().some(c => c.name === name)) return Toast.show("分组名称已存在");
+      M.addCategory(name);
+      addInput.value = "";
+      renderGroupList();
+      if (this.panelEl) this.render(this.panelEl.firstElementChild);
+    };
+    addWrap.appendChild(addInput);
+    addWrap.appendChild(addBtn);
+    modal.appendChild(addWrap);
+
+    mask.appendChild(modal);
+    document.body.appendChild(mask);
+    mask.onclick = (e) => { if (e.target === mask) mask.remove(); };
+  },
+
   // 删除分类转移模态框
-  showTransferModal(cat, categories, body) {
+  showTransferModal(cat, categories, body, onSuccessCallback) {
     const mask = document.createElement("div");
     mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100001;";
     const modal = document.createElement("div");
@@ -1193,9 +1278,11 @@ const AuditPanelModule = {
     confirmBtn.onclick = () => {
       const targetCatId = sel.value;
       if (!targetCatId) return;
+    
       AuditCardModule.deleteCategory(cat.id, targetCatId);
       Toast.show("分类已删除，字卡已转移");
       mask.remove();
+      if (typeof onSuccessCallback === "function") onSuccessCallback();
       this.renderCardLib(body);
     };
 
