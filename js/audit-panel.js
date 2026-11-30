@@ -951,24 +951,16 @@ const AuditPanelModule = {
 
         //=====【整组状态切换按钮：自动切换整组禁用 / 整组启用】=====
                const groupToggleBtn = document.createElement("button");
-        const allCardDisabled = cat.cards.length > 0 && cat.cards.every(c => c.isDisabled);
-        // ✅ 改为小眼睛
-        groupToggleBtn.innerHTML = allCardDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
-        groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (allCardDisabled ? "color:#999;" : "color:var(--color-main);");
-        if(allCardDisabled){
-          groupToggleBtn.onclick = ()=>{
-            cat.cards.forEach(card=>{ M.updateCard(cat.id, card.id, {isDisabled:false, disabledBy:null}); });
-            Toast.show(`已将「${cat.name}」全部字卡设置为启用`);
-            this.renderCardLib(body);
-          };
-        }else{
-          groupToggleBtn.onclick = ()=>{
-            const myNick = M.getMyNick();
-            cat.cards.forEach(card=>{ M.updateCard(cat.id, card.id, {isDisabled:true, disabledBy: myNick}); });
-            Toast.show(`已将「${cat.name}」全部字卡设置为禁用`);
-            this.renderCardLib(body);
-          };
-        }
+// 👉 直接读取分组自身isDisabled，不是判断卡片！！！
+const catGroupIsDisabled = cat.isDisabled;
+groupToggleBtn.innerHTML = catGroupIsDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (catGroupIsDisabled ? "color:#999;" : "color:var(--color-main);");
+groupToggleBtn.onclick = ()=>{
+  // 切换分组总开关
+  M.toggleCategoryDisable(cat.id, !cat.isDisabled);
+  Toast.show(cat.isDisabled ? `已启用分组「${cat.name}」` : `已禁用分组「${cat.name}」`);
+  this.renderCardLib(body);
+};
 
         const upBtn = document.createElement("button");
         upBtn.textContent = "↑";
@@ -1057,14 +1049,22 @@ const AuditPanelModule = {
                 badgeHtml = `<span style="font-size:10px;padding:1px 4px;border-radius:4px;background:#ff3b30;color:#fff;white-space:nowrap;">${badgeText}</span>`;
               }
               // ✅布局修改：字卡文本一行；下一行单独div，text‑align:right实现右下角标签
-              textwrap.innerHTML = `
-                <div style="font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${card.isDisabled ? 'text-decoration:line-through;' : ''}">
-                  ${card.content}
-                </div>
-                <div style="text-align:right;margin-top:3px;">
-                  ${badgeHtml}
-                </div>
-              `;
+              // 叠加分组总开关cat.isDisabled的视觉
+const groupDisabled = cat.isDisabled;
+let finalLineThrough = (card.isDisabled || groupDisabled) ? 'text-decoration:line-through;' : '';
+let extraGroupBadge = "";
+if(groupDisabled && !card.isDisabled){
+  extraGroupBadge = `<span style="font-size:10px;padding:1px 4px;border-radius:4px;background:#ff9500;color:#fff;margin-left:4px;white-space:nowrap;">分组禁用</span>`;
+}
+
+textwrap.innerHTML = `
+  <div style="font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}">
+    ${card.content}
+  </div>
+  <div style="text-align:right;margin-top:3px;">
+    ${badgeHtml}${extraGroupBadge}
+  </div>
+`;
 
               // ========= 这里完整保留全部4个按钮：发送、编辑、启用/禁用、删除 =========
               const ops = document.createElement("div");
@@ -1181,9 +1181,9 @@ const AuditPanelModule = {
         const cat = M.getAuditCategories().find(c=>c.id === id);
         if(cat) M.toggleCategoryDisable(cat.id, false);
       });
-      Toast.show(`已批量启用 ${selectedIds.length} 个分组`);
-      renderGroupList(searchInput.value);
-      if (self.panelEl) self.render(self.panelEl.firstElementChild);
+     Toast.show(`已批量启用 ${selectedIds.length} 个分组`);
+renderGroupList(searchInput.value);
+if (self.panelEl) self.render(self.panelEl.firstElementChild);
     };
 
     const batchDisableBtn = document.createElement("button");
@@ -1201,8 +1201,8 @@ const AuditPanelModule = {
         if(cat) M.toggleCategoryDisable(cat.id, true);
       });
       Toast.show(`已批量禁用 ${selectedIds.length} 个分组`);
-      renderGroupList(searchInput.value);
-      if (self.panelEl) self.render(self.panelEl.firstElementChild);
+renderGroupList(searchInput.value);
+if (self.panelEl) self.render(self.panelEl.firstElementChild);
     };
 
     const batchDelBtn = document.createElement("button");
@@ -1253,20 +1253,21 @@ const AuditPanelModule = {
       const cats = M.getAuditCategories();
       const kw = filterText.toLowerCase().trim();
       cats.forEach(c => {
-        if(kw && !c.name.toLowerCase().includes(kw)) return;
-        const row = document.createElement("div");
-        row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);";
+  if(kw && !c.name.toLowerCase().includes(kw)) return;
+  const row = document.createElement("div");
+  // 如果分组isDisabled，弹窗内这一行也要变灰
+  row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);" + (c.isDisabled ? "opacity:0.6;" : "");
 
-        //【新增】分组勾选框
-        const checkEl = document.createElement("input");
-        checkEl.type = "checkbox";
-        checkEl.className = "group-check";
-        checkEl.dataset.catid = c.id;
-        checkEl.style.cssText = "margin:0;";
+  //【新增】分组勾选框
+  const checkEl = document.createElement("input");
+  checkEl.type = "checkbox";
+  checkEl.className = "group‑check";
+  checkEl.dataset.catid = c.id;
+  checkEl.style.cssText = "margin:0;";
 
-        const nameSpan = document.createElement("span");
-        nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;";
-        nameSpan.textContent = c.name;
+  const nameSpan = document.createElement("span");
+  nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;" + (c.isDisabled ? "text-decoration:line-through;" : "");
+  nameSpan.textContent = c.name;
 
         const btnWrap = document.createElement("div");
         btnWrap.style.cssText = "display:flex;gap:6px;";
