@@ -207,26 +207,8 @@ downBtn.onclick = () => {
   renderGroupList(searchInput.value);
   if (self.panelEl) self.render(self.panelEl.firstElementChild);
 };
-        // 单条重命名
-       // 新增上移按钮
-const upBtn = document.createElement("button");
-upBtn.textContent = "↑";
-upBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
-upBtn.onclick = () => {
-  M.moveCategorySort(c.id, "up");
-  renderGroupList(searchInput.value);
-  self.render();
-};
-// 新增下移按钮
-const downBtn = document.createElement("button");
-downBtn.textContent = "↓";
-downBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
-downBtn.onclick = () => {
-  M.moveCategorySort(c.id, "down");
-  renderGroupList(searchInput.value);
-  self.render();
-};
-
+        
+// 单条重命名
 const renameBtn = document.createElement("button");
 renameBtn.innerHTML = SVG_PENCIL;
 renameBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
