@@ -7,6 +7,7 @@ const SVG_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" 
 const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
 const SVG_EYE_CLOSED = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
 const SVG_SEND = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`;
+const SVG_BATCH_DELETE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
 
 export const CardEditorModule = {
   rootEl: null,
@@ -567,17 +568,44 @@ btnWrap.appendChild(delBtn);
         this.render();
       };
       moveWrap.appendChild(moveSel);
-      moveWrap.appendChild(moveBtn);
+moveWrap.appendChild(moveBtn);
 
-      const manageGroupBtn = document.createElement("button");
-      manageGroupBtn.innerHTML = "⚙ 管理分组";
-      manageGroupBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
-      manageGroupBtn.onclick = () => this.showManageGroupsModal();
+// ==========新增：批量删除选中字卡按钮 =========
+const batchDelCardsBtn = document.createElement("button");
+batchDelCardsBtn.innerHTML = SVG_BATCH_DELETE + " 批量删除";
+batchDelCardsBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
+batchDelCardsBtn.onclick = ()=>{
+  const selArr = Array.from(this._selectedCards);
+  if(!selArr.length){
+    Toast.show("请先勾选需要删除的字卡");
+    return;
+  }
+  if(!confirm(`确定要批量删除选中的 ${selArr.length} 张字卡？删除后不可恢复！`)){
+    return;
+  }
+  const M = window.AuditCardModule;
+  const allCards = M.getAllAuditCards();
+  selArr.forEach(cardId=>{
+    const info = allCards.find(x=>x.id===cardId);
+    if(info){
+      M.deleteCard(info.categoryId, info.id);
+    }
+  });
+  this._selectedCards.clear();
+  Toast.show(`已批量删除 ${selArr.length} 张字卡`);
+  this.render();
+};
 
-      batchBar.appendChild(allCheck);
-      batchBar.appendChild(dedupBtn);
-      batchBar.appendChild(moveWrap);
-      batchBar.appendChild(manageGroupBtn);
+const manageGroupBtn = document.createElement("button");
+manageGroupBtn.innerHTML = "⚙ 管理分组";
+manageGroupBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
+manageGroupBtn.onclick = () => this.showManageGroupsModal();
+
+batchBar.appendChild(allCheck);
+batchBar.appendChild(dedupBtn);
+batchBar.appendChild(moveWrap);
+batchBar.appendChild(batchDelCardsBtn);
+batchBar.appendChild(manageGroupBtn);
 
       const listWrap = document.createElement("div");
       listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;`;
