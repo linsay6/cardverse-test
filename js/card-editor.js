@@ -2,7 +2,12 @@ import { EventBus } from './core/context.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 
+// ↓粘贴这两行
+const SVG_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
+const SVG_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path><path d="m15 6 4 4"></path></svg>`;
+
 export const CardEditorModule = {
+
   rootEl: null,
   activeTab: "custom",
   activeSubTab: null,
@@ -379,7 +384,7 @@ export const CardEditorModule = {
               <div style="display:flex;gap:6px;margin-top:6px">
                 <button data-send-id="${card.id}" style="padding:3px 6px;font-size:12px;background:var(--color-main);color:#fff;border:none;border-radius:4px">发送</button>
                 ${cardToggleBtn}
-                ${!isSystemGroup ? `<button data-del-id="${card.id}" style="padding:3px 6px;font-size:12px;background:#e53935;color:#fff;border:none;border-radius:4px">删除</button>`:""}
+                ${!isSystemGroup ? `<button data-del-id="${card.id}" style="padding:3px 6px;font-size:12px;background:#e53935;color:#fff;border:none;border-radius:4px;display:flex;align-items:center;justify-content:center">${SVG_TRASH}</button>`:""}
               </div>
             `;
             listWrap.appendChild(item);
@@ -615,14 +620,14 @@ export const CardEditorModule = {
             downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
             downBtn.onclick = () => { M.moveCategorySort(cat.id, "down"); this.render(); };
             const renameBtn = document.createElement("button");
-            renameBtn.textContent = "重命名";
+            renameBtn.innerHTML = SVG_PENCIL;
             renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
             renameBtn.onclick = () => {
               const name = prompt("输入新名称", cat.name);
               if (name) { M.renameCategory(cat.id, name.trim()); this.render(); }
             };
             const delBtn = document.createElement("button");
-            delBtn.textContent = "删除";
+          delBtn.textContent = "删除";
             delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;";
             delBtn.onclick = () => {
               if (cat.cards.length > 0) {
@@ -698,7 +703,7 @@ export const CardEditorModule = {
                     if (M.sendCardToChat(card)) Toast.show("已发送到聊天");
                   };
                   const editBtn = document.createElement("button");
-                  editBtn.textContent = "编辑";
+                editBtn.innerHTML = SVG_PENCIL;
                   editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
                   editBtn.onclick = () => {
                     const newText = prompt("编辑字卡内容：", card.content);
@@ -719,7 +724,7 @@ export const CardEditorModule = {
                     this.render();
                   };
                   const delBtnCard = document.createElement("button");
-                  delBtnCard.textContent = "删除";
+                  delBtnCard.innerHTML = SVG_TRASH;
                   delBtnCard.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
                   delBtnCard.onclick = () => {
                     if(!confirm("确定删除这张字卡？")) return;
