@@ -526,11 +526,11 @@ export const CardEditorModule = {
         batchBar.appendChild(newCatBtn);
 
         const listWrap = document.createElement("div");
-        listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;`;
-        const styleHideScroll = document.createElement("style");
-        styleHideScroll.textContent = `#scrollerHide::-webkit-scrollbar{display:none !important}`;
-        listWrap.id = "scrollerHide";
-        listWrap.appendChild(styleHideScroll);
+listWrap.className = "panel-scroll";
+listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;`;
+const styleHideScroll = document.createElement("style");
+styleHideScroll.textContent = `.panel-scroll::-webkit-scrollbar{display:none !important}`;
+listWrap.appendChild(styleHideScroll);
 
         if (categories.length === 0) {
           listWrap.innerHTML = `<div style="text-align:center;padding:24px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
