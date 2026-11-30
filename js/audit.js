@@ -88,6 +88,21 @@ system: {
     return window.ChatModule?.activeContactInfo?.myNick || "我";
   },
 
+  // 👇 新增：获取默认的 innerMap 结构
+  _getDefaultInnerMap() {
+    const defCats = (tabId) => [{ id: "default_" + tabId, name: "默认分类", expanded: true, isDisabled: false, cards: [] }];
+    return [
+      { id: "main", name: "主字卡", categories: defCats("main") },
+      { id: "kaomoji", name: "颜文字", categories: defCats("kaomoji") },
+      { id: "emoji", name: "emoji", categories: defCats("emoji") },
+      { id: "sticker", name: "表情包", categories: defCats("sticker") },
+      { id: "image", name: "图片", categories: defCats("image") },
+      { id: "pat", name: "拍一拍", categories: defCats("pat") },
+      { id: "voice", name: "语音", categories: defCats("voice") },
+      { id: "dream", name: "梦角自由造句", categories: defCats("dream") }
+    ];
+  },
+
   // ========== 持久化加载，兼容旧存储 ==========
       loadFromStorage() {
     const raw = localStorage.getItem("mochi_audit_v2");
@@ -99,21 +114,19 @@ system: {
         // 读取是否已经导入原作者预设字卡标记
         this.hasImportOriginPresetCards = !!data?.hasImportOriginPresetCards;
 
-               if(Array.isArray(data?.customSubgroups)){
+                      if(Array.isArray(data?.customSubgroups)){
           this.cardGroups.custom.subgroups = data.customSubgroups;
-          // 👇 新增：兜底初始化 custom-global 的 innerMap
           const globalSg = this.cardGroups.custom.subgroups.find(s => s.subgroupId === 'custom-global');
           if (globalSg && (!globalSg.innerMap || !Array.isArray(globalSg.innerMap))) {
-            globalSg.innerMap = [
-              { id: "main", name: "主字卡", list: [] },
-              { id: "kaomoji", name: "颜文字", list: [] },
-              { id: "emoji", name: "emoji", list: [] },
-              { id: "sticker", name: "表情包", list: [] },
-              { id: "image", name: "图片", list: [] },
-              { id: "pat", name: "拍一拍", list: [] },
-              { id: "voice", name: "语音", list: [] },
-              { id: "dream", name: "梦角自由造句", list: [] }
-            ];
+            globalSg.innerMap = this._getDefaultInnerMap();
+          } else if (globalSg && globalSg.innerMap) {
+            // 兼容旧版 list 升级为 categories
+            globalSg.innerMap.forEach(tab => {
+              if (!tab.categories) {
+                tab.categories = [{ id: "default_" + tab.id, name: "默认分类", expanded: true, isDisabled: false, cards: tab.list || [] }];
+                delete tab.list;
+              }
+            });
           }
         }
         if(Array.isArray(data?.systemSubgroups)){
@@ -688,21 +701,19 @@ system: {
         { subgroupId:"custom-invite", name:"TA的邀请·我的添加", scope:"global", isGroupDisabled:false, list:[] }
       ];
     }
-    // 兜底遍历，老数据没有isGroupDisabled自动补false
-      this.cardGroups.custom.subgroups.forEach(sg=>{
+     // 兜底遍历，老数据没有isGroupDisabled自动补false
+    this.cardGroups.custom.subgroups.forEach(sg=>{
       if(sg.isGroupDisabled === undefined) sg.isGroupDisabled = false;
-      // 👇 新增：兜底初始化 custom-global 的 innerMap
+      // 👇 兜底初始化 custom-global 的 innerMap
       if (sg.subgroupId === 'custom-global' && (!sg.innerMap || !Array.isArray(sg.innerMap))) {
-        sg.innerMap = [
-          { id: "main", name: "主字卡", list: [] },
-          { id: "kaomoji", name: "颜文字", list: [] },
-          { id: "emoji", name: "emoji", list: [] },
-          { id: "sticker", name: "表情包", list: [] },
-          { id: "image", name: "图片", list: [] },
-          { id: "pat", name: "拍一拍", list: [] },
-          { id: "voice", name: "语音", list: [] },
-          { id: "dream", name: "梦角自由造句", list: [] }
-        ];
+        sg.innerMap = this._getDefaultInnerMap();
+      } else if (sg.subgroupId === 'custom-global' && sg.innerMap) {
+        sg.innerMap.forEach(tab => {
+          if (!tab.categories) {
+            tab.categories = [{ id: "default_" + tab.id, name: "默认分类", expanded: true, isDisabled: false, cards: tab.list || [] }];
+            delete tab.list;
+          }
+        });
       }
     });
 
