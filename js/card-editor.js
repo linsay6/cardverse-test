@@ -1112,17 +1112,12 @@ wrap.appendChild(listWrap);
   }
 
   this.rootEl.appendChild(wrap);
-
-  wrap.querySelectorAll('[data‑tab‑key]').forEach(btn=>{
-    btn.onclick = ()=>{
-      this.activeTab = btn.dataset.tabKey;
-      this.inSubgroupDetail = false;
-      this.activeGlobalSub = null;
-      this._selectedCards.clear();
-      this.render();
-    };
-  });
-},
-
-};
-
+wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
+  btn.onclick = ()=>{
+    this.activeTab = btn.dataset.tabKey;
+    this.inSubgroupDetail = false;
+    this.activeGlobalSub = null;
+    this._selectedCards.clear();
+    this.render();
+  };
+});
