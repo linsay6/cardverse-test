@@ -469,7 +469,10 @@ export const CardEditorModule = {
         `;
         // webkit内核隐藏滚动条
         const stylePanelScroll = document.createElement('style');
-        stylePanelScroll.textContent = `.panel-scroll::-webkit-scrollbar { display:none !important; }`;
+        stylePanelScroll.textContent = `
+.panel-scroll{scrollbar-width:none;-ms-overflow-style:none;}
+.panel-scroll::-webkit-scrollbar { display:none !important; }
+`;
         scrollWrap.appendChild(stylePanelScroll);
         // 过滤：当前tab下，匹配搜索关键词的子分组卡片
         const kw = (this._cardSearch || "").toLowerCase();
