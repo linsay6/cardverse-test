@@ -6,7 +6,26 @@ const AuditCardModule = {
         custom: {
   name: "自定义字卡",
   subgroups: [
-    { subgroupId:"custom-global", name:"公用字卡", scope:"global", isGroupDisabled:false, list:[] },
+    {
+  subgroupId:"custom-global",
+  name:"公用字卡",
+  scope:"global",
+  isGroupDisabled:false,
+  list:[],
+  // ✅新增：8个内部子分类，仅存在于custom‑global内部，不新增顶层subgroup
+  innerMap: {
+    tabs:[
+      {tabId:"main-card", name:"主字卡", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"face-text", name:"颜文字", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"emoji", name:"emoji", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"sticker", name:"表情包", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"image", name:"图片", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"tap-tap", name:"拍一拍", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"voice", name:"语音", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"free-sentence", name:"梦角自由造句", expanded:true, isDisabled:false, cards:[]}
+    ]
+  }
+},
     { subgroupId:"custom-contact", name:"专属字卡", scope:"contact", isGroupDisabled:false, list:[] },
     { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", scope:"global", isGroupDisabled:false, list:[] },
     { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", scope:"global", isGroupDisabled:false, list:[] },
@@ -102,6 +121,29 @@ system: {
         if(Array.isArray(data?.customSubgroups)){
           this.cardGroups.custom.subgroups = data.customSubgroups;
         }
+       // =========✅新增：加载custom‑global.innerMap，兜底初始化 =========
+const customGlobalSg = this.cardGroups.custom.subgroups.find(sg=>sg.subgroupId === "custom-global");
+if(customGlobalSg){
+  if(data?.customGlobalInnerMap){
+    customGlobalSg.innerMap = data.customGlobalInnerMap;
+  }
+  // 兜底：innerMap缺失/没有tabs，恢复默认8个tab模板，保留已有cards
+  if(!customGlobalSg.innerMap || !Array.isArray(customGlobalSg.innerMap.tabs)){
+    customGlobalSg.innerMap = {
+      tabs:[
+        {tabId:"main-card", name:"主字卡", expanded:true, isDisabled:false, cards:[]},
+        {tabId:"face-text", name:"颜文字", expanded:true, isDisabled:false, cards:[]},
+        {tabId:"emoji", name:"emoji", expanded:true, isDisabled:false, cards:[]},
+        {tabId:"sticker", name:"表情包", expanded:true, isDisabled:false, cards:[]},
+        {tabId:"image", name:"图片", expanded:true, isDisabled:false, cards:[]},
+        {tabId:"tap-tap", name:"拍一拍", expanded:true, isDisabled:false, cards:[]},
+        {tabId:"voice", name:"语音", expanded:true, isDisabled:false, cards:[]},
+        {tabId:"free-sentence", name:"梦角自由造句", expanded:true, isDisabled:false, cards:[]}
+      ]
+    };
+  }
+}
+     
         if(Array.isArray(data?.systemSubgroups)){
           this.cardGroups.system.subgroups = data.systemSubgroups;
         }
@@ -122,16 +164,18 @@ system: {
     }
   },
       saveToStorage() {
-        localStorage.setItem("mochi_audit_v2", JSON.stringify({
-      customCards: this.cardGroups.custom.list,
-      customSubgroups: this.cardGroups.custom.subgroups,
-      systemSubgroups: this.cardGroups.system.subgroups,
-      auditReportCategories: this.cardGroups.auditReport.categories,
-      pendingApply: this.pendingApply,
-      auditHistory: this.auditHistory,
-      auditConfig: this.auditConfig,
-      hasImportOriginPresetCards: this.hasImportOriginPresetCards
-    }));
+        const customGlobalSg = this.cardGroups.custom.subgroups.find(sg=>sg.subgroupId === "custom-global");
+localStorage.setItem("mochi_audit_v2", JSON.stringify({
+  customCards: this.cardGroups.custom.list,
+  customSubgroups: this.cardGroups.custom.subgroups,
+  systemSubgroups: this.cardGroups.system.subgroups,
+  customGlobalInnerMap: customGlobalSg?.innerMap ?? null, //✅新增持久化innerMap
+  auditReportCategories: this.cardGroups.auditReport.categories,
+  pendingApply: this.pendingApply,
+  auditHistory: this.auditHistory,
+  auditConfig: this.auditConfig,
+  hasImportOriginPresetCards: this.hasImportOriginPresetCards
+}));
     EventBus.emit("my-audit-data-updated", { pendingCount: this.pendingApply.length });
   },
 
