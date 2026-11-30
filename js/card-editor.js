@@ -478,9 +478,8 @@ btnWrap.appendChild(delBtn);
     wrap.appendChild(textarea);
 
     // 4. 操作行1 (下拉分类 + 批量添加 + 提交审核)
-    const opRow1 = document.createElement("div");
+        const opRow1 = document.createElement("div");
     opRow1.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;";
-
     const catSelect1 = document.createElement("select");
     cats.forEach(c => {
         const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; 
@@ -488,7 +487,6 @@ btnWrap.appendChild(delBtn);
         catSelect1.appendChild(opt);
     });
     catSelect1.style.cssText = "padding:6px 8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;";
-
     const batchAddBtn = document.createElement("button");
     batchAddBtn.textContent = "批量添加";
     batchAddBtn.style = "flex:1;padding:8px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
@@ -515,7 +513,109 @@ btnWrap.appendChild(delBtn);
         textarea.value = ""; this.render();
     };
 
-    opRow1.appendChild(catSelect1); opRow1.appendChild(batchAddBtn); opRow1.appendChild(submitAuditBtn);
+    // =========【新增】JSON导入按钮 =========
+    const importJsonBtn = document.createElement("button");
+    importJsonBtn.textContent = "JSON导入";
+    importJsonBtn.style = "padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;cursor:pointer;";
+    importJsonBtn.onclick = async ()=>{
+        const fileInp = document.createElement("input");
+        fileInp.type="file";
+        fileInp.accept=".json";
+        fileInp.onchange=async (ev)=>{
+          const f = ev.target.files[0];
+          if(!f) return;
+          try{
+            const text = await f.text();
+            const importData = JSON.parse(text);
+            const targetCat = cats.find(c => c.id === catSelect1.value);
+            if(!targetCat) return Toast.show("未选中目标分类");
+
+            // 分支1：纯字卡数组：[{content,title,isDisabled}]
+            if(Array.isArray(importData) && importData.length>0 && importData[0].content){
+              let addCount = 0;
+              importData.forEach(item=>{
+                if(item.content){
+                  targetCat.cards.push({
+                    id: Date.now()+Math.random()*1000,
+                    title: item.title??item.content.slice(0,10),
+                    content: item.content,
+                    side: item.side??"bot",
+                    isDisabled: !!item.isDisabled
+                  });
+                  addCount++;
+                }
+              });
+              M.saveToStorage();
+              Toast.show(`导入成功，追加${addCount}张字卡`);
+              this.render();
+            }
+            // 分支2：完整分组备份结构 [{name,cards:[...]}]
+            else if(Array.isArray(importData) && importData.length>0 && importData[0].cards){
+              let catAdd = 0;
+              let cardAdd = 0;
+              importData.forEach(importCat=>{
+                if(!importCat.name || !Array.isArray(importCat.cards)) return;
+                // 查找同名分类，没有则新建
+                let existCat = cats.find(c=>c.name === importCat.name);
+                if(!existCat){
+                  existCat = {
+                    id:"inner_cat_"+Date.now()+Math.random(),
+                    name:importCat.name,
+                    expanded:true,
+                    isDisabled:!!importCat.isDisabled,
+                    cards:[]
+                  };
+                  cats.push(existCat);
+                  catAdd++;
+                }
+                // 追加卡片
+                importCat.cards.forEach(card=>{
+                  if(card.content){
+                    existCat.cards.push({
+                      id: Date.now()+Math.random()*1000,
+                      title: card.title??card.content.slice(0,10),
+                      content: card.content,
+                      side: card.side??"bot",
+                      isDisabled:!!card.isDisabled
+                    });
+                    cardAdd++;
+                  }
+                });
+              });
+              M.saveToStorage();
+              Toast.show(`导入完成：新增${catAdd}个分组，追加${cardAdd}张字卡`);
+              this.render();
+            }else{
+              Toast.show("JSON格式不识别，请确认文件格式");
+            }
+          }catch(e){
+            console.error(e);
+            Toast.show("JSON文件解析失败");
+          }
+        };
+        fileInp.click();
+    };
+
+    // =========【新增】导出全部(含分组)按钮 =========
+    const exportFullJsonBtn = document.createElement("button");
+    exportFullJsonBtn.textContent = "导出全部(含分组)";
+    exportFullJsonBtn.style = "padding:8px 10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;cursor:pointer;";
+    exportFullJsonBtn.onclick = ()=>{
+      // deep拷贝，避免修改内存原对象
+      const exportObj = JSON.parse(JSON.stringify(currentGroup));
+      const blob = new Blob([JSON.stringify(exportObj,null,2)], {type:"application/json"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${currentGroup.name}_完整备份.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
+    opRow1.appendChild(catSelect1);
+    opRow1.appendChild(batchAddBtn);
+    opRow1.appendChild(submitAuditBtn);
+    opRow1.appendChild(importJsonBtn);
+    opRow1.appendChild(exportFullJsonBtn);
     wrap.appendChild(opRow1);
 
     // 5. 操作行2 (批量工具栏 - 图3排版)
