@@ -8,22 +8,6 @@ const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none
 const SVG_EYE_CLOSED = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
 const SVG_SEND = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`;
 const SVG_BATCH_DELETE = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
-// 在SVG常量后面添加
-if (!document.getElementById("card-editor-scrollbar-hide")) {
-  const scStyle = document.createElement("style");
-  scStyle.id = "card-editor-scrollbar-hide";
-  scStyle.textContent = `
-    .scroll-hide {
-      overflow-y: auto;
-      scrollbar-width: none;
-      -ms-overflow-style: none;
-    }
-    .scroll-hide::-webkit-scrollbar {
-      display: none !important;
-    }
-  `;
-  document.head.appendChild(scStyle);
-}
 
 export const CardEditorModule = {
   rootEl: null,
@@ -56,44 +40,24 @@ export const CardEditorModule = {
     return this.moduleMeta.find(m=>m.subgroupId === sgId) ?? {type:"A",desc:""};
   },
   getTabTotalCardCount(tabKey, contactId) {
-  const M = window.AuditCardModule;
-  const group = M.cardGroups[tabKey];
-  if(!group || !group.subgroups) return 0;
-  let total = 0;
-  group.subgroups.forEach(sg=>{
-    if(sg.subgroupId === "custom-global"){
-      // 公用字卡走innerMap统计
-      if(sg.innerMap){
-        sg.innerMap.forEach(tab=>{
-          if(tab.categories) tab.categories.forEach(c=>total += c.cards.length);
-        })
+    const M = window.AuditCardModule;
+    const group = M.cardGroups[tabKey];
+    if(!group || !group.subgroups) return 0;
+    let total = 0;
+    group.subgroups.forEach(sg=>{
+      if(sg.scope === "global"){
+        total += sg.list.length;
+      }else if(contactId){
+        total += sg.list.filter(c=>c.contactId === contactId).length;
       }
-    }else if(sg.scope === "global"){
-      total += sg.list.length;
-    }else if(contactId){
-      total += sg.list.filter(c=>c.contactId === contactId).length;
-    }
-  })
-  return total;
-},
-
+    })
+    return total;
+  },
   getSubgroupCardCount(tabKey, sgId, contactId) {
     const M = window.AuditCardModule;
     const list = M.getSubgroupCards(tabKey, sgId, contactId);
     return list.length;
   },
-getCustomGlobalInnerTotal(group, contactId) {
-  const globalSg = group.subgroups.find(sg => sg.subgroupId === 'custom-global');
-  if (!globalSg || !globalSg.innerMap) return 0;
-  let total = 0;
-  globalSg.innerMap.forEach(tab => {
-    if (!tab.categories) return;
-    tab.categories.forEach(cat => {
-      total += cat.cards.length;
-    })
-  })
-  return total;
-},
 
    showManageGroupsModal() {
     const M = window.AuditCardModule;
@@ -1078,7 +1042,15 @@ btnWrap.appendChild(delBtn);
     this.rootEl.style.height = "100%";
     this.rootEl.style.minHeight = "0";
     this.rootEl.style.overflowY = "auto";
-    
+    this.rootEl.style.scrollbarWidth = "none";
+    this.rootEl.style.msOverflowStyle = "none";
+
+    if(!document.getElementById("hide-scrollbar-style")) {
+        const style = document.createElement("style");
+        style.id = "hide-scrollbar-style";
+        style.innerHTML = `#tab-card::-webkit-scrollbar { display: none !important; }`;
+        document.head.appendChild(style);
+    }
         this.rootEl.innerHTML = "";
     const wrap = document.createElement('div');
         wrap.style.padding = "14px";
@@ -1299,7 +1271,12 @@ batchBar.appendChild(batchDelCardsBtn);
 batchBar.appendChild(manageGroupBtn);
 
       const listWrap = document.createElement("div");
-      
+      listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;`;
+      const styleHideScroll = document.createElement("style");
+      styleHideScroll.textContent = `#scrollerHide::-webkit-scrollbar{display:none !important}`;
+      listWrap.id = "scrollerHide";
+      listWrap.appendChild(styleHideScroll);
+
       if (categories.length === 0) {
         listWrap.innerHTML = `<div style="text-align:center;padding:24px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
       } else {
@@ -1515,28 +1492,28 @@ textwrap.innerHTML = `
 
       if(!this.inSubgroupDetail){
         const scrollWrap = document.createElement("div");
-scrollWrap.className = "scroll-hide";
-scrollWrap.style.cssText = `flex:1;min-height:0;`;       
+        scrollWrap.className = "panel-scroll";
+        scrollWrap.style.cssText = `
+          flex:1;
+          min-height:0;
+          overflow-y:auto;
+          scrollbar-width:none;
+          -ms-overflow-style:none;
+        `;
+        const stylePanelScroll = document.createElement('style');
+        stylePanelScroll.textContent = `.panel-scroll::-webkit-scrollbar { display:none !important; }`;
+        scrollWrap.appendChild(stylePanelScroll);
         const kw = (this._cardSearch || "").toLowerCase();
         group.subgroups.forEach(sg=>{
-  let sgCount;
-  // 公用字卡单独走innerMap统计
-  if(sg.subgroupId === "custom-global"){
-    sgCount = this.getCustomGlobalInnerTotal(group, contactId);
-    // 搜索过滤：如果你需要搜索也过滤内部卡片，这里要额外处理；
-    // 如果你现在搜索只作用于其他subgroup，公用字卡搜索在它自己内部页面，这里直接用总数即可
-  }else{
-    let sgCardList = M.getSubgroupCards(this.activeTab, sg.subgroupId, contactId);
-    if(kw){
-      sgCardList = sgCardList.filter(card=>{
-        const t = (card.title || "").toLowerCase();
-        const c = (card.content || "").toLowerCase();
-        return t.includes(kw) || c.includes(kw);
-      })
-    }
-    sgCount = sgCardList.length;
-  }
-
+          let sgCardList = M.getSubgroupCards(this.activeTab, sg.subgroupId, contactId);
+          if(kw){
+            sgCardList = sgCardList.filter(card=>{
+              const t = (card.title || "").toLowerCase();
+              const c = (card.content || "").toLowerCase();
+              return t.includes(kw) || c.includes(kw);
+            })
+          }
+          const sgCount = sgCardList.length;
           if(kw && sgCount <= 0) return;
 
           const cardItem = document.createElement("div");
@@ -1621,10 +1598,9 @@ scrollWrap.style.cssText = `flex:1;min-height:0;`;
           wrap.appendChild(tipDiv);
         }
 
-        // renderInnerTabDetail 里面的listWrap
-const listWrap = document.createElement("div");
-listWrap.className = "scroll-hide";
-listWrap.style.cssText = "flex:1;min-height:0;padding:10px 0;";
+        const listWrap = document.createElement("div");
+        listWrap.className = "panel-scroll";
+        listWrap.style.cssText = "flex:1;min-height:0;";
         listWrap.innerHTML = `<div style="font-weight:bold;margin-bottom:8px;color:var(--color-text)">${activeSg.name}（${sgCardList.length}条）</div>`;
         if(sgCardList.length === 0){
           listWrap.innerHTML += `<div style="color:var(--color-text-2);font-size:13px">暂无字卡</div>`;
