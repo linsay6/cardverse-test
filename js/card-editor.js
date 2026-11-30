@@ -2,6 +2,12 @@ import { EventBus } from './core/context.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 
+const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+const SVG_EYE_CLOSED = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+const SVG_SEND = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`;
+const SVG_PENCIL = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.828 2.828 0 1 0-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>`;
+const SVG_TRASH = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
+
 export const CardEditorModule = {
   rootEl: null,
   activeTab: "custom",
@@ -65,6 +71,16 @@ export const CardEditorModule = {
 
   render() {
     if (!this.rootEl || !window.AuditCardModule) return;
+    // ✅ 隐藏滚动条
+    this.rootEl.style.overflowY = "auto";
+    this.rootEl.style.scrollbarWidth = "none";
+    this.rootEl.style.msOverflowStyle = "none";
+    if(!document.getElementById("hide-scrollbar-style")) {
+        const style = document.createElement("style");
+        style.id = "hide-scrollbar-style";
+        style.innerHTML = `#tab-card::-webkit-scrollbar { display: none !important; }`;
+        document.head.appendChild(style);
+    }
     this.rootEl.innerHTML = "";
     const wrap = document.createElement('div');
     wrap.style.padding = "14px";
@@ -328,16 +344,10 @@ export const CardEditorModule = {
     }
     searchBoxWrap.appendChild(searchInput);
 
-    // 底部批量导入主按钮
-    const bottomBatchBtn = document.createElement("button");
-    bottomBatchBtn.textContent = "批量导入字卡";
-    bottomBatchBtn.style.cssText = "width:100%;padding:10px;background:#000;color:#fff;border:none;border-radius:var(--radius-card);";
-
-    pageWrap.appendChild(tabContainer);
+      pageWrap.appendChild(tabContainer);
     pageWrap.appendChild(btnRow1);
     pageWrap.appendChild(btnRow2);
     pageWrap.appendChild(searchBoxWrap);
-    pageWrap.appendChild(bottomBatchBtn);
     wrap.appendChild(pageWrap);
 }else if(["B","C","D","E"].includes(meta.type)){
             // B寻踪日常 / C今日情话 / D TA询问 / E TA小问题：【占位提示，后续在这里替换为完整UI DOM】
