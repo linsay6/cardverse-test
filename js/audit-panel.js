@@ -1237,15 +1237,15 @@ delBtnCard.onclick = () => {
         checkEl.dataset.catid = c.id;
 
         // ✅整组启用/禁用眼睛图标按钮
-        const eyeBtn = document.createElement("button");
+                const eyeBtn = document.createElement("button");
         eyeBtn.innerHTML = c.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
-        eyeBtn.style.cssText = "padding:3px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;display:flex;align-items:center;justify-content:center;width:24px;height:24px;"+(c.isDisabled?"color:#999;":"color:var(--color-main);");
+        eyeBtn.style.cssText = `padding:3px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;display:flex;align-items:center;justify-content:center;width:24px;height:24px;${c.isDisabled ? "color:#999;" : "color:var(--color-main);"}`;
         eyeBtn.onclick = ()=>{
-  M.toggleCategoryDisable(c.id, !c.isDisabled);
-  EventBus.emit("my-audit-data-updated");
-  renderGroupList();
-  if (this.panelEl) this.render(this.panelEl.firstElementChild);
-};
+          M.toggleCategoryDisable(c.id, !c.isDisabled);
+          EventBus.emit("my-audit-data-updated");
+          renderGroupList();
+          if (this.panelEl) this.render(this.panelEl.firstElementChild);
+        };
 
         const nameSpan = document.createElement("span");
         nameSpan.style.cssText = "flex:1;font-size:13px;color:var(--color-text);";
