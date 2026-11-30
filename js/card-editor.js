@@ -1139,7 +1139,7 @@ textwrap.innerHTML = `
       wrap.appendChild(head);
       wrap.appendChild(batchBar);
       wrap.appendChild(listWrap);
-    } else if(this.activeTab === "custom" || this.activeTab === "system") {
+        } else if(this.activeTab === "custom" || this.activeTab === "system") {
       const group = M.cardGroups[this.activeTab];
       const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
       const isSystemGroup = this.activeTab === "system";
@@ -1189,7 +1189,6 @@ textwrap.innerHTML = `
             const groupOff = !!sg.isGroupDisabled;
             groupSwitchHtml = `<button data-sg-toggle="${sg.subgroupId}" style="margin-left:8px;padding:2px 6px;font-size:10px;border-radius:4px;border:none;background:${groupOff ? "#ff9500" : "var(--color-main)"};color:#fff;cursor:pointer">${groupOff ? "整组启用":"整组停用"}</button>`;
           }
-
           cardItem.innerHTML = `
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <div>
@@ -1222,24 +1221,26 @@ textwrap.innerHTML = `
               this.render();
             }
           })
-             }else {
-  const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
-  // ✅【关键分支】点击公用字卡 custom‑global：渲染8个子tab页面，不再走普通subgroup详情
-  if(this.activeSubTab === "custom-global"){
-    this.renderCustomGlobalInnerPage(wrap, activeSg);
-    return; // 直接终止，不执行下面旧subgroup详情渲染代码
-  }
-  // -------- 下面全部是原来旧subgroup详情代码，完全保留，用于custom‑contact等其他分组 --------
-  const sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
-  const meta = this.getModuleMeta(activeSg.subgroupId);
-  const backBtn = document.createElement("button");
-  backBtn.textContent = "← 返回分组列表";
-  backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-  backBtn.onclick = ()=>{
-    this.inSubgroupDetail = false;
-    this.render();
-  };
-  wrap.appendChild(backBtn);
+        }
+      } else {
+        // ======= 【这里才是inSubgroupDetail=true的入口】=======
+        const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
+        // ✅【关键分支】点击公用字卡 custom‑global：渲染8个子tab页面，不再走普通subgroup详情
+        if(this.activeSubTab === "custom-global"){
+          this.renderCustomGlobalInnerPage(wrap, activeSg);
+          return; // 直接终止，不执行下面旧subgroup详情渲染代码
+        }
+        // -------- 下面全部是原来旧subgroup详情代码，完全保留，用于custom‑contact等其他分组 --------
+        const sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
+        const meta = this.getModuleMeta(activeSg.subgroupId);
+        const backBtn = document.createElement("button");
+        backBtn.textContent = "← 返回分组列表";
+        backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
+        backBtn.onclick = ()=>{
+          this.inSubgroupDetail = false;
+          this.render();
+        };
+        wrap.appendChild(backBtn);
 
         if(isSystemGroup){
           const sysTip = document.createElement("div");
@@ -1286,7 +1287,6 @@ textwrap.innerHTML = `
         wrap.appendChild(listWrap);
       }
     }
-
     this.rootEl.appendChild(wrap);
 
     wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
