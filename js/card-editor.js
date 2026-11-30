@@ -614,14 +614,12 @@ btnWrap.appendChild(delBtn);
     opRow1.appendChild(catSelect1);
     opRow1.appendChild(batchAddBtn);
     opRow1.appendChild(submitAuditBtn);
-    opRow1.appendChild(importJsonBtn);
-    opRow1.appendChild(exportFullJsonBtn);
     wrap.appendChild(opRow1);
 
-    // 5. 操作行2 (批量工具栏 - 图3排版)
+        // 5. 操作行2 (批量工具栏 - 图3排版)
     const batchBar = document.createElement("div");
-    batchBar.style.cssText = "display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;";
-
+    // ✅增加 position:sticky 实现冻结吸附；top:0；z-index防止被列表盖住；背景色防止文字穿透
+    batchBar.style.cssText = "display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;position:sticky;top:0;z-index:10;background:var(--color-bg);";
     const allCheck = document.createElement("label");
     allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
     const allCheckInput = document.createElement("input"); allCheckInput.type = "checkbox";
@@ -636,7 +634,6 @@ btnWrap.appendChild(delBtn);
         if (kw) cCards = cCards.filter(card => card.content.toLowerCase().includes(kw));
         showCardsAll.push(...cCards);
     });
-
     allCheckInput.checked = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
     allCheckInput.onchange = () => {
         if (allCheckInput.checked) showCardsAll.forEach(c => this._innerSelectedCards.add(c.id));
@@ -705,19 +702,117 @@ btnWrap.appendChild(delBtn);
         M.saveToStorage(); Toast.show("已删除"); this.render();
     };
 
+    // ✅JSON导入按钮（移入batchBar工具栏内部）
+    const importJsonBtn = document.createElement("button");
+    importJsonBtn.textContent = "JSON导入";
+    importJsonBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
+    importJsonBtn.onclick = async ()=>{
+        const fileInp = document.createElement("input");
+        fileInp.type="file";
+        fileInp.accept=".json";
+        fileInp.onchange=async (ev)=>{
+          const f = ev.target.files[0];
+          if(!f) return;
+          try{
+            const text = await f.text();
+            const importData = JSON.parse(text);
+            const targetCat = cats.find(c => c.id === catSelect1.value);
+            if(!targetCat) return Toast.show("未选中目标分类");
+            // 分支1：纯字卡数组：[{content,title,isDisabled}]
+            if(Array.isArray(importData) && importData.length>0 && importData[0].content){
+              let addCount = 0;
+              importData.forEach(item=>{
+                if(item.content){
+                  targetCat.cards.push({
+                    id: Date.now()+Math.random()*1000,
+                    title: item.title??item.content.slice(0,10),
+                    content: item.content,
+                    side: item.side??"bot",
+                    isDisabled: !!item.isDisabled
+                  });
+                  addCount++;
+                }
+              });
+              M.saveToStorage();
+              Toast.show(`导入成功，追加${addCount}张字卡`);
+              this.render();
+            }
+            // 分支2：完整分组备份结构 [{name,cards:[...]}]
+            else if(Array.isArray(importData) && importData.length>0 && importData[0].cards){
+              let catAdd = 0;
+              let cardAdd = 0;
+              importData.forEach(importCat=>{
+                if(!importCat.name || !Array.isArray(importCat.cards)) return;
+                // 查找同名分类，没有则新建
+                let existCat = cats.find(c=>c.name === importCat.name);
+                if(!existCat){
+                  existCat = {
+                    id:"inner_cat_"+Date.now()+Math.random(),
+                    name:importCat.name,
+                    expanded:true,
+                    isDisabled:!!importCat.isDisabled,
+                    cards:[]
+                  };
+                  cats.push(existCat);
+                  catAdd++;
+                }
+                // 追加卡片
+                importCat.cards.forEach(card=>{
+                  if(card.content){
+                    existCat.cards.push({
+                      id: Date.now()+Math.random()*1000,
+                      title: card.title??card.content.slice(0,10),
+                      content: card.content,
+                      side: card.side??"bot",
+                      isDisabled:!!card.isDisabled
+                    });
+                    cardAdd++;
+                  }
+                });
+              });
+              M.saveToStorage();
+              Toast.show(`导入完成：新增${catAdd}个分组，追加${cardAdd}张字卡`);
+              this.render();
+            }else{
+              Toast.show("JSON格式不识别，请确认文件格式");
+            }
+          }catch(e){
+            console.error(e);
+            Toast.show("JSON文件解析失败");
+          }
+        };
+        fileInp.click();
+    };
+
+    // ✅导出全部(含分组)按钮（移入batchBar工具栏内部）
+    const exportFullJsonBtn = document.createElement("button");
+    exportFullJsonBtn.textContent = "导出全部(含分组)";
+    exportFullJsonBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
+    exportFullJsonBtn.onclick = ()=>{
+      // deep拷贝，避免修改内存原对象
+      const exportObj = JSON.parse(JSON.stringify(currentGroup));
+      const blob = new Blob([JSON.stringify(exportObj,null,2)], {type:"application/json"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${currentGroup.name}_完整备份.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    };
+
     const manageBtn = document.createElement("button");
     manageBtn.innerHTML = "⚙ 管理分组";
     manageBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
     manageBtn.onclick = () => this.showInnerGroupsModal(currentGroup, M);
 
+    // ✅按钮顺序：全选 → 一键去重 → 批量转移 → 批量删除 → JSON导入 → 导出全部(含分组) → 管理分组
     batchBar.appendChild(allCheck);
     batchBar.appendChild(dedupBtn);
     batchBar.appendChild(moveWrap);
     batchBar.appendChild(batchDelBtn);
-    const br = document.createElement("div"); br.style.cssText = "width:100%;height:0;"; batchBar.appendChild(br);
-    const manageWrap = document.createElement("div"); manageWrap.style.cssText = "width:100%;display:flex;justify-content:flex-end;margin-top:4px;";
-    manageWrap.appendChild(manageBtn);
-    batchBar.appendChild(manageWrap);
+    batchBar.appendChild(importJsonBtn);
+    batchBar.appendChild(exportFullJsonBtn);
+    batchBar.appendChild(manageBtn);
+    // ❗删掉原来换行br、manageWrap，不再单独换行
     wrap.appendChild(batchBar);
 
     // 6. 分类与字卡列表
