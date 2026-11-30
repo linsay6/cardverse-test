@@ -17,6 +17,9 @@ export const CardEditorModule = {
   inSubgroupDetail: false,
   _cardSearch: "",
   _selectedCards: new Set(),
+  _currentInnerTabId: 'main',
+  _innerSearchKeyword: "",
+  _innerSelectedCards: new Set(),
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
     { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
@@ -369,6 +372,396 @@ btnWrap.appendChild(delBtn);
     modal.appendChild(btnRow);
     mask.appendChild(modal);
     document.body.appendChild(mask);
+  },
+  // ====== 新增：公用字卡内部 8 个 Tab 及字卡列表 (图一) ======
+  renderCustomGlobalEditor(wrap, group, M) {
+    const globalSg = group.subgroups.find(sg => sg.subgroupId === 'custom-global');
+    if (!globalSg || !globalSg.innerMap) return;
+
+    if (!this._currentInnerTabId) this._currentInnerTabId = globalSg.innerMap[0]?.id || 'main';
+    if (!globalSg.innerMap.some(g => g.id === this._currentInnerTabId)) {
+        this._currentInnerTabId = globalSg.innerMap[0]?.id;
+    }
+    const currentGroup = globalSg.innerMap.find(g => g.id === this._currentInnerTabId);
+    if (!currentGroup) return;
+
+    if (!this._innerSelectedCards) this._innerSelectedCards = new Set();
+
+    // 返回按钮
+    const backBtn = document.createElement("button");
+    backBtn.textContent = "← 返回分组列表";
+    backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
+    backBtn.onclick = ()=>{
+      this.inSubgroupDetail = false;
+      this.render();
+    };
+    wrap.appendChild(backBtn);
+
+    // 8个Tab栏
+    const innerTabBar = document.createElement("div");
+    innerTabBar.style.cssText = "display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-ms-overflow-style:none;";
+    const styleHideScroll = document.createElement("style");
+    styleHideScroll.textContent = `.inner-tab-scroll::-webkit-scrollbar{display:none !important}`;
+    innerTabBar.className = "inner-tab-scroll";
+    innerTabBar.appendChild(styleHideScroll);
+
+    globalSg.innerMap.forEach(tab => {
+      const btn = document.createElement("button");
+      const isActive = this._currentInnerTabId === tab.id;
+      btn.textContent = tab.name;
+      btn.style.cssText = `flex-shrink:0;padding:6px 12px;border:none;border-radius:99px;cursor:pointer;font-size:12px;touch-action:manipulation;${isActive ? "background:var(--color-main);color:#fff" : "background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border)"}`;
+      btn.onclick = () => {
+        this._currentInnerTabId = tab.id;
+        this.render();
+      };
+      innerTabBar.appendChild(btn);
+    });
+    wrap.appendChild(innerTabBar);
+
+    // 搜索框
+    const searchInput = document.createElement("input");
+    searchInput.placeholder = "搜索字卡内容...";
+    searchInput.value = this._innerSearchKeyword || "";
+    searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;margin-bottom:8px;";
+    searchInput.oninput = () => {
+      this._innerSearchKeyword = searchInput.value.trim();
+      this.render();
+    };
+    wrap.appendChild(searchInput);
+
+    // 多行输入框
+    const textarea = document.createElement("textarea");
+    textarea.rows = 3;
+    textarea.placeholder = "逐行输入字卡，每行一条，可批量添加";
+    textarea.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
+    wrap.appendChild(textarea);
+
+    // 操作行 (批量添加 + 导入导出)
+    const opRow = document.createElement("div");
+    opRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;";
+
+    const batchAddBtn = document.createElement("button");
+    batchAddBtn.textContent = "批量添加";
+    batchAddBtn.style = "flex:1;padding:8px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
+    batchAddBtn.onclick = () => {
+      const lines = textarea.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
+      if (lines.length === 0) return Toast.show("请输入字卡内容");
+      lines.forEach(line => {
+        currentGroup.list.push({
+          id: Date.now() + Math.floor(Math.random() * 1000),
+          title: line.slice(0, 10),
+          content: line,
+          side: "bot",
+          isDisabled: false
+        });
+      });
+      M.saveToStorage(); Toast.show(`已添加 ${lines.length} 张字卡`);
+      textarea.value = ""; this.render();
+    };
+
+    const importBtn = document.createElement("button");
+    importBtn.textContent = "导入 JSON";
+    importBtn.style = "padding:8px 12px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
+    importBtn.onclick = () => {
+      const fileInput = document.createElement("input");
+      fileInput.type = "file"; fileInput.accept = ".json";
+      fileInput.onchange = (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const data = JSON.parse(ev.target.result);
+            if (Array.isArray(data)) {
+              data.forEach(item => {
+                if (item.content) currentGroup.list.push({ id: Date.now()+Math.random(), content: item.content, title: item.title||item.content.slice(0,10), side: "bot", isDisabled: false });
+              });
+              M.saveToStorage(); Toast.show(`成功导入 ${data.length} 张字卡`);
+              this.render();
+            } else throw new Error();
+          } catch (err) { Toast.show("JSON 格式错误"); }
+        };
+        reader.readAsText(file);
+      };
+      fileInput.click();
+    };
+
+    const exportBtn = document.createElement("button");
+    exportBtn.textContent = "导出 JSON";
+    exportBtn.style = "padding:8px 12px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
+    exportBtn.onclick = () => {
+      const blob = new Blob([JSON.stringify(currentGroup.list, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `${currentGroup.name}_字卡.json`; a.click();
+      URL.revokeObjectURL(url);
+    };
+
+    opRow.appendChild(batchAddBtn); opRow.appendChild(importBtn); opRow.appendChild(exportBtn);
+    wrap.appendChild(opRow);
+
+    // 批量工具栏
+    const batchBar = document.createElement("div");
+    batchBar.style.cssText = "display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;";
+
+    const allCheck = document.createElement("label");
+    allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
+    const allCheckInput = document.createElement("input"); allCheckInput.type = "checkbox";
+    const kw = (this._innerSearchKeyword || "").toLowerCase();
+    const showCardsGroup = kw ? currentGroup.list.filter(c => c.content.toLowerCase().includes(kw)) : currentGroup.list;
+    allCheckInput.checked = showCardsGroup.length > 0 && showCardsGroup.every(c => this._innerSelectedCards.has(c.id));
+    allCheckInput.onchange = () => {
+      if (allCheckInput.checked) showCardsGroup.forEach(c => this._innerSelectedCards.add(c.id));
+      else this._innerSelectedCards.clear();
+      this.render();
+    };
+    allCheck.appendChild(allCheckInput); allCheck.appendChild(document.createTextNode("全选"));
+
+    const dedupBtn = document.createElement("button");
+    dedupBtn.textContent = "一键去重";
+    dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
+    dedupBtn.onclick = () => {
+      const map = new Set();
+      currentGroup.list = currentGroup.list.filter(c => {
+        if (map.has(c.content)) return false;
+        map.add(c.content); return true;
+      });
+      M.saveToStorage(); Toast.show(`去重完成，剩余 ${currentGroup.list.length} 张`); this.render();
+    };
+
+    const moveWrap = document.createElement("span");
+    moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
+    const moveSel = document.createElement("select");
+    globalSg.innerMap.forEach(g => {
+      if (g.id !== this._currentInnerTabId) {
+        const opt = document.createElement("option"); opt.value = g.id; opt.textContent = g.name; moveSel.appendChild(opt);
+      }
+    });
+    moveSel.style.fontSize = "11px";
+    const moveBtn = document.createElement("button");
+    moveBtn.textContent = "批量转移";
+    moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
+    moveBtn.onclick = () => {
+      const targetGroup = globalSg.innerMap.find(g => g.id === moveSel.value);
+      if (!targetGroup) return;
+      const selArr = Array.from(this._innerSelectedCards);
+      if (!selArr.length) return Toast.show("请勾选字卡");
+      const movingCards = currentGroup.list.filter(c => selArr.includes(c.id));
+      currentGroup.list = currentGroup.list.filter(c => !selArr.includes(c.id));
+      targetGroup.list.push(...movingCards);
+      this._innerSelectedCards.clear();
+      M.saveToStorage(); Toast.show(`已转移 ${movingCards.length} 张到【${targetGroup.name}】`); this.render();
+    };
+    moveWrap.appendChild(moveSel); moveWrap.appendChild(moveBtn);
+
+    const batchDelBtn = document.createElement("button");
+    batchDelBtn.innerHTML = "🗑 批量删除";
+    batchDelBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
+    batchDelBtn.onclick = () => {
+      const selArr = Array.from(this._innerSelectedCards);
+      if (!selArr.length) return Toast.show("请勾选字卡");
+      if (!confirm(`确定删除 ${selArr.length} 张字卡？`)) return;
+      currentGroup.list = currentGroup.list.filter(c => !selArr.includes(c.id));
+      this._innerSelectedCards.clear();
+      M.saveToStorage(); Toast.show("已删除"); this.render();
+    };
+
+    const manageBtn = document.createElement("button");
+    manageBtn.textContent = "⚙ 管理分组";
+    manageBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
+    manageBtn.onclick = () => this.showManageInnerGroupsModal(globalSg);
+
+    batchBar.appendChild(allCheck); batchBar.appendChild(dedupBtn); batchBar.appendChild(moveWrap);
+    batchBar.appendChild(batchDelBtn); batchBar.appendChild(manageBtn);
+    wrap.appendChild(batchBar);
+
+    // 字卡列表
+    const listWrap = document.createElement("div");
+    listWrap.style.cssText = "flex:1;overflow-y:auto;min-height:0;padding:10px 0;";
+
+    if (showCardsGroup.length === 0) {
+      listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">该分类暂无匹配字卡</div>`;
+    } else {
+      showCardsGroup.forEach(card => {
+        const cardEl = document.createElement("div");
+        cardEl.style.cssText = "padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:8px;display:flex;align-items:center;gap:8px;";
+        
+        const ck = document.createElement("input"); ck.type = "checkbox";
+        ck.checked = this._innerSelectedCards.has(card.id);
+        ck.onchange = () => {
+          if (ck.checked) this._innerSelectedCards.add(card.id); else this._innerSelectedCards.delete(card.id);
+          const allSel = showCardsGroup.every(c => this._innerSelectedCards.has(c.id));
+          const someSel = showCardsGroup.some(c => this._innerSelectedCards.has(c.id));
+          allCheckInput.checked = allSel; allCheckInput.indeterminate = !allSel && someSel;
+        };
+
+        const text = document.createElement("div");
+        text.style.cssText = "flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+        text.textContent = card.content;
+
+        const editBtn = document.createElement("button");
+        editBtn.innerHTML = SVG_PENCIL;
+        editBtn.style = "padding:4px;border:none;background:transparent;color:var(--color-main);cursor:pointer;";
+        editBtn.onclick = () => {
+            const newText = prompt("编辑字卡内容：", card.content);
+            if (newText && newText.trim()) {
+                card.content = newText.trim(); M.saveToStorage(); this.render();
+            }
+        };
+
+        const delBtn = document.createElement("button");
+        delBtn.innerHTML = SVG_TRASH;
+        delBtn.style.cssText = "padding:4px;border:none;background:transparent;color:#ff3b30;cursor:pointer;";
+        delBtn.onclick = () => {
+          if(confirm("确定删除该字卡？")) {
+            currentGroup.list = currentGroup.list.filter(c => c.id !== card.id);
+            this._innerSelectedCards.delete(card.id);
+            M.saveToStorage(); this.render();
+          }
+        };
+
+        cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(editBtn); cardEl.appendChild(delBtn);
+        listWrap.appendChild(cardEl);
+      });
+    }
+    wrap.appendChild(listWrap);
+  },
+
+  // ====== 新增：管理分组弹窗 (图二) ======
+  showManageInnerGroupsModal(globalSg) {
+    const M = window.AuditCardModule;
+    const self = this;
+
+    const mask = document.createElement("div");
+    mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100002;";
+    const modal = document.createElement("div");
+    modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:85%;max-width:480px;max-height:85vh;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:flex;flex-direction:column;";
+    
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;";
+    header.innerHTML = `<div style="font-weight:bold;font-size:15px;color:var(--color-text);">管理分组</div>`;
+    const closeBtn = document.createElement("button");
+    closeBtn.innerHTML = "×"; closeBtn.style.cssText = "border:none;background:none;font-size:20px;cursor:pointer;color:var(--color-text-2);";
+    closeBtn.onclick = () => mask.remove();
+    header.appendChild(closeBtn); modal.appendChild(header);
+
+    const searchWrap = document.createElement("div");
+    searchWrap.style.cssText = "margin-bottom:12px;";
+    const searchInput = document.createElement("input");
+    searchInput.placeholder = "🔍搜索分组名称";
+    searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
+    searchWrap.appendChild(searchInput); modal.appendChild(searchWrap);
+
+    const listContainer = document.createElement("div");
+    listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:14px;min-height:120px;";
+
+    const renderGroupList = (filterText="") => {
+      listContainer.innerHTML = "";
+      const kw = filterText.toLowerCase().trim();
+      globalSg.innerMap.forEach((g, idx) => {
+        if (kw && !g.name.toLowerCase().includes(kw)) return;
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);";
+        
+        const nameSpan = document.createElement("span");
+        nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;";
+        nameSpan.textContent = g.name;
+
+        const btnWrap = document.createElement("div");
+        btnWrap.style.cssText = "display:flex;gap:6px;";
+
+        const upBtn = document.createElement("button");
+        upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
+        upBtn.onclick = () => {
+          if (idx > 0) {
+            [globalSg.innerMap[idx], globalSg.innerMap[idx-1]] = [globalSg.innerMap[idx-1], globalSg.innerMap[idx]];
+            M.saveToStorage(); renderGroupList(searchInput.value);
+          }
+        };
+        const downBtn = document.createElement("button");
+        downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
+        downBtn.onclick = () => {
+          if (idx < globalSg.innerMap.length - 1) {
+            [globalSg.innerMap[idx], globalSg.innerMap[idx+1]] = [globalSg.innerMap[idx+1], globalSg.innerMap[idx]];
+            M.saveToStorage(); renderGroupList(searchInput.value);
+          }
+        };
+        const editBtn = document.createElement("button");
+        editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
+        editBtn.onclick = () => {
+          const newName = prompt("输入新的分组名称", g.name);
+          if (newName && newName.trim()) { g.name = newName.trim(); M.saveToStorage(); renderGroupList(searchInput.value); }
+        };
+        const delBtn = document.createElement("button");
+        delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;";
+        delBtn.onclick = () => {
+          if (globalSg.innerMap.length <= 1) return Toast.show("至少保留一个分组");
+          if (g.list.length > 0) return Toast.show("该分组下存在字卡，无法直接删除");
+          if (confirm(`确定删除空分组「${g.name}」？`)) {
+            globalSg.innerMap = globalSg.innerMap.filter(item => item.id !== g.id);
+            M.saveToStorage(); renderGroupList(searchInput.value);
+          }
+        };
+
+        btnWrap.appendChild(upBtn); btnWrap.appendChild(downBtn); btnWrap.appendChild(editBtn); btnWrap.appendChild(delBtn);
+        row.appendChild(nameSpan); row.appendChild(btnWrap);
+        listContainer.appendChild(row);
+      });
+    };
+    searchInput.oninput = () => renderGroupList(searchInput.value);
+    renderGroupList("");
+    modal.appendChild(listContainer);
+
+    const batchAddWrap = document.createElement("div");
+    batchAddWrap.style.cssText = "margin-top:8px;";
+    const batchTextarea = document.createElement("textarea");
+    batchTextarea.rows = 2; batchTextarea.placeholder = "批量添加分组，每行输入一个分组名称";
+    batchTextarea.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
+
+    const addRowWrap = document.createElement("div");
+    addRowWrap.style.cssText = "display:flex;gap:8px;";
+    const singleAddInput = document.createElement("input");
+    singleAddInput.placeholder = "单个新分组名称";
+    singleAddInput.style.cssText = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
+    
+    const singleAddBtn = document.createElement("button");
+    singleAddBtn.textContent = "单个新增"; singleAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
+    singleAddBtn.onclick = () => {
+      const name = singleAddInput.value.trim();
+      if(!name) return Toast.show("请输入分组名称");
+      if(globalSg.innerMap.some(g => g.name === name)) return Toast.show("名称已存在");
+      globalSg.innerMap.push({ id: "inner_" + Date.now(), name: name, list: [] });
+      singleAddInput.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
+    };
+
+    const batchAddBtn = document.createElement("button");
+    batchAddBtn.textContent = "批量解析新增"; batchAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
+    batchAddBtn.onclick = () => {
+      const lines = batchTextarea.value.split(/\r?\n/).map(s=>s.trim()).filter(s=>!!s);
+      if(lines.length ===0) return Toast.show("请输入分组名称");
+      let succ = 0;
+      lines.forEach(name => {
+        if(!globalSg.innerMap.some(g => g.name === name)) {
+          globalSg.innerMap.push({ id: "inner_" + Date.now() + Math.random(), name: name, list: [] });
+          succ++;
+        }
+      });
+      batchTextarea.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
+      Toast.show(`成功新增 ${succ} 个分组`);
+    };
+
+    addRowWrap.appendChild(singleAddInput); addRowWrap.appendChild(singleAddBtn); addRowWrap.appendChild(batchAddBtn);
+    batchAddWrap.appendChild(batchTextarea); batchAddWrap.appendChild(addRowWrap);
+    modal.appendChild(batchAddWrap);
+
+    mask.appendChild(modal);
+    document.body.appendChild(mask);
+    mask.onclick = (e) => { if (e.target === mask) mask.remove(); };
+
+    const observer = new MutationObserver(() => {
+      if (!document.body.contains(mask)) {
+        observer.disconnect(); self.render();
+      }
+    });
+    observer.observe(document.body, { childList: true });
   },
 
   init(containerSelector) {
@@ -906,6 +1299,9 @@ textwrap.innerHTML = `
             }
           })
         }
+            } else if (this.activeTab === "custom" && this.activeSubTab === "custom-global") {
+        // 👇 新增：拦截公用字卡，渲染 8 个 Tab 子分类和图一界面
+        this.renderCustomGlobalEditor(wrap, group, M);
       }else {
         const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
         const sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
