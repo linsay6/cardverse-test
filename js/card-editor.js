@@ -82,33 +82,56 @@ export const CardEditorModule = {
     }
     this.rootEl.innerHTML = "";
     const wrap = document.createElement('div');
-    wrap.style.padding = "14px";
+        wrap.style.padding = "14px";
+    // ----条件：不在子分组详情页 才渲染顶部tab吸顶栏；inSubgroupDetail=true（自定义/系统子页面）就不渲染顶部tab栏
+    if(!this.inSubgroupDetail){
+        // 顶部三标签切换（sticky吸顶，z-index防止被内容盖住）
+        const tabKeys = ["custom", "system", "auditReport"];
+        const tabNames = {
+          custom: "自定义字卡",
+          system: "系统预设字卡",
+          auditReport: "审核报告字卡"
+        };
+        const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+        let tabHtml = `
+        <div style="position:sticky;position:-webkit-sticky;top:-14px;margin:-14px -14px 14px -14px;padding:14px;background:var(--color-bg);z-index:10;box-shadow:0 2px 6px rgba(0,0,0,0.06);">
+            <div style="display:flex;gap:6px;margin-bottom:14px;justify-content:center;flex-shrink:0;">`;
+        tabKeys.forEach(k=>{
+          const active = this.activeTab === k
+            ? "background:var(--color-main);color:#fff"
+            : "background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border)";
+          let badge = "";
+          if(k === "custom" || k === "system"){
+            const count = this.getTabTotalCardCount(k, contactId);
+            badge = `<span style="margin-left:6px;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,0.25);font-size:11px">${count}</span>`;
+          }else if(k === "auditReport"){
+            const count = window.AuditCardModule.getAuditCardCount();
+            badge = `<span style="margin-left:6px;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,0.25);font-size:11px">${count}</span>`;
+          }
+          tabHtml += `<button data-tab-key="${k}" style="padding:6px 10px;border-radius:99px;border:none;${active};display:flex;align-items:center">${tabNames[k]}${badge}</button>`;
+        })
+        tabHtml += `</div>`;
+        // 首页搜索框（只在非子详情页渲染）
+        if(this.activeTab !== "auditReport"){
+            tabHtml += `
+            <input id="top-main-search" placeholder="搜索当前分类下所有字卡标题/内容..." value="${this._cardSearch||""}"
+            style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg);color:var(--color-text);font-size:13px;">`;
+        }
+        tabHtml += `</div>`;
+        wrap.innerHTML = tabHtml;
 
-    // 顶部三标签切换
-    const tabKeys = ["custom", "system", "auditReport"];
-    const tabNames = {
-      custom: "自定义字卡",
-      system: "系统预设字卡",
-      auditReport: "审核报告字卡"
-    };
-    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-    let tabHtml = `<div style="display:flex;gap:6px;margin-bottom:14px;justify-content:center;flex-shrink:0;">`;
-    tabKeys.forEach(k=>{
-      const active = this.activeTab === k
-        ? "background:var(--color-main);color:#fff"
-        : "background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border)";
-      let badge = "";
-      if(k === "custom" || k === "system"){
-        const count = this.getTabTotalCardCount(k, contactId);
-        badge = `<span style="margin-left:6px;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,0.25);font-size:11px">${count}</span>`;
-      }else if(k === "auditReport"){
-        const count = window.AuditCardModule.getAuditCardCount();
-        badge = `<span style="margin-left:6px;padding:1px 6px;border-radius:99px;background:rgba(255,255,255,0.25);font-size:11px">${count}</span>`;
-      }
-      tabHtml += `<button data-tab-key="${k}" style="padding:6px 10px;border-radius:99px;border:none;${active};display:flex;align-items:center">${tabNames[k]}${badge}</button>`;
-    })
-    tabHtml += `</div>`;
-    wrap.innerHTML = tabHtml;
+        // 绑定吸顶栏的搜索框输入事件
+        const topSearch = wrap.querySelector("#top-main-search");
+        if(topSearch){
+            topSearch.oninput = ()=>{
+                this._cardSearch = topSearch.value.trim();
+                this.render();
+            }
+        }
+    }else{
+        // inSubgroupDetail=true（子分组详情页），清空wrap，不渲染tab栏，直接空
+        wrap.innerHTML = "";
+    }
 
         const M = window.AuditCardModule;
        // ========= 区分分支：custom / system 使用原有渲染；auditReport 使用完整分类渲染（和audit‑panel字卡库UI完全对齐） =========
@@ -129,21 +152,7 @@ export const CardEditorModule = {
 
       // ---------------- 分支A：分组首页（卡片列表，点击进详情） ----------------
       if(!this.inSubgroupDetail){
-     // 搜索框
-        const searchWrap = document.createElement("div");
-        searchWrap.style.cssText = "margin-bottom:12px;";
-        const searchInput = document.createElement("input");
-        searchInput.placeholder = "搜索当前分类下所有字卡标题/内容...";
-        searchInput.value = this._cardSearch || "";
-        searchInput.style.cssText = `width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg);color:var(--color-text);font-size:13px;`;
-        searchInput.oninput = ()=>{
-            this._cardSearch = searchInput.value.trim();
-            this.render();
-        };
-        searchWrap.appendChild(searchInput);
-        wrap.appendChild(searchWrap);
-
-        // 滚动容器，使用全局panel-scroll（css-theme已经写好隐藏滚动条）
+      // 滚动容器，使用全局panel-scroll（css-theme已经写好隐藏滚动条）
        const scrollWrap = document.createElement("div");
         scrollWrap.className = "panel-scroll";
         scrollWrap.style.cssText = `
