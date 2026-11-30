@@ -17,8 +17,15 @@ export const CardEditorModule = {
   inSubgroupDetail: false,
   _cardSearch: "",
   _selectedCards: new Set(),
-  moduleMeta: [
-    { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
+    moduleMeta: [
+    { subgroupId:"custom-global-main", name:"公用字卡‑主字卡", type:"A", desc:"公用字卡-主字卡\n以后每个桌面的联系人都能使用" },
+    { subgroupId:"custom-global-kaomoji", name:"公用字卡‑颜文字", type:"A", desc:"公用字卡-颜文字\n以后每个桌面的联系人都能使用" },
+    { subgroupId:"custom-global-emoji", name:"公用字卡‑emoji", type:"A", desc:"公用字卡-emoji\n以后每个桌面的联系人都能使用" },
+    { subgroupId:"custom-global-sticker", name:"公用字卡‑表情包", type:"A", desc:"公用字卡-表情包\n以后每个桌面的联系人都能使用" },
+    { subgroupId:"custom-global-image", name:"公用字卡‑图片", type:"A", desc:"公用字卡-图片\n以后每个桌面的联系人都能使用" },
+    { subgroupId:"custom-global-pat", name:"公用字卡‑拍一拍", type:"A", desc:"公用字卡-拍一拍\n以后每个桌面的联系人都能使用" },
+    { subgroupId:"custom-global-voice", name:"公用字卡‑语音", type:"A", desc:"公用字卡-语音\n以后每个桌面的联系人都能使用" },
+    { subgroupId:"custom-global-free", name:"公用字卡‑梦角自由造句", type:"A", desc:"公用字卡-梦角自由造句\n以后每个桌面的联系人都能使用" },
     { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
     { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", type:"A", desc:"其他互动功能字卡·公用\n添加的功能字卡 · 每个桌面的联系人都能使用" },
     { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", type:"A", desc:"其他互动功能字卡·专属\n添加的功能字卡 · 只有当前桌面的联系人能使用" },
@@ -53,7 +60,20 @@ export const CardEditorModule = {
     const list = M.getSubgroupCards(tabKey, sgId, contactId);
     return list.length;
   },
-
+  // 判断是否是公用字卡下8个新子分组，这些分组要使用【审核报告风格UI】
+  isNewGlobalSubgroup(sgId){
+    const newSgList = [
+      "custom-global-main",
+      "custom-global-kaomoji",
+      "custom-global-emoji",
+      "custom-global-sticker",
+      "custom-global-image",
+      "custom-global-pat",
+      "custom-global-voice",
+      "custom-global-free"
+    ];
+    return newSgList.includes(sgId);
+  },
    showManageGroupsModal() {
     const M = window.AuditCardModule;
     const self = this;
@@ -906,63 +926,298 @@ textwrap.innerHTML = `
             }
           })
         }
-      }else {
-        const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
-        const sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
-        const meta = this.getModuleMeta(activeSg.subgroupId);
-        const backBtn = document.createElement("button");
-        backBtn.textContent = "← 返回分组列表";
-        backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-        backBtn.onclick = ()=>{
-          this.inSubgroupDetail = false;
+     }else {
+  const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
+  const sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
+  const meta = this.getModuleMeta(activeSg.subgroupId);
+  const useAuditUIStyle = !isSystemGroup && this.isNewGlobalSubgroup(activeSg.subgroupId);
+  const backBtn = document.createElement("button");
+  backBtn.textContent = "← 返回分组列表";
+  backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
+  backBtn.onclick = ()=>{
+    this.inSubgroupDetail = false;
+    this._selectedCards.clear();
+    this.render();
+  };
+  wrap.appendChild(backBtn);
+
+  if(isSystemGroup){
+    const sysTip = document.createElement("div");
+    sysTip.style.cssText = "border:1px dashed var(--color-border);border-radius:var(--radius-card);padding:12px;margin-bottom:12px;color:var(--color-text-2);font-size:13px;";
+    sysTip.innerText = "说明：本站「系统预设字卡」均为内置话术，按分类展示，可逐张开启或关闭；分组右上角可整组开关。";
+    wrap.appendChild(sysTip);
+  }else{
+    const tipDiv = document.createElement("div");
+    tipDiv.style.cssText = "border:1px dashed var(--color-border);border-radius:var(--radius-card);padding:12px;margin-bottom:12px;color:var(--color-text-2);font-size:13px;";
+    const scopeText = activeSg.scope === "global" ? "🔹权限：全局公用，所有联系人可用" : "🔹权限：仅当前联系人专属";
+    tipDiv.innerText = meta.desc ? `${scopeText}\n${meta.desc}` : scopeText;
+    wrap.appendChild(tipDiv);
+  }
+
+  // ==========【新8个公用子分组：使用审核报告风格完整UI】==========
+  if(useAuditUIStyle){
+    const kw = this._cardSearch || "";
+    const selectedCards = this._selectedCards;
+    // 头部：搜索 + 批量textarea + 操作按钮（批量添加，JSON导入，导出JSON）
+    const head = document.createElement("div");
+    head.style.cssText = `padding:12px 0;flex-shrink:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;`;
+
+    const searchInput = document.createElement("input");
+    searchInput.placeholder = "搜索字卡内容...";
+    searchInput.value = kw;
+    searchInput.style.cssText = `width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;`;
+    searchInput.oninput = () => {
+      this._cardSearch = searchInput.value.trim();
+      this.render();
+    };
+
+    const textarea = document.createElement("textarea");
+    textarea.rows = 3;
+    textarea.placeholder = "逐行输入字卡，每行一条，批量添加";
+    textarea.style.cssText = `width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;`;
+
+    const opRow = document.createElement("div");
+    opRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+
+    const batchAddBtn = document.createElement("button");
+    batchAddBtn.textContent = "批量添加";
+    batchAddBtn.style = "padding:8px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
+    batchAddBtn.onclick = () => {
+      const lines = textarea.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
+      if (lines.length === 0) { Toast.show("请输入字卡内容"); return; }
+      lines.forEach(line => {
+        M.addCardToSubgroup("custom", activeSg.subgroupId, {content:line, side:"bot"}, contactId);
+      });
+      Toast.show(`已添加 ${lines.length} 张字卡`);
+      textarea.value = "";
+      this.render();
+    };
+
+    // JSON导入按钮
+    const jsonImportBtn = document.createElement("button");
+    jsonImportBtn.textContent = "JSON导入";
+    jsonImportBtn.style = "padding:8px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
+    jsonImportBtn.onclick = ()=>{
+      const fileInput = document.createElement("input");
+      fileInput.type = "file";
+      fileInput.accept = ".json";
+      fileInput.onchange = async (ev)=>{
+        const f = ev.target.files[0];
+        if(!f) return;
+        try{
+          const raw = await f.text();
+          const arr = JSON.parse(raw);
+          if(!Array.isArray(arr)){
+            return Toast.show("JSON根节点必须是字卡数组[{content:'xxx',title:'xxx'}]");
+          }
+          let succ = 0;
+          arr.forEach(item=>{
+            if(item.content){
+              M.addCardToSubgroup("custom", activeSg.subgroupId, {
+                title: item.title || "",
+                content: item.content,
+                side: item.side || "bot"
+              }, contactId);
+              succ++;
+            }
+          });
+          Toast.show(`JSON导入成功${succ}条`);
+          this.render();
+        }catch(e){
+          Toast.show("JSON解析失败:"+e.message);
+        }
+      };
+      fileInput.click();
+    };
+
+    // 导出JSON按钮，导出当前子分组全部字卡
+    const jsonExportBtn = document.createElement("button");
+    jsonExportBtn.textContent = "导出JSON";
+    jsonExportBtn.style = "padding:8px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
+    jsonExportBtn.onclick = ()=>{
+      const exportList = [...sgCardList].map(c=>({
+        id:c.id,
+        title:c.title,
+        content:c.content,
+        side:c.side,
+        isDisabled:c.isDisabled
+      }));
+      const blob = new Blob([JSON.stringify(exportList,null,2)], {type:"application/json"});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${activeSg.name}-字卡.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      Toast.show("已导出JSON文件");
+    };
+
+    opRow.appendChild(batchAddBtn);
+    opRow.appendChild(jsonImportBtn);
+    opRow.appendChild(jsonExportBtn);
+
+    head.appendChild(searchInput);
+    head.appendChild(textarea);
+    head.appendChild(opRow);
+    wrap.appendChild(head);
+
+    // 批量操作栏：全选，批量删除
+    const batchBar = document.createElement("div");
+    batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;`;
+    const allCheckLabel = document.createElement("label");
+    allCheckLabel.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
+    const allCheckInput = document.createElement("input");
+    allCheckInput.type = "checkbox";
+    const filterCards = kw ? sgCardList.filter(c=>(c.content||"").toLowerCase().includes(kw.toLowerCase())) : sgCardList;
+    allCheckInput.checked = filterCards.length>0 && filterCards.every(c=>selectedCards.has(c.id));
+    allCheckInput.onchange = ()=>{
+      if(allCheckInput.checked) filterCards.forEach(c=>selectedCards.add(c.id));
+      else filterCards.forEach(c=>selectedCards.delete(c.id));
+      this.render();
+    };
+    allCheckLabel.appendChild(allCheckInput);
+    allCheckLabel.appendChild(document.createTextNode("全选"));
+
+    const batchDelBtn = document.createElement("button");
+    batchDelBtn.innerHTML = SVG_BATCH_DELETE + "批量删除选中";
+    batchDelBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
+    batchDelBtn.onclick = ()=>{
+      const selArr = Array.from(selectedCards);
+      if(!selArr.length) return Toast.show("请勾选字卡");
+      if(!confirm(`确定批量删除${selArr.length}张字卡？不可恢复！`)) return;
+      selArr.forEach(cardId=>{
+        M.deleteCardFromSubgroup("custom", activeSg.subgroupId, cardId);
+      });
+      selectedCards.clear();
+      Toast.show("批量删除完成");
+      this.render();
+    };
+    batchBar.appendChild(allCheckLabel);
+    batchBar.appendChild(batchDelBtn);
+    wrap.appendChild(batchBar);
+
+    // 字卡列表
+    const listWrap = document.createElement("div");
+    listWrap.className = "panel-scroll";
+    listWrap.style.cssText = `flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none;`;
+    const styleHideScroll = document.createElement("style");
+    styleHideScroll.textContent = `.panel-scroll::-webkit-scrollbar{display:none !important}`;
+    listWrap.appendChild(styleHideScroll);
+
+    const showCards = kw ? sgCardList.filter(c=>(c.content||"").toLowerCase().includes(kw.toLowerCase())) : sgCardList;
+    if(showCards.length ===0){
+      listWrap.innerHTML = `<div style="text-align:center;padding:24px;color:var(--color-text-2)">暂无字卡</div>`;
+    }else{
+      showCards.forEach(card=>{
+        const cardEl = document.createElement("div");
+        const groupDisabled = !!activeSg.isGroupDisabled;
+        const cardDisabled = !!card.isDisabled;
+        cardEl.style.cssText = `padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;${(cardDisabled||groupDisabled)?"opacity:0.6;":""}display:flex;align-items:flex-start;gap:6px;`;
+
+        const ck = document.createElement("input");
+        ck.type = "checkbox";
+        ck.style.cssText = "margin-top:2px";
+        ck.checked = selectedCards.has(card.id);
+        ck.onchange = ()=>{
+          if(ck.checked) selectedCards.add(card.id);
+          else selectedCards.delete(card.id);
           this.render();
         };
-        wrap.appendChild(backBtn);
 
-        if(isSystemGroup){
-          const sysTip = document.createElement("div");
-          sysTip.style.cssText = "border:1px dashed var(--color-border);border-radius:var(--radius-card);padding:12px;margin-bottom:12px;color:var(--color-text-2);font-size:13px;";
-          sysTip.innerText = "说明：本站「系统预设字卡」均为内置话术，按分类展示，可逐张开启或关闭；分组右上角可整组开关。";
-          wrap.appendChild(sysTip);
-        }else{
-          const tipDiv = document.createElement("div");
-          tipDiv.style.cssText = "border:1px dashed var(--color-border);border-radius:var(--radius-card);padding:12px;margin-bottom:12px;color:var(--color-text-2);font-size:13px;";
-          const scopeText = activeSg.scope === "global" ? "🔹权限：全局公用，所有联系人可用" : "🔹权限：仅当前联系人专属";
-          tipDiv.innerText = meta.desc ? `${scopeText}\n${meta.desc}` : scopeText;
-          wrap.appendChild(tipDiv);
-        }
+        const textwrap = document.createElement("div");
+        textwrap.style.cssText = "flex:1;min-width:0;";
+        textwrap.innerHTML = `
+          <div style="font-size:12px;color:var(--color-text-2);white-space:pre-wrap;">${card.content}</div>
+        `;
 
-        const listWrap = document.createElement("div");
-        listWrap.className = "panel-scroll";
-        listWrap.style.cssText = "flex:1;min-height:0;";
-        listWrap.innerHTML = `<div style="font-weight:bold;margin-bottom:8px;color:var(--color-text)">${activeSg.name}（${sgCardList.length}条）</div>`;
-        if(sgCardList.length === 0){
-          listWrap.innerHTML += `<div style="color:var(--color-text-2);font-size:13px">暂无字卡</div>`;
-        }else{
-          sgCardList.forEach(card=>{
-            const item = document.createElement("div");
-            const groupDisabled = !!activeSg.isGroupDisabled;
-            const cardDisabled = !!card.isDisabled;
-            item.style.cssText = `border:1px solid var(--color-border);border-radius:var(--radius-card);padding:10px;margin-bottom:8px;${(groupDisabled || cardDisabled) ? "opacity:0.6;" : ""}`;
-            let cardToggleBtn = "";
-            if(isSystemGroup){
-              const cardDisabled = !!card.isDisabled;
-              cardToggleBtn = `<button data-card-toggle="${card.id}" style="padding:3px 6px;font-size:12px;border:none;border-radius:4px;background:${cardDisabled ? "#ff9500":"var(--color-main)"};color:#fff">${cardDisabled?"启用":"禁用"}</button>`;
+        const ops = document.createElement("div");
+        ops.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;";
+
+        const sendBtn = document.createElement("button");
+        sendBtn.innerHTML = SVG_SEND;
+        sendBtn.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
+        sendBtn.onclick = ()=>{ M.sendCardToChat(card); Toast.show("已发送"); };
+
+        const editBtn = document.createElement("button");
+        editBtn.innerHTML = SVG_PENCIL;
+        editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
+        editBtn.onclick = ()=>{
+          const newText = prompt("编辑字卡内容", card.content);
+          if(newText && newText.trim()){
+            // 修改子分组卡片
+            const idx = activeSg.list.findIndex(x=>x.id === card.id);
+            if(idx>-1){
+              activeSg.list[idx].content = newText.trim();
+              M.saveToStorage();
+              this.render();
             }
-            item.innerHTML = `
-              <div style="font-weight:bold;color:var(--color-main)">${card.title||"无标题"}</div>
-              <div style="font-size:13px;color:var(--color-text-2);margin:4px 0;white-space:pre-wrap">${card.content}</div>
-              <div style="display:flex;gap:6px;margin-top:6px">
-                <button data-send-id="${card.id}" style="padding:3px 6px;font-size:12px;background:var(--color-main);color:#fff;border:none;border-radius:4px">发送</button>
-                ${cardToggleBtn}
-                ${!isSystemGroup ? `<button data-del-id="${card.id}" style="padding:3px 6px;font-size:12px;background:#e53935;color:#fff;border:none;border-radius:4px;display:flex;align-items:center;justify-content:center">${SVG_TRASH}</button>`:""}
-              </div>
-            `;
-            listWrap.appendChild(item);
-          })
+          }
+        };
+
+        const toggleDisableBtn = document.createElement("button");
+        toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+        toggleDisableBtn.style.cssText = "padding:4px 6px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;" + (card.isDisabled ? "color:#999;" : "color:var(--color-main);");
+        toggleDisableBtn.onclick = ()=>{
+          M.setSubgroupCardDisable("custom", activeSg.subgroupId, card.id, !card.isDisabled);
+          this.render();
+        };
+
+        const delBtnCard = document.createElement("button");
+        delBtnCard.innerHTML = SVG_TRASH;
+        delBtnCard.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
+        delBtnCard.onclick = ()=>{
+          if(!confirm("确定删除这条字卡？")) return;
+          M.deleteCardFromSubgroup("custom", activeSg.subgroupId, card.id);
+          this.render();
+        };
+
+        ops.appendChild(sendBtn);
+        ops.appendChild(editBtn);
+        ops.appendChild(toggleDisableBtn);
+        ops.appendChild(delBtnCard);
+
+        cardEl.appendChild(ck);
+        cardEl.appendChild(textwrap);
+        cardEl.appendChild(ops);
+        listWrap.appendChild(cardEl);
+      })
+    }
+    wrap.appendChild(listWrap);
+  }else{
+    // ==========【原有旧custom分组，保留原来简易界面完全不变】==========
+    const listWrap = document.createElement("div");
+    listWrap.className = "panel-scroll";
+    listWrap.style.cssText = "flex:1;min-height:0;";
+    listWrap.innerHTML = `<div style="font-weight:bold;margin-bottom:8px;color:var(--color-text)">${activeSg.name}（${sgCardList.length}条）</div>`;
+    if(sgCardList.length === 0){
+      listWrap.innerHTML += `<div style="color:var(--color-text-2);font-size:13px">暂无字卡</div>`;
+    }else{
+      sgCardList.forEach(card=>{
+        const item = document.createElement("div");
+        const groupDisabled = !!activeSg.isGroupDisabled;
+        const cardDisabled = !!card.isDisabled;
+        item.style.cssText = `border:1px solid var(--color-border);border-radius:var(--radius-card);padding:10px;margin-bottom:8px;${(groupDisabled || cardDisabled) ? "opacity:0.6;" : ""}`;
+        let cardToggleBtn = "";
+        if(isSystemGroup){
+          const cardDisabled = !!card.isDisabled;
+          cardToggleBtn = `<button data-card-toggle="${card.id}" style="padding:3px 6px;font-size:12px;border:none;border-radius:4px;background:${cardDisabled ? "#ff9500":"var(--color-main)"};color:#fff">${cardDisabled?"启用":"禁用"}</button>`;
         }
-        wrap.appendChild(listWrap);
-      }
+        item.innerHTML = `
+          <div style="font-weight:bold;color:var(--color-main)">${card.title||"无标题"}</div>
+          <div style="font-size:13px;color:var(--color-text-2);margin:4px 0;white-space:pre-wrap">${card.content}</div>
+          <div style="display:flex;gap:6px;margin-top:6px">
+            <button data-send-id="${card.id}" style="padding:3px 6px;font-size:12px;background:var(--color-main);color:#fff;border:none;border-radius:4px">发送</button>
+            ${cardToggleBtn}
+            ${!isSystemGroup ? `<button data-del-id="${card.id}" style="padding:3px 6px;font-size:12px;background:#e53935;color:#fff;border:none;border-radius:4px;display:flex;align-items:center;justify-content:center">${SVG_TRASH}</button>`:""}
+          </div>
+        `;
+        listWrap.appendChild(item);
+      })
+    }
+    wrap.appendChild(listWrap);
+  }
+}
     }
 
     this.rootEl.appendChild(wrap);
