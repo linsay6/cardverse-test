@@ -1162,69 +1162,68 @@ btnWrap.appendChild(delBtn);
       head.appendChild(opRow);
 
       const batchBar = document.createElement("div");
-      batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;`;
-      const allCheck = document.createElement("label");
-      allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
-      const allCheckInput = document.createElement("input");
-      allCheckInput.type = "checkbox";
-      const allCards = M.getAllAuditCards();
-      const filteredCards = kw ? allCards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase())) : allCards;
-      allCheckInput.checked = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
-      allCheckInput.onchange = () => {
-        if (allCheckInput.checked) filteredCards.forEach(c => this._selectedCards.add(c.id));
-        else this._selectedCards.clear();
-        this.render();
-      };
-      allCheck.appendChild(allCheckInput);
-      allCheck.appendChild(document.createTextNode("全选"));
+batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;position:sticky;top:0;z-index:11;background:var(--color-bg);`;
+const allCheck = document.createElement("label");
+allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
+const allCheckInput = document.createElement("input");
+allCheckInput.type = "checkbox";
+const allCards = M.getAllAuditCards();
+const filteredCards = kw ? allCards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase())) : allCards;
+allCheckInput.checked = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
+allCheckInput.onchange = () => {
+  if (allCheckInput.checked) filteredCards.forEach(c => this._selectedCards.add(c.id));
+  else this._selectedCards.clear();
+  this.render();
+};
+allCheck.appendChild(allCheckInput);
+allCheck.appendChild(document.createTextNode("全选"));
 
-      const dedupBtn = document.createElement("button");
-      dedupBtn.textContent = "一键去重";
-      dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
-      dedupBtn.onclick = () => {
-        if(categories.length === 0){ Toast.show("暂无分类"); return; }
-        const catNameList = categories.map((c,idx)=>`${idx}: ${c.name}`).join("\n");
-        const inputVal = prompt(`选择需要去重的分类序号:\n${catNameList}`,"0");
-        if(inputVal === null) return;
-        const selIdx = Number(inputVal);
-        if(Number.isNaN(selIdx) || selIdx < 0 || selIdx >= categories.length){ Toast.show("输入序号无效"); return; }
-        const targetCat = categories[selIdx];
-        const count = M.deduplicateCategory(targetCat.id);
-        Toast.show(`去重完成【${targetCat.name}】，剩余 ${count} 张`);
-        this.render();
-      };
+const dedupBtn = document.createElement("button");
+dedupBtn.textContent = "一键去重";
+dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
+dedupBtn.onclick = () => {
+  if(categories.length === 0){ Toast.show("暂无分类"); return; }
+  const catNameList = categories.map((c,idx)=>`${idx}: ${c.name}`).join("\n");
+  const inputVal = prompt(`选择需要去重的分类序号:\n${catNameList}`,"0");
+  if(inputVal === null) return;
+  const selIdx = Number(inputVal);
+  if(Number.isNaN(selIdx) || selIdx < 0 || selIdx >= categories.length){ Toast.show("输入序号无效"); return; }
+  const targetCat = categories[selIdx];
+  const count = M.deduplicateCategory(targetCat.id);
+  Toast.show(`去重完成【${targetCat.name}】，剩余 ${count} 张`);
+  this.render();
+};
 
-      const moveWrap = document.createElement("span");
-      moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
-      const moveSel = document.createElement("select");
-      categories.forEach(c => {
-        const opt = document.createElement("option");
-        opt.value = c.id;
-        opt.textContent = c.name;
-        moveSel.appendChild(opt);
-      });
-      moveSel.style.fontSize = "11px";
-      const moveBtn = document.createElement("button");
-      moveBtn.textContent = "批量转移";
-      moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
-      moveBtn.onclick = ()=>{
-        const targetCat = moveSel.value;
-        const selArr = Array.from(this._selectedCards);
-        if(!selArr.length){Toast.show("请勾选字卡");return;}
-        selArr.forEach(cardId=>{
-          const info = allCards.find(x=>x.id===cardId);
-          if(info && info.categoryId !== targetCat){
-            M.moveCard(cardId, info.categoryId, targetCat);
-          }
-        });
-        this._selectedCards.clear();
-        Toast.show(`已批量转移${selArr.length}张`);
-        this.render();
-      };
-      moveWrap.appendChild(moveSel);
+const moveWrap = document.createElement("span");
+moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
+const moveSel = document.createElement("select");
+categories.forEach(c => {
+  const opt = document.createElement("option");
+  opt.value = c.id;
+  opt.textContent = c.name;
+  moveSel.appendChild(opt);
+});
+moveSel.style.fontSize = "11px";
+const moveBtn = document.createElement("button");
+moveBtn.textContent = "批量转移";
+moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
+moveBtn.onclick = ()=>{
+  const targetCat = moveSel.value;
+  const selArr = Array.from(this._selectedCards);
+  if(!selArr.length){Toast.show("请勾选字卡");return;}
+  selArr.forEach(cardId=>{
+    const info = allCards.find(x=>x.id===cardId);
+    if(info && info.categoryId !== targetCat){
+      M.moveCard(cardId, info.categoryId, targetCat);
+    }
+  });
+  this._selectedCards.clear();
+  Toast.show(`已批量转移${selArr.length}张`);
+  this.render();
+};
+moveWrap.appendChild(moveSel);
 moveWrap.appendChild(moveBtn);
 
-// ==========新增：批量删除选中字卡按钮 =========
 const batchDelCardsBtn = document.createElement("button");
 batchDelCardsBtn.innerHTML = SVG_BATCH_DELETE + " 批量删除";
 batchDelCardsBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
