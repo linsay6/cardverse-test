@@ -436,14 +436,12 @@ btnWrap.appendChild(delBtn);
   },
 
   // ====== 新增：图3的具体 Tab 详情页 ======
+   // ====== 新增：图3的具体 Tab 详情页 ======
   renderInnerTabDetail(wrap, globalSg, M) {
     const currentGroup = globalSg.innerMap.find(g => g.id === this._currentInnerTabId);
     if (!currentGroup || !currentGroup.categories) return;
 
     const cats = currentGroup.categories;
-    if (!this._innerActiveCategoryId || !cats.find(c => c.id === this._innerActiveCategoryId)) {
-        this._innerActiveCategoryId = cats[0]?.id;
-    }
 
     // 1. 顶部返回
     const topBar = document.createElement("div");
@@ -475,11 +473,11 @@ btnWrap.appendChild(delBtn);
     // 3. 多行输入框
     const textarea = document.createElement("textarea");
     textarea.rows = 3;
-    textarea.placeholder = "逐行输入字卡，每行一条，可批量添加";
+    textarea.placeholder = "逐行输入字卡，每行一条，可批量添加或提交审核";
     textarea.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
     wrap.appendChild(textarea);
 
-    // 4. 操作行1 (下拉分类 + 批量添加)
+    // 4. 操作行1 (下拉分类 + 批量添加 + 提交审核)
     const opRow1 = document.createElement("div");
     opRow1.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;";
 
@@ -498,13 +496,26 @@ btnWrap.appendChild(delBtn);
         const lines = textarea.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
         if (lines.length === 0) return Toast.show("请输入字卡内容");
         const targetCat = cats.find(c => c.id === catSelect1.value);
+        if(!targetCat) return;
         lines.forEach(line => {
             targetCat.cards.push({ id: Date.now() + Math.floor(Math.random()*1000), title: line.slice(0,10), content: line, side: "bot", isDisabled: false });
         });
         M.saveToStorage(); Toast.show(`已添加 ${lines.length} 张字卡`);
         textarea.value = ""; this.render();
     };
-    opRow1.appendChild(catSelect1); opRow1.appendChild(batchAddBtn);
+    
+    const submitAuditBtn = document.createElement("button");
+    submitAuditBtn.textContent = "提交审核";
+    submitAuditBtn.style = "flex:1;padding:8px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
+    submitAuditBtn.onclick = () => {
+        const lines = textarea.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
+        if (lines.length === 0) return Toast.show("请输入字卡内容");
+        lines.forEach(line => M.createPendingApply("add", { cardText: line, targetCatId: catSelect1.value }, M.getMyNick()));
+        Toast.show(`已提交 ${lines.length} 条审核申请`);
+        textarea.value = ""; this.render();
+    };
+
+    opRow1.appendChild(catSelect1); opRow1.appendChild(batchAddBtn); opRow1.appendChild(submitAuditBtn);
     wrap.appendChild(opRow1);
 
     // 5. 操作行2 (批量工具栏 - 图3排版)
@@ -515,15 +526,20 @@ btnWrap.appendChild(delBtn);
     allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
     const allCheckInput = document.createElement("input"); allCheckInput.type = "checkbox";
     
-    // 获取当前展示的卡片（结合搜索词）
     const kw = (this._innerSearchKeyword || "").toLowerCase();
     const targetCat = cats.find(c => c.id === this._innerActiveCategoryId);
-    let showCards = targetCat ? targetCat.cards : [];
-    if (kw) showCards = showCards.filter(c => c.content.toLowerCase().includes(kw));
+    
+    // 获取所有展示的卡片（结合搜索词）
+    let showCardsAll = [];
+    cats.forEach(c => {
+        let cCards = c.cards;
+        if (kw) cCards = cCards.filter(card => card.content.toLowerCase().includes(kw));
+        showCardsAll.push(...cCards);
+    });
 
-    allCheckInput.checked = showCards.length > 0 && showCards.every(c => this._innerSelectedCards.has(c.id));
+    allCheckInput.checked = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
     allCheckInput.onchange = () => {
-        if (allCheckInput.checked) showCards.forEach(c => this._innerSelectedCards.add(c.id));
+        if (allCheckInput.checked) showCardsAll.forEach(c => this._innerSelectedCards.add(c.id));
         else this._innerSelectedCards.clear();
         this.render();
     };
@@ -533,23 +549,21 @@ btnWrap.appendChild(delBtn);
     dedupBtn.textContent = "一键去重";
     dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
     dedupBtn.onclick = () => {
-        if (!targetCat) return;
+        const catNameList = cats.map((c,idx)=>`${idx}: ${c.name}`).join("\n");
+        const inputVal = prompt(`选择需要去重的分类序号:\n${catNameList}`,"0");
+        if(inputVal === null) return;
+        const selIdx = Number(inputVal);
+        if(Number.isNaN(selIdx) || selIdx < 0 || selIdx >= cats.length) return Toast.show("输入序号无效");
+        const tCat = cats[selIdx];
         const map = new Set();
-        targetCat.cards = targetCat.cards.filter(c => {
-            if (map.has(c.content)) return false;
-            map.add(c.content); return true;
-        });
-        M.saveToStorage(); Toast.show(`去重完成，剩余 ${targetCat.cards.length} 张`); this.render();
+        tCat.cards = tCat.cards.filter(c => { if (map.has(c.content)) return false; map.add(c.content); return true; });
+        M.saveToStorage(); Toast.show(`去重完成【${tCat.name}】，剩余 ${tCat.cards.length} 张`); this.render();
     };
 
     const moveWrap = document.createElement("span");
     moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
     const moveSel = document.createElement("select");
-    cats.forEach(c => {
-        if (c.id !== this._innerActiveCategoryId) {
-            const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; moveSel.appendChild(opt);
-        }
-    });
+    cats.forEach(c => { const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; moveSel.appendChild(opt); });
     moveSel.style.fontSize = "11px";
     
     const moveBtn = document.createElement("button");
@@ -561,12 +575,19 @@ btnWrap.appendChild(delBtn);
         const selArr = Array.from(this._innerSelectedCards);
         if (!selArr.length) return Toast.show("请勾选字卡");
         
-        const movingCards = targetCat.cards.filter(c => selArr.includes(c.id));
-        targetCat.cards = targetCat.cards.filter(c => !selArr.includes(c.id));
-        destCat.cards.push(...movingCards);
+        let movedCount = 0;
+        cats.forEach(c => {
+            if (c.id === destCat.id) return; // 不从目标分类移动
+            const movingCards = c.cards.filter(card => selArr.includes(card.id));
+            if(movingCards.length > 0) {
+                c.cards = c.cards.filter(card => !selArr.includes(card.id));
+                destCat.cards.push(...movingCards);
+                movedCount += movingCards.length;
+            }
+        });
         
         this._innerSelectedCards.clear();
-        M.saveToStorage(); Toast.show(`已转移 ${movingCards.length} 张`); this.render();
+        M.saveToStorage(); Toast.show(`已转移 ${movedCount} 张`); this.render();
     };
     moveWrap.appendChild(moveSel); moveWrap.appendChild(moveBtn);
 
@@ -576,8 +597,10 @@ btnWrap.appendChild(delBtn);
     batchDelBtn.onclick = () => {
         const selArr = Array.from(this._innerSelectedCards);
         if (!selArr.length) return Toast.show("请勾选字卡");
-        if (!confirm(`确定删除 ${selArr.length} 张字卡？`)) return;
-        targetCat.cards = targetCat.cards.filter(c => !selArr.includes(c.id));
+        if (!confirm(`确定删除选中的 ${selArr.length} 张字卡？`)) return;
+        cats.forEach(c => {
+            c.cards = c.cards.filter(card => !selArr.includes(card.id));
+        });
         this._innerSelectedCards.clear();
         M.saveToStorage(); Toast.show("已删除"); this.render();
     };
@@ -587,71 +610,161 @@ btnWrap.appendChild(delBtn);
     manageBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
     manageBtn.onclick = () => this.showInnerGroupsModal(currentGroup, M);
 
-    // 组装图3排版
     batchBar.appendChild(allCheck);
     batchBar.appendChild(dedupBtn);
     batchBar.appendChild(moveWrap);
     batchBar.appendChild(batchDelBtn);
-    // 换行
     const br = document.createElement("div"); br.style.cssText = "width:100%;height:0;"; batchBar.appendChild(br);
     const manageWrap = document.createElement("div"); manageWrap.style.cssText = "width:100%;display:flex;justify-content:flex-end;margin-top:4px;";
     manageWrap.appendChild(manageBtn);
     batchBar.appendChild(manageWrap);
-
     wrap.appendChild(batchBar);
 
-    // 6. 字卡列表
+    // 6. 分类与字卡列表
     const listWrap = document.createElement("div");
     listWrap.style.cssText = "flex:1;overflow-y:auto;min-height:0;padding:10px 0;";
 
-    if (!showCards || showCards.length === 0) {
-      listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">该分类暂无匹配字卡</div>`;
+    if (cats.length === 0) {
+      listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
     } else {
-      // 单分类展示
-      showCards.forEach(card => {
-        const cardEl = document.createElement("div");
-        cardEl.style.cssText = "padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:8px;display:flex;align-items:center;gap:8px;";
+      cats.forEach(cat => {
+        const catEl = document.createElement("div");
+        catEl.style.cssText = `border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;overflow:hidden;`;
         
-        const ck = document.createElement("input"); ck.type = "checkbox";
-        ck.checked = this._innerSelectedCards.has(card.id);
-        ck.onchange = () => {
-          if (ck.checked) this._innerSelectedCards.add(card.id); else this._innerSelectedCards.delete(card.id);
-          const allSel = showCards.every(c => this._innerSelectedCards.has(c.id));
-          const someSel = showCards.some(c => this._innerSelectedCards.has(c.id));
-          allCheckInput.checked = allSel; allCheckInput.indeterminate = !allSel && someSel;
+        // --- 分类头部 ---
+        const catHead = document.createElement("div");
+        catHead.style.cssText = `padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:color-mix(in srgb, var(--color-main) 8%, transparent);font-size:13px;font-weight:bold;color:var(--color-text);`;
+        
+        const expandBtn = document.createElement("span");
+        expandBtn.textContent = cat.expanded ? "▼" : "▶";
+        expandBtn.style.cssText = "cursor:pointer;font-size:11px;width:14px;";
+        expandBtn.onclick = () => { cat.expanded = !cat.expanded; M.saveToStorage(); this.render(); };
+
+        // 整组启用/禁用 checkbox
+        const catDisableCheck = document.createElement("input");
+        catDisableCheck.type = "checkbox";
+        catDisableCheck.checked = !cat.isDisabled;
+        catDisableCheck.onchange = () => { cat.isDisabled = !catDisableCheck.checked; M.saveToStorage(); this.render(); };
+
+        // 整组勾选 checkbox
+        const groupCheck = document.createElement("input");
+        groupCheck.type = "checkbox";
+        let showCardsGroup = cat.cards;
+        if (kw) showCardsGroup = showCardsGroup.filter(c => c.content.toLowerCase().includes(kw));
+        const allSelectedInGroup = showCardsGroup.length > 0 && showCardsGroup.every(c => this._innerSelectedCards.has(c.id));
+        const someSelectedInGroup = showCardsGroup.some(c => this._innerSelectedCards.has(c.id));
+        groupCheck.checked = allSelectedInGroup;
+        groupCheck.indeterminate = !allSelectedInGroup && someSelectedInGroup;
+        groupCheck.onchange = () => {
+          if(groupCheck.checked) showCardsGroup.forEach(c => this._innerSelectedCards.add(c.id));
+          else showCardsGroup.forEach(c => this._innerSelectedCards.delete(c.id));
+          this.render();
         };
 
-        const text = document.createElement("div");
-        text.style.cssText = "flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-        text.textContent = card.content;
+        const catName = document.createElement("span");
+        catName.textContent = `${cat.name} (${cat.cards.length})`;
+        catName.style.flex = "1";
 
-        const editBtn = document.createElement("button");
-        editBtn.innerHTML = SVG_PENCIL;
-        editBtn.style = "padding:4px;border:none;background:transparent;color:var(--color-main);cursor:pointer;";
-        editBtn.onclick = () => {
-            const newText = prompt("编辑字卡内容：", card.content);
-            if (newText && newText.trim()) { card.content = newText.trim(); M.saveToStorage(); this.render(); }
+        // 小眼睛按钮
+        const groupToggleBtn = document.createElement("button");
+        groupToggleBtn.innerHTML = cat.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+        groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (cat.isDisabled ? "color:#999;" : "color:var(--color-main);");
+        groupToggleBtn.onclick = () => { cat.isDisabled = !cat.isDisabled; M.saveToStorage(); this.render(); };
+
+        // 上移下移
+        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
+        upBtn.onclick = () => {
+          const idx = cats.indexOf(cat); if(idx > 0) { [cats[idx], cats[idx-1]] = [cats[idx-1], cats[idx]]; M.saveToStorage(); this.render(); }
+        };
+        const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
+        downBtn.onclick = () => {
+          const idx = cats.indexOf(cat); if(idx < cats.length - 1) { [cats[idx], cats[idx+1]] = [cats[idx+1], cats[idx]]; M.saveToStorage(); this.render(); }
         };
 
-        const delBtn = document.createElement("button");
-        delBtn.innerHTML = SVG_TRASH;
-        delBtn.style.cssText = "padding:4px;border:none;background:transparent;color:#ff3b30;cursor:pointer;";
+        // 编辑和删除
+        const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PENCIL; renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;";
+        renameBtn.onclick = () => { const n = prompt("输入新名称", cat.name); if(n && n.trim()) { cat.name = n.trim(); M.saveToStorage(); this.render(); } };
+        const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;display:flex;align-items:center;";
         delBtn.onclick = () => {
-          if(confirm("确定删除该字卡？")) {
-            targetCat.cards = targetCat.cards.filter(c => c.id !== card.id);
-            this._innerSelectedCards.delete(card.id);
+          if(cats.length <= 1) return Toast.show("至少保留一个分类");
+          if(cat.cards.length > 0) return Toast.show("该分类下存在字卡，请先转移或删除");
+          if(confirm(`确定删除空分类「${cat.name}」？`)) {
+            currentGroup.categories = cats.filter(c => c.id !== cat.id);
             M.saveToStorage(); this.render();
           }
         };
 
-        cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(editBtn); cardEl.appendChild(delBtn);
-        listWrap.appendChild(cardEl);
+        catHead.appendChild(expandBtn);
+        catHead.appendChild(catDisableCheck);
+        catHead.appendChild(groupCheck);
+        catHead.appendChild(catName);
+        catHead.appendChild(groupToggleBtn);
+        catHead.appendChild(upBtn);
+        catHead.appendChild(downBtn);
+        catHead.appendChild(renameBtn);
+        catHead.appendChild(delBtn);
+        catEl.appendChild(catHead);
+
+        // --- 卡片列表 ---
+        if (cat.expanded) {
+          const cardList = document.createElement("div");
+          cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""}`;
+          const showCards = kw ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase())) : cat.cards;
+          
+          if (showCards.length === 0) {
+            cardList.innerHTML = `<div style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
+          } else {
+            showCards.forEach(card => {
+              const cardEl = document.createElement("div");
+              cardEl.style.cssText = `padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}display:flex;align-items:center;gap:6px;`;
+              
+              const ck = document.createElement("input"); ck.type = "checkbox";
+              ck.checked = this._innerSelectedCards.has(card.id);
+              ck.onchange = () => {
+                if(ck.checked) this._innerSelectedCards.add(card.id);
+                else this._innerSelectedCards.delete(card.id);
+                // 更新组勾选状态
+                const allSel = showCards.every(c => this._innerSelectedCards.has(c.id));
+                const someSel = showCards.some(c => this._innerSelectedCards.has(c.id));
+                groupCheck.checked = allSel; groupCheck.indeterminate = !allSel && someSel;
+              };
+
+              const text = document.createElement("div");
+              text.style.cssText = "flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" + (card.isDisabled || cat.isDisabled ? "text-decoration:line-through;color:#999;" : "");
+              text.textContent = card.content;
+
+              // 操作按钮组 (发送、编辑、小眼睛、删除)
+              const ops = document.createElement("div");
+              ops.style.cssText = "display:flex;gap:4px;";
+              
+              const sendBtn = document.createElement("button"); sendBtn.innerHTML = SVG_SEND; sendBtn.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;cursor:pointer;display:flex;align-items:center;";
+              sendBtn.onclick = () => { if (M.sendCardToChat(card)) Toast.show("已发送到聊天"); };
+
+              const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);cursor:pointer;display:flex;align-items:center;";
+              editBtn.onclick = () => { const nt = prompt("编辑字卡内容：", card.content); if(nt && nt.trim()) { card.content = nt.trim(); M.saveToStorage(); this.render(); } };
+
+              const toggleDisableBtn = document.createElement("button"); toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+              toggleDisableBtn.style.cssText = "padding:4px 6px;display:flex;align-items:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (card.isDisabled ? "color:#999;" : "color:var(--color-main);");
+              toggleDisableBtn.onclick = () => { card.isDisabled = !card.isDisabled; M.saveToStorage(); this.render(); };
+
+              const delBtnCard = document.createElement("button"); delBtnCard.innerHTML = SVG_TRASH; delBtnCard.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;cursor:pointer;display:flex;align-items:center;";
+              delBtnCard.onclick = () => { if(confirm("确定删除这张字卡？")) { cat.cards = cat.cards.filter(c => c.id !== card.id); this._innerSelectedCards.delete(card.id); M.saveToStorage(); this.render(); } };
+
+              ops.appendChild(sendBtn); ops.appendChild(editBtn); ops.appendChild(toggleDisableBtn); ops.appendChild(delBtnCard);
+              cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(ops);
+              cardList.appendChild(cardEl);
+            });
+          }
+          catEl.appendChild(cardList);
+        }
+        listWrap.appendChild(catEl);
       });
     }
     wrap.appendChild(listWrap);
   },
 
   // ====== 新增：管理内部分组弹窗 (图2) ======
+    // ====== 新增：管理内部分组弹窗 (图2) ======
   showInnerGroupsModal(currentGroup, M) {
     const self = this;
     const mask = document.createElement("div");
@@ -664,7 +777,7 @@ btnWrap.appendChild(delBtn);
     header.innerHTML = `<div style="font-weight:bold;font-size:15px;color:var(--color-text);">管理分组 - ${currentGroup.name}</div>`;
     const closeBtn = document.createElement("button");
     closeBtn.innerHTML = "×"; closeBtn.style.cssText = "border:none;background:none;font-size:20px;cursor:pointer;color:var(--color-text-2);";
-    closeBtn.onclick = () => mask.remove();
+    closeBtn.onclick = () => { mask.remove(); self.render(); }; // 关闭时刷新外部视图
     header.appendChild(closeBtn); modal.appendChild(header);
 
     const searchWrap = document.createElement("div");
@@ -673,6 +786,58 @@ btnWrap.appendChild(delBtn);
     searchInput.placeholder = "🔍搜索分组名称";
     searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
     searchWrap.appendChild(searchInput); modal.appendChild(searchWrap);
+
+    // 批量操作栏
+    const batchOpWrap = document.createElement("div");
+    batchOpWrap.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;";
+    
+    const batchEnableBtn = document.createElement("button");
+    batchEnableBtn.innerHTML = SVG_EYE_OPEN + " 批量启用";
+    batchEnableBtn.style.cssText = "padding:6px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
+    batchEnableBtn.onclick = ()=>{
+      const checkboxes = listContainer.querySelectorAll(".group-check");
+      let count = 0;
+      checkboxes.forEach(cb=>{ if(cb.checked) { const c = currentGroup.categories.find(x=>x.id===cb.dataset.catid); if(c){ c.isDisabled = false; count++; } } });
+      if(count === 0) return Toast.show("请先勾选分组");
+      M.saveToStorage(); renderGroupList(searchInput.value);
+    };
+
+    const batchDisableBtn = document.createElement("button");
+    batchDisableBtn.innerHTML = SVG_EYE_CLOSED + " 批量禁用";
+    batchDisableBtn.style.cssText = "padding:6px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
+    batchDisableBtn.onclick = ()=>{
+      const checkboxes = listContainer.querySelectorAll(".group-check");
+      let count = 0;
+      checkboxes.forEach(cb=>{ if(cb.checked) { const c = currentGroup.categories.find(x=>x.id===cb.dataset.catid); if(c){ c.isDisabled = true; count++; } } });
+      if(count === 0) return Toast.show("请先勾选分组");
+      M.saveToStorage(); renderGroupList(searchInput.value);
+    };
+
+    const batchDelBtn = document.createElement("button");
+    batchDelBtn.textContent = "批量删除选中";
+    batchDelBtn.style.cssText = "padding:6px 8px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
+    batchDelBtn.onclick = ()=>{
+      const checkboxes = listContainer.querySelectorAll(".group-check");
+      const selectedIds = [];
+      checkboxes.forEach(cb=>{ if(cb.checked) selectedIds.push(cb.dataset.catid); });
+      if(selectedIds.length ===0) return Toast.show("请先勾选分组");
+      if(!confirm(`确定删除选中${selectedIds.length}个分组？非空分组会被跳过`)) return;
+      let skipCount = 0;
+      selectedIds.forEach(id => {
+        if (currentGroup.categories.length <= 1) return;
+        const c = currentGroup.categories.find(x=>x.id===id);
+        if (c) {
+          if (c.cards.length > 0) skipCount++;
+          else currentGroup.categories = currentGroup.categories.filter(x=>x.id!==id);
+        }
+      });
+      if(skipCount > 0) Toast.show(`成功删除，但有 ${skipCount} 个非空分组被跳过`);
+      else Toast.show("已批量删除");
+      M.saveToStorage(); renderGroupList(searchInput.value);
+    };
+
+    batchOpWrap.appendChild(batchEnableBtn); batchOpWrap.appendChild(batchDisableBtn); batchOpWrap.appendChild(batchDelBtn);
+    modal.appendChild(batchOpWrap);
 
     const listContainer = document.createElement("div");
     listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:14px;min-height:120px;";
@@ -683,71 +848,60 @@ btnWrap.appendChild(delBtn);
       currentGroup.categories.forEach((g, idx) => {
         if (kw && !g.name.toLowerCase().includes(kw)) return;
         const row = document.createElement("div");
-        row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);";
+        row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);" + (g.isDisabled ? "opacity:0.6;" : "");
         
+        const checkEl = document.createElement("input"); checkEl.type = "checkbox"; checkEl.className = "group-check"; checkEl.dataset.catid = g.id;
+
         const nameSpan = document.createElement("span");
-        nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;";
+        nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;" + (g.isDisabled ? "text-decoration:line-through;" : "");
         nameSpan.textContent = g.name;
 
         const btnWrap = document.createElement("div");
-        btnWrap.style.cssText = "display:flex;gap:6px;";
+        btnWrap.style.cssText = "display:flex;gap:6px;align-items:center;";
 
-        const upBtn = document.createElement("button");
-        upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        upBtn.onclick = () => {
-          if (idx > 0) {
-            [currentGroup.categories[idx], currentGroup.categories[idx-1]] = [currentGroup.categories[idx-1], currentGroup.categories[idx]];
-            M.saveToStorage(); renderGroupList(searchInput.value);
-          }
-        };
-        const downBtn = document.createElement("button");
-        downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        downBtn.onclick = () => {
-          if (idx < currentGroup.categories.length - 1) {
-            [currentGroup.categories[idx], currentGroup.categories[idx+1]] = [currentGroup.categories[idx+1], currentGroup.categories[idx]];
-            M.saveToStorage(); renderGroupList(searchInput.value);
-          }
-        };
-        const editBtn = document.createElement("button");
-        editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        editBtn.onclick = () => {
-          const newName = prompt("输入新的分组名称", g.name);
-          if (newName && newName.trim()) { g.name = newName.trim(); M.saveToStorage(); renderGroupList(searchInput.value); }
-        };
-        const delBtn = document.createElement("button");
-        delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;";
+        // 👁️ 整组启用/禁用小眼睛
+        const eyeBtn = document.createElement("button");
+        eyeBtn.innerHTML = g.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+        eyeBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);display:flex;align-items:center;" + (g.isDisabled ? "color:#999;" : "color:var(--color-main);");
+        eyeBtn.onclick = () => { g.isDisabled = !g.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); };
+
+        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
+        upBtn.onclick = () => { if (idx > 0) { [currentGroup.categories[idx], currentGroup.categories[idx-1]] = [currentGroup.categories[idx-1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
+        
+        const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
+        downBtn.onclick = () => { if (idx < currentGroup.categories.length - 1) { [currentGroup.categories[idx], currentGroup.categories[idx+1]] = [currentGroup.categories[idx+1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
+        
+        const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;";
+        editBtn.onclick = () => { const n = prompt("输入新的分组名称", g.name); if (n && n.trim()) { g.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
+        
+        const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;";
         delBtn.onclick = () => {
           if (currentGroup.categories.length <= 1) return Toast.show("至少保留一个分组");
           if (g.cards.length > 0) return Toast.show("该分组下存在字卡，无法直接删除");
-          if (confirm(`确定删除空分组「${g.name}」？`)) {
-            currentGroup.categories = currentGroup.categories.filter(item => item.id !== g.id);
-            M.saveToStorage(); renderGroupList(searchInput.value);
-          }
+          if (confirm(`确定删除空分组「${g.name}」？`)) { currentGroup.categories = currentGroup.categories.filter(item => item.id !== g.id); M.saveToStorage(); renderGroupList(searchInput.value); }
         };
 
-        btnWrap.appendChild(upBtn); btnWrap.appendChild(downBtn); btnWrap.appendChild(editBtn); btnWrap.appendChild(delBtn);
-        row.appendChild(nameSpan); row.appendChild(btnWrap);
+        btnWrap.appendChild(eyeBtn); btnWrap.appendChild(upBtn); btnWrap.appendChild(downBtn); btnWrap.appendChild(editBtn); btnWrap.appendChild(delBtn);
+        row.appendChild(checkEl); row.appendChild(nameSpan); row.appendChild(btnWrap);
         listContainer.appendChild(row);
       });
     };
+    
     searchInput.oninput = () => renderGroupList(searchInput.value);
     renderGroupList("");
     modal.appendChild(listContainer);
 
+    // 底部新增
     const batchAddWrap = document.createElement("div");
     batchAddWrap.style.cssText = "margin-top:8px;";
     const batchTextarea = document.createElement("textarea");
     batchTextarea.rows = 2; batchTextarea.placeholder = "批量添加分组，每行输入一个分组名称";
     batchTextarea.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
 
-    const addRowWrap = document.createElement("div");
-    addRowWrap.style.cssText = "display:flex;gap:8px;";
-    const singleAddInput = document.createElement("input");
-    singleAddInput.placeholder = "单个新分组名称";
-    singleAddInput.style.cssText = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
+    const addRowWrap = document.createElement("div"); addRowWrap.style.cssText = "display:flex;gap:8px;";
+    const singleAddInput = document.createElement("input"); singleAddInput.placeholder = "单个新分组名称"; singleAddInput.style.cssText = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
     
-    const singleAddBtn = document.createElement("button");
-    singleAddBtn.textContent = "单个新增"; singleAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
+    const singleAddBtn = document.createElement("button"); singleAddBtn.textContent = "单个新增"; singleAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
     singleAddBtn.onclick = () => {
       const name = singleAddInput.value.trim();
       if(!name) return Toast.show("请输入分组名称");
@@ -756,20 +910,13 @@ btnWrap.appendChild(delBtn);
       singleAddInput.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
     };
 
-    const batchAddBtn = document.createElement("button");
-    batchAddBtn.textContent = "批量解析新增"; batchAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
+    const batchAddBtn = document.createElement("button"); batchAddBtn.textContent = "批量解析新增"; batchAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
     batchAddBtn.onclick = () => {
       const lines = batchTextarea.value.split(/\r?\n/).map(s=>s.trim()).filter(s=>!!s);
       if(lines.length ===0) return Toast.show("请输入分组名称");
       let succ = 0;
-      lines.forEach(name => {
-        if(!currentGroup.categories.some(g => g.name === name)) {
-          currentGroup.categories.push({ id: "inner_cat_" + Date.now() + Math.random(), name: name, expanded: true, isDisabled: false, cards: [] });
-          succ++;
-        }
-      });
-      batchTextarea.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
-      Toast.show(`成功新增 ${succ} 个分组`);
+      lines.forEach(name => { if(!currentGroup.categories.some(g => g.name === name)) { currentGroup.categories.push({ id: "inner_cat_" + Date.now() + Math.random(), name: name, expanded: true, isDisabled: false, cards: [] }); succ++; } });
+      batchTextarea.value = ""; M.saveToStorage(); renderGroupList(searchInput.value); Toast.show(`成功新增 ${succ} 个分组`);
     };
 
     addRowWrap.appendChild(singleAddInput); addRowWrap.appendChild(singleAddBtn); addRowWrap.appendChild(batchAddBtn);
@@ -778,14 +925,7 @@ btnWrap.appendChild(delBtn);
 
     mask.appendChild(modal);
     document.body.appendChild(mask);
-    mask.onclick = (e) => { if (e.target === mask) mask.remove(); };
-
-    const observer = new MutationObserver(() => {
-      if (!document.body.contains(mask)) {
-        observer.disconnect(); self.render();
-      }
-    });
-    observer.observe(document.body, { childList: true });
+    mask.onclick = (e) => { if (e.target === mask) { mask.remove(); self.render(); } }; // 点击遮罩关闭时也刷新
   },
 
   init(containerSelector) {
