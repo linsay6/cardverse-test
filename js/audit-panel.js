@@ -433,7 +433,10 @@ const AuditPanelModule = {
       scrollbar-width:none;-ms-overflow-style:none;
     `;
     const styleHideScroll = document.createElement("style");
-    styleHideScroll.textContent = `#scrollerHide::-webkit-scrollbar{display:none !important}`;
+   styleHideScroll.textContent = `
+#scrollerHide{scrollbar-width:none;-ms-overflow-style:none;}
+#scrollerHide::-webkit-scrollbar{display:none !important}
+`;
     listWrap.id = "scrollerHide";
     listWrap.appendChild(styleHideScroll);
 
@@ -1444,7 +1447,10 @@ delBtnCard.onclick = () => {
     body.style.scrollbarWidth = "none";
     body.style.msOverflowStyle = "none";
     const styleSetScroll = document.createElement("style");
-    styleSetScroll.textContent = `#settingScroller::-webkit-scrollbar{display:none !important}`;
+    styleSetScroll.textContent = `
+#settingScroller{scrollbar-width:none;-ms-overflow-style:none;}
+#settingScroller::-webkit-scrollbar{display:none !important}
+`;
     body.id = "settingScroller";
     body.appendChild(styleSetScroll);
 
