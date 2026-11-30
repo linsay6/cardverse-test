@@ -1304,10 +1304,10 @@ downBtn.onclick = () => {
   if (self.panelEl) self.render(self.panelEl.firstElementChild);
 };
 
-let renameBtn = document.createElement("button");
-renameBtn.innerHTML = SVG_PENCIL;
-renameBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
-renameBtn.onclick = () => {
+const renameGroupBtn = document.createElement("button");
+renameGroupBtn.innerHTML = SVG_PENCIL;
+renameGroupBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+renameGroupBtn.onclick = () => {
   const newName = prompt("输入新的分组名称", c.name);
   if (newName && newName.trim()) {
     M.renameCategory(c.id, newName.trim());
@@ -1342,7 +1342,7 @@ delBtn.onclick = () => {
 
 btnWrap.appendChild(upBtn);
 btnWrap.appendChild(downBtn);
-btnWrap.appendChild(renameBtn);
+btnWrap.appendChild(renameGroupBtn);
 btnWrap.appendChild(delBtn);
         row.appendChild(checkEl);
         row.appendChild(nameSpan);
