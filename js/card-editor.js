@@ -135,8 +135,8 @@ export const CardEditorModule = {
 
         const M = window.AuditCardModule;
        // ========= 区分分支：custom / system 使用原有渲染；auditReport 使用完整分类渲染（和audit‑panel字卡库UI完全对齐） =========
-    if(this.activeTab === "auditReport"){
-      // ✅ 直接复用审核面板的字卡库 UI
+        if(this.activeTab === "auditReport"){
+      // ✅ 只有审核报告tab才渲染批量表单UI
       if (window.AuditPanelModule && typeof window.AuditPanelModule.renderCardLib === "function") {
         const fakeBody = document.createElement("div");
         fakeBody.style.cssText = "display:flex;flex-direction:column;min-height:0;height:100%;";
@@ -145,11 +145,11 @@ export const CardEditorModule = {
       } else {
         wrap.innerHTML += `<div style="text-align:center;padding:30px;color:#888;">审核面板未就绪，请刷新页面</div>`;
       }
-    } else {
+    } else if(this.activeTab === "custom" || this.activeTab === "system") {
+      // 【重点】只有自定义 / 系统预设才进这里，彻底隔离auditReport代码
       const group = M.cardGroups[this.activeTab];
       const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
       const isSystemGroup = this.activeTab === "system";
-
       // ---------------- 分支A：分组首页（卡片列表，点击进详情） ----------------
       if(!this.inSubgroupDetail){
       // 滚动容器，使用全局panel-scroll（css-theme已经写好隐藏滚动条）
