@@ -977,14 +977,14 @@ const AuditPanelModule = {
         downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
         downBtn.onclick = () => { M.moveCategorySort(cat.id, "down"); this.renderCardLib(body); };
         const renameBtn = document.createElement("button");
-        renameBtn.textContent = "重命名";
+       renameBtn.innerHTML = SVG_PENCIL;
         renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
         renameBtn.onclick = () => {
           const name = prompt("输入新名称", cat.name);
           if (name) { M.renameCategory(cat.id, name.trim()); this.renderCardLib(body); }
         };
         const delBtn = document.createElement("button");
-        delBtn.textContent = "删除";
+        delBtn.innerHTML = SVG_TRASH;
         delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;";
         delBtn.onclick = () => {
           if (cat.cards.length > 0) {
@@ -1076,7 +1076,7 @@ const AuditPanelModule = {
               };
 
               const editBtn = document.createElement("button");
-              editBtn.textContent = "编辑";
+             editBtn.innerHTML = SVG_PENCIL;
               editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
               editBtn.onclick = () => {
                 const newText = prompt("编辑字卡内容：", card.content);
@@ -1100,7 +1100,7 @@ const AuditPanelModule = {
               };
 
               const delBtn = document.createElement("button");
-              delBtn.textContent = "删除";
+             delBtn.innerHTML = SVG_TRASH;
               delBtn.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
               delBtn.onclick = () => {
                 if(!confirm("确定删除这张字卡？")) return;
@@ -1165,7 +1165,7 @@ const AuditPanelModule = {
         btnWrap.style.cssText = "display:flex;gap:6px;";
         
         const renameBtn = document.createElement("button");
-        renameBtn.textContent = "改名";
+      renameBtn.innerHTML = SVG_PENCIL;
         renameBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
         renameBtn.onclick = () => {
           const newName = prompt("输入新的分组名称", c.name);
@@ -1177,7 +1177,7 @@ const AuditPanelModule = {
         };
 
         const delBtn = document.createElement("button");
-        delBtn.textContent = "删除";
+        delBtn.innerHTML = SVG_TRASH;
         delBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid #ff3b30;color:#ff3b30;background:transparent;border-radius:4px;cursor:pointer;";
         delBtn.onclick = () => {
           if (cats.length <= 1) {
