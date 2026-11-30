@@ -208,45 +208,66 @@ downBtn.onclick = () => {
   if (self.panelEl) self.render(self.panelEl.firstElementChild);
 };
         // 单条重命名
-        const renameBtn = document.createElement("button");
-        renameBtn.innerHTML = SVG_PENCIL;
-        renameBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
-        renameBtn.onclick = () => {
-          const newName = prompt("输入新的分组名称", c.name);
-          if (newName && newName.trim()) {
-            M.renameCategory(c.id, newName.trim());
-            renderGroupList(searchInput.value);
-            self.render();
-          }
-        };
+       // 新增上移按钮
+const upBtn = document.createElement("button");
+upBtn.textContent = "↑";
+upBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+upBtn.onclick = () => {
+  M.moveCategorySort(c.id, "up");
+  renderGroupList(searchInput.value);
+  self.render();
+};
+// 新增下移按钮
+const downBtn = document.createElement("button");
+downBtn.textContent = "↓";
+downBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+downBtn.onclick = () => {
+  M.moveCategorySort(c.id, "down");
+  renderGroupList(searchInput.value);
+  self.render();
+};
 
-        // 单条删除
-        const delBtn = document.createElement("button");
-        delBtn.innerHTML = SVG_TRASH;
-        delBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid #ff3b30;color:#ff3b30;background:transparent;border-radius:4px;cursor:pointer;";
-        delBtn.onclick = () => {
-          const catsNow = M.getAuditCategories();
-          if (catsNow.length <= 1) {
-            Toast.show("至少保留一个分组");
-            return;
-          }
-          if (c.cards.length > 0) {
-            mask.remove();
-            self.showTransferModal(c, catsNow, () => {
-              renderGroupList(searchInput.value);
-              self.render();
-            });
-          } else {
-            if (confirm(`确定删除空分组「${c.name}」？`)) {
-              M.deleteCategory(c.id, null);
-              renderGroupList(searchInput.value);
-              self.render();
-            }
-          }
-        };
+const renameBtn = document.createElement("button");
+renameBtn.innerHTML = SVG_PENCIL;
+renameBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+renameBtn.onclick = () => {
+  const newName = prompt("输入新的分组名称", c.name);
+  if (newName && newName.trim()) {
+    M.renameCategory(c.id, newName.trim());
+    renderGroupList(searchInput.value);
+    self.render();
+  }
+};
 
-        btnWrap.appendChild(renameBtn);
-        btnWrap.appendChild(delBtn);
+const delBtn = document.createElement("button");
+delBtn.innerHTML = SVG_TRASH;
+delBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid #ff3b30;color:#ff3b30;background:transparent;border-radius:4px;cursor:pointer;";
+delBtn.onclick = () => {
+  const catsNow = M.getAuditCategories();
+  if (catsNow.length <= 1) {
+    Toast.show("至少保留一个分组");
+    return;
+  }
+  if (c.cards.length > 0) {
+    mask.remove();
+    self.showTransferModal(c, catsNow, () => {
+      renderGroupList(searchInput.value);
+      self.render();
+    });
+  } else {
+    if (confirm(`确定删除空分组「${c.name}」？`)) {
+      M.deleteCategory(c.id, null);
+      renderGroupList(searchInput.value);
+      self.render();
+    }
+  }
+};
+
+// append顺序：上移→下移→重命名→删除
+btnWrap.appendChild(upBtn);
+btnWrap.appendChild(downBtn);
+btnWrap.appendChild(renameBtn);
+btnWrap.appendChild(delBtn);
         row.appendChild(checkEl);
         row.appendChild(nameSpan);
         row.appendChild(btnWrap);
