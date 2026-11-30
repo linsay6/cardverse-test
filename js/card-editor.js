@@ -16,19 +16,19 @@ export const CardEditorModule = {
   _cardSearch: "",
   _selectedCards: new Set(),
   // === 模块元配置，对应需求JSON，不要修改subgroupId，desc可改 ===
-  moduleMeta: [
-    { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡，全部联系人可用。" },
-    { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡，仅当前激活联系人可用。" },
-    { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", type:"A", desc:"其他互动功能相关字卡，添加后全部联系人都可以使用。" },
-    { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", type:"A", desc:"其他互动功能字卡·专属，仅当前联系人可用。" },
-    { subgroupId:"custom-trace", name:"寻踪日常·我的添加", type:"B", desc:"寻踪日常相关字卡，添加后全部联系人都可以使用。" },
-    { subgroupId:"custom-love-words", name:"今日情话·我的添加", type:"C", desc:"今日情话相关字卡，添加后全部联系人都可以使用。" },
-    { subgroupId:"custom-ask-open", name:"TA的询问·我的添加", type:"D", desc:"TA的询问相关字卡，添加后全部联系人都可以使用。" },
-    { subgroupId:"custom-ask-choice", name:"TA的小问题·我的添加", type:"E", desc:"TA的小问题相关字卡，添加后全部联系人都可以使用。" },
-    { subgroupId:"custom-curious", name:"TA的好奇·我的添加", type:"A", desc:"TA的好奇相关字卡，添加后全部联系人都可以使用。" },
-    { subgroupId:"custom-complain", name:"TA的吐槽·我的添加", type:"A", desc:"TA的吐槽相关字卡，添加后全部联系人都可以使用。" },
-    { subgroupId:"custom-check", name:"TA的查岗·我的添加", type:"A", desc:"TA的查岗相关字卡，添加后全部联系人都可以使用。" },
-    { subgroupId:"custom-invite", name:"TA的邀请·我的添加", type:"A", desc:"TA的邀请相关字卡，添加后全部联系人都可以使用。" }
+    moduleMeta: [
+    { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
+    { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
+    { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", type:"A", desc:"其他互动功能字卡·公用\n添加的功能字卡 · 每个桌面的联系人都能使用" },
+    { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", type:"A", desc:"其他互动功能字卡·专属\n添加的功能字卡 · 只有当前桌面的联系人能使用" },
+    { subgroupId:"custom-trace", name:"寻踪日常·我的添加", type:"B", desc:"寻踪日常·我的添加\n你添加的地点/做的事/说的话" },
+    { subgroupId:"custom-love-words", name:"今日情话·我的添加", type:"C", desc:"今日情话·我的添加\n你添加的桌面每日情话" },
+    { subgroupId:"custom-ask-open", name:"TA的询问·我的添加", type:"D", desc:"TA的询问·我的添加\n你添加的开放式提问" },
+    { subgroupId:"custom-ask-choice", name:"TA的小问题·我的添加", type:"E", desc:"TA的小问题·我的添加\n你添加的选择题" },
+    { subgroupId:"custom-curious", name:"TA的好奇·我的添加", type:"A", desc:"TA的好奇·我的添加\n你添加的好奇提问" },
+    { subgroupId:"custom-complain", name:"TA的吐槽·我的添加", type:"A", desc:"TA的吐槽·我的添加\n你添加的吐槽字卡" },
+    { subgroupId:"custom-check", name:"TA的查岗·我的添加", type:"A", desc:"TA的查岗·我的添加\n你添加的查岗问题" },
+    { subgroupId:"custom-invite", name:"TA的邀请·我的添加", type:"A", desc:"TA的邀请·我的添加\n你添加的邀请话术" }
   ],
   // 根据subgroupId获取模块元信息
   getModuleMeta(sgId){
@@ -268,105 +268,7 @@ export const CardEditorModule = {
           wrap.appendChild(tipDiv);
 
           // ========== 根据模块type分支渲染 ==========
-     if(meta.type === "A"){
-    // ========= 新版A型：对标图2模板页面 =========
-    const pageWrap = document.createElement("div");
-    pageWrap.style.cssText = "margin-bottom:14px;";
-
-    // 子分类Tab
-    const tabContainer = document.createElement("div");
-    tabContainer.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;";
-    const typeTabs = [
-        {key:"main", label:"主字卡"},
-        {key:"text", label:"颜文字"},
-        {key:"emoji", label:"emoji"},
-        {key:"sticker", label:"表情包"},
-        {key:"image", label:"图片"},
-        {key:"tap", label:"拍一拍"},
-        {key:"voice", label:"语音"},
-        {key:"sentence", label:"梦角自由造句"}
-    ];
-    // 这里你后续可以加变量 this.cardSubType = this.cardSubType || "main"
-    if(!this.cardSubType) this.cardSubType = "main";
-    typeTabs.forEach(t=>{
-        const tabBtn = document.createElement("button");
-        const isActive = this.cardSubType === t.key;
-        tabBtn.textContent = `${t.label} (0)`;
-        tabBtn.style.cssText = `padding:8px 12px;border-radius:999px;border:none;${isActive ? "background:#000;color:#fff" : "background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-text)"}`;
-        tabBtn.onclick = ()=>{
-            this.cardSubType = t.key;
-            this.render();
-        };
-        tabContainer.appendChild(tabBtn);
-    })
-
-    // 功能按钮行 管理分组 / 批量导入
-    const btnRow1 = document.createElement("div");
-    btnRow1.style.cssText = "display:flex;gap:10px;margin-bottom:12px;";
-    const btnGroupManage = document.createElement("button");
-    btnGroupManage.textContent = "⚙ 管理分组";
-    btnGroupManage.style.cssText = "flex:1;padding:9px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-bg);";
-    const btnBatchImport = document.createElement("button");
-    btnBatchImport.textContent = "⤓ 批量导入";
-    btnBatchImport.style.cssText = "flex:1;padding:9px;border:1px solid var(--color-border);border-radius:var(--radius-card);background:var(--color-bg);";
-    btnRow1.appendChild(btnGroupManage);
-    btnRow1.appendChild(btnBatchImport);
-
-    // 第二排操作按钮：管理字卡、去重、导出、导入、清除全部
-    const btnRow2 = document.createElement("div");
-    btnRow2.style.cssText = "display:grid;grid-template-columns: repeat(5, 1fr);gap:8px;margin-bottom:14px;";
-    const btns2 = [
-        {label:"管理字卡"},
-        {label:"去重"},
-        {label:"导出数据"},
-        {label:"导入数据"},
-        {label:"清除全部", danger:true}
-    ];
-    btns2.forEach(b=>{
-        const btn = document.createElement("button");
-        btn.textContent = b.label;
-        btn.style.cssText = `padding:8px;border:none;border-radius:var(--radius-card);${b.danger ? "background:#ff4444;color:#fff" : "background:var(--color-bg);border:1px solid var(--color-border);color:var(--color-text)"}`;
-        if(b.label === "清除全部"){
-            btn.onclick = async ()=>{
-                if(confirm("确定清空当前分组所有字卡？不可恢复！")){
-                    // 调用清空逻辑
-                    const M = window.AuditCardModule;
-                    await M.clearSubgroupCards(this.activeTab, this.activeSubTab);
-                    this.render();
-                }
-            }
-        }
-        btnRow2.appendChild(btn);
-    })
-
-    // 搜索框
-    const searchBoxWrap = document.createElement("div");
-    searchBoxWrap.style.cssText = "margin-bottom:14px;";
-    const searchInput = document.createElement("input");
-    searchInput.placeholder = "🔍 搜索字卡";
-    searchInput.value = this._cardSearch || "";
-    searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--color-border);border-radius:999px;background:var(--color-bg);";
-    searchInput.oninput = (e)=>{
-        this._cardSearch = e.target.value;
-        this.render();
-    }
-    searchBoxWrap.appendChild(searchInput);
-
-    pageWrap.appendChild(tabContainer);
-    pageWrap.appendChild(btnRow1);
-    pageWrap.appendChild(btnRow2);
-    pageWrap.appendChild(searchBoxWrap);
-    wrap.appendChild(pageWrap);
-}else if(["B","C","D","E"].includes(meta.type)){
-            // B寻踪日常 / C今日情话 / D TA询问 / E TA小问题：【占位提示，后续在这里替换为完整UI DOM】
-            const placeHolderBox = document.createElement("div");
-            placeHolderBox.style.cssText = "border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:14px;background:color-mix(in srgb, var(--color-main) 6%, transparent);";
-            placeHolderBox.innerHTML = `
-              <div style="font-weight:bold;color:var(--color-text);margin-bottom:6px;">模块【${meta.name}】type=${meta.type}</div>
-              <div style="font-size:12px;color:var(--color-text-2);">此模块UI待开发，下方为原始字卡列表，可发送、删除卡片。后续将在此位置渲染开关、概率滑块、Tab、批量录入表单。</div>
-            `;
-            wrap.appendChild(placeHolderBox);
-          }
+     // 已移除多余tab栏、批量按钮、搜索框、模块占位提示框；只保留返回按钮、提示框、下方字卡列表
         }
 
         // ========== 通用字卡列表渲染，A/B/C/D/E全部共用这一份列表渲染 ==========
