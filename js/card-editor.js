@@ -2,12 +2,13 @@ import { EventBus } from './core/context.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 
-// ↓粘贴这两行
 const SVG_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 const SVG_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path><path d="m15 6 4 4"></path></svg>`;
+const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
+const SVG_EYE_CLOSED = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
+const SVG_SEND = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`;
 
 export const CardEditorModule = {
-
   rootEl: null,
   activeTab: "custom",
   activeSubTab: null,
@@ -17,17 +18,17 @@ export const CardEditorModule = {
   _selectedCards: new Set(),
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
-    { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前这个联系人可用" },
-    { subgroupId:"custom-fun-global", name:"其他互动·全局", type:"A", desc:"其他互动·全局\n添加互动类字卡，全部联系人可用" },
-    { subgroupId:"custom-fun-contact", name:"其他互动·专属", type:"A", desc:"其他互动·专属\n添加互动类字卡，仅当前联系人可用" },
-    { subgroupId:"custom-trace", name:"TA的查岗·我的添加", type:"B", desc:"TA的查岗·我的添加\n你添加的查岗相关话术" },
-    { subgroupId:"custom-love", name:"TA的情话·我的添加", type:"C", desc:"TA的情话·我的添加\n你添加的情话话术" },
-    { subgroupId:"custom-ask", name:"TA的询问·我的添加", type:"D", desc:"TA的询问·我的添加\n你添加的问答话术" },
-    { subgroupId:"custom-choice", name:"TA的选择·我的添加", type:"E", desc:"TA的选择·我的添加\n你添加的选择类话术" },
-    { subgroupId:"custom-curious", name:"TA的好奇·我的添加", type:"A", desc:"TA的好奇·我的添加\n你添加的好奇话题" },
-    { subgroupId:"custom-complain", name:"TA的吐槽·我的添加", type:"A", desc:"TA的吐槽·我的添加\n你添加的吐槽话术" },
+    { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
+    { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", type:"A", desc:"其他互动功能字卡·公用\n添加的功能字卡 · 每个桌面的联系人都能使用" },
+    { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", type:"A", desc:"其他互动功能字卡·专属\n添加的功能字卡 · 只有当前桌面的联系人能使用" },
+    { subgroupId:"custom-trace", name:"寻踪日常·我的添加", type:"B", desc:"寻踪日常·我的添加\n你添加的地点/做的事/说的话" },
+    { subgroupId:"custom-love-words", name:"今日情话·我的添加", type:"C", desc:"今日情话·我的添加\n你添加的桌面每日情话" },
+    { subgroupId:"custom-ask-open", name:"TA的询问·我的添加", type:"D", desc:"TA的询问·我的添加\n你添加的开放式提问" },
+    { subgroupId:"custom-ask-choice", name:"TA的小问题·我的添加", type:"E", desc:"TA的小问题·我的添加\n你添加的选择题" },
+    { subgroupId:"custom-curious", name:"TA的好奇·我的添加", type:"A", desc:"TA的好奇·我的添加\n你添加的好奇提问" },
+    { subgroupId:"custom-complain", name:"TA的吐槽·我的添加", type:"A", desc:"TA的吐槽·我的添加\n你添加的吐槽字卡" },
     { subgroupId:"custom-check", name:"TA的查岗·我的添加", type:"A", desc:"TA的查岗·我的添加\n你添加的查岗问题" },
-    { subgroupId:"custom-invite", name:"TA的邀请·我的添加", type:"A", desc:"TA的邀请·我的添加\n你添加的邀约话术" }
+    { subgroupId:"custom-invite", name:"TA的邀请·我的添加", type:"A", desc:"TA的邀请·我的添加\n你添加的邀请话术" }
   ],
   getModuleMeta(sgId){
     return this.moduleMeta.find(m=>m.subgroupId === sgId) ?? {type:"A",desc:""};
@@ -125,7 +126,6 @@ export const CardEditorModule = {
     const M = window.AuditCardModule;
 
     if(this.activeTab === "auditReport"){
-      // 全部批量UI放在这里！！
       const categories = M.getAuditCategories();
       const kw = this._cardSearch || "";
       const selectedCards = this._selectedCards || new Set();
@@ -321,9 +321,9 @@ export const CardEditorModule = {
 
           const groupToggleBtn = document.createElement("button");
           const allCardDisabled = cat.cards.length > 0 && cat.cards.every(c => c.isDisabled);
+          groupToggleBtn.innerHTML = allCardDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+          groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (allCardDisabled ? "color:#999;" : "color:var(--color-main);");
           if(allCardDisabled){
-            groupToggleBtn.textContent = "整组启用";
-            groupToggleBtn.style = "padding:2px 5px;border:1px solid var(--color-main);border-radius:4px;background:var(--color-bg);color:var(--color-main);font-size:10px;cursor:pointer;";
             groupToggleBtn.onclick = ()=>{
               cat.cards.forEach(card=>{
                 M.updateCard(cat.id, card.id, {isDisabled:false, disabledBy:null});
@@ -332,8 +332,6 @@ export const CardEditorModule = {
               this.render();
             };
           }else{
-            groupToggleBtn.textContent = "整组禁用";
-            groupToggleBtn.style = "padding:2px 5px;border:1px solid #ff9500;border-radius:4px;background:var(--color-bg);color:#ff9500;font-size:10px;cursor:pointer;";
             groupToggleBtn.onclick = ()=>{
               const myNick = M.getMyNick();
               cat.cards.forEach(card=>{
@@ -354,14 +352,14 @@ export const CardEditorModule = {
           downBtn.onclick = () => { M.moveCategorySort(cat.id, "down"); this.render(); };
           const renameBtn = document.createElement("button");
           renameBtn.innerHTML = SVG_PENCIL;
-          renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
+          renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
           renameBtn.onclick = () => {
             const name = prompt("输入新名称", cat.name);
             if (name) { M.renameCategory(cat.id, name.trim()); this.render(); }
           };
           const delBtn = document.createElement("button");
-          delBtn.textContent = "删除";
-          delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;";
+          delBtn.innerHTML = SVG_TRASH;
+          delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
           delBtn.onclick = () => {
             if (cat.cards.length > 0) {
               const targetCatId = prompt(`分类【${cat.name}】存在字卡，请输入要迁移目标分类ID\n可选ID：${categories.filter(x=>x.id!==cat.id).map(i=>i.id).join(",")}`,"");
@@ -430,14 +428,14 @@ export const CardEditorModule = {
                 const ops = document.createElement("div");
                 ops.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;";
                 const sendBtn = document.createElement("button");
-                sendBtn.textContent = "发送";
-                sendBtn.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
+                sendBtn.innerHTML = SVG_SEND;
+                sendBtn.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
                 sendBtn.onclick = () => {
                   if (M.sendCardToChat(card)) Toast.show("已发送到聊天");
                 };
                 const editBtn = document.createElement("button");
                 editBtn.innerHTML = SVG_PENCIL;
-                editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
+                editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
                 editBtn.onclick = () => {
                   const newText = prompt("编辑字卡内容：", card.content);
                   if (newText && newText.trim()) {
@@ -446,8 +444,8 @@ export const CardEditorModule = {
                   }
                 };
                 const toggleDisableBtn = document.createElement("button");
-                toggleDisableBtn.textContent = card.isDisabled ? "启用" : "禁用";
-                toggleDisableBtn.style.cssText = "padding:3px 6px;border:1px solid " + (card.isDisabled ? "var(--color-main)" : "#ff9500") + ";border-radius:4px;background:var(--color-bg);color:" + (card.isDisabled ? "var(--color-main)" : "#ff9500") + ";font-size:11px;cursor:pointer;";
+                toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+                toggleDisableBtn.style.cssText = "padding:4px 6px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;" + (card.isDisabled ? "color:#999;" : "color:var(--color-main);");
                 toggleDisableBtn.onclick = () => {
                   if (card.isDisabled) {
                     M.updateCard(cat.id, card.id, { isDisabled: false, disabledBy: null });
@@ -458,7 +456,7 @@ export const CardEditorModule = {
                 };
                 const delBtnCard = document.createElement("button");
                 delBtnCard.innerHTML = SVG_TRASH;
-                delBtnCard.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
+                delBtnCard.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
                 delBtnCard.onclick = () => {
                   if(!confirm("确定删除这张字卡？")) return;
                   M.deleteCard(cat.id, card.id);
@@ -583,7 +581,7 @@ export const CardEditorModule = {
         if(isSystemGroup){
           const sysTip = document.createElement("div");
           sysTip.style.cssText = "border:1px dashed var(--color-border);border-radius:var(--radius-card);padding:12px;margin-bottom:12px;color:var(--color-text-2);font-size:13px;";
-          sysTip.innerText = "说明：本站「系统预设字卡」均为内置话术，按分类展示，可逐张开启/关闭；分组右上角可整组开关。";
+          sysTip.innerText = "说明：本站「系统预设字卡」均为内置话术，按分类展示，可逐张开启或关闭；分组右上角可整组开关。";
           wrap.appendChild(sysTip);
         }else{
           const tipDiv = document.createElement("div");
