@@ -1222,8 +1222,7 @@ textwrap.innerHTML = `
               this.render();
             }
           })
-        }
-     }else {
+             }else {
   const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
   // ✅【关键分支】点击公用字卡 custom‑global：渲染8个子tab页面，不再走普通subgroup详情
   if(this.activeSubTab === "custom-global"){
