@@ -1103,7 +1103,8 @@ btnWrap.appendChild(delBtn);
       const selectedCards = this._selectedCards || new Set();
 
       const head = document.createElement("div");
-      head.style.cssText = `padding:12px 0;flex-shrink:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;`;
+      head.style.cssText = `padding:12px 0;flex-shrink:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;position:sticky;top:0;z-index:12;background:var(--color-bg);`;
+
       const searchInput = document.createElement("input");
       searchInput.placeholder = "搜索字卡内容...";
       searchInput.value = kw;
