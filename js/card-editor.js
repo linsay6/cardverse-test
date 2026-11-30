@@ -703,16 +703,16 @@ export const CardEditorModule = {
                   sendBtn.onclick = () => {
                     if (M.sendCardToChat(card)) Toast.show("已发送到聊天");
                   };
-                  const editBtn = document.createElement("button");
-                  editBtn.textContent = "编辑";
-                  editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
-                  editBtn.onclick = () => {
-                    const newText = prompt("编辑字卡内容：", card.content);
-                    if (newText && newText.trim()) {
-                      M.updateCard(cat.id, card.id, { content: newText.trim() });
-                      this.render();
-                    }
-                  };
+                 const editBtn = document.createElement("button");
+editBtn.innerHTML = SVG_PENCIL;
+editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);cursor:pointer;display:flex;align-items:center;justify-content:center;width:26px;height:26px;";
+editBtn.onclick = () => {
+  const newText = prompt("编辑字卡内容：", card.content);
+  if (newText && newText.trim()) {
+    M.updateCard(cat.id, card.id, { content: newText.trim() });
+    this.renderCardLib(body);
+  }
+};
                   const toggleDisableBtn = document.createElement("button");
                   toggleDisableBtn.textContent = card.isDisabled ? "启用" : "禁用";
                   toggleDisableBtn.style.cssText = "padding:3px 6px;border:1px solid " + (card.isDisabled ? "var(--color-main)" : "#ff9500") + ";border-radius:4px;background:var(--color-bg);color:" + (card.isDisabled ? "var(--color-main)" : "#ff9500") + ";font-size:11px;cursor:pointer;";
@@ -724,14 +724,14 @@ export const CardEditorModule = {
                     }
                     this.render();
                   };
-                  const delBtnCard = document.createElement("button");
-                  delBtnCard.textContent = "删除";
-                  delBtnCard.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
-                  delBtnCard.onclick = () => {
-                    if(!confirm("确定删除这张字卡？")) return;
-                    M.deleteCard(cat.id, card.id);
-                    this.render();
-                  };
+                 const delBtnCard = document.createElement("button");
+delBtnCard.innerHTML = SVG_TRASH;
+delBtnCard.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;width:26px;height:26px;";
+delBtnCard.onclick = () => {
+  if(!confirm("确定删除这张字卡？")) return;
+  M.deleteCard(cat.id, card.id);
+  this.renderCardLib(body);
+};
                   ops.appendChild(sendBtn);
                   ops.appendChild(editBtn);
                   ops.appendChild(toggleDisableBtn);
