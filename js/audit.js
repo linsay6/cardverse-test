@@ -6,7 +6,14 @@ const AuditCardModule = {
         custom: {
   name: "自定义字卡",
   subgroups: [
-    { subgroupId:"custom-global", name:"公用字卡", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-global-main", name:"公用字卡‑主字卡", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-global-kaomoji", name:"公用字卡‑颜文字", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-global-emoji", name:"公用字卡‑emoji", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-global-sticker", name:"公用字卡‑表情包", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-global-image", name:"公用字卡‑图片", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-global-pat", name:"公用字卡‑拍一拍", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-global-voice", name:"公用字卡‑语音", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-global-free", name:"公用字卡‑梦角自由造句", scope:"global", isGroupDisabled:false, list:[] },
     { subgroupId:"custom-contact", name:"专属字卡", scope:"contact", isGroupDisabled:false, list:[] },
     { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", scope:"global", isGroupDisabled:false, list:[] },
     { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", scope:"global", isGroupDisabled:false, list:[] },
