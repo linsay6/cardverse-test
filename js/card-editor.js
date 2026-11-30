@@ -20,8 +20,6 @@ export const CardEditorModule = {
   _currentInnerTabId: 'main',
   _innerSearchKeyword: "",
   _innerSelectedCards: new Set(),
-  _innerPageMode: "list", // list=第一层8个分类卡片；editor=第二层编辑详情
-
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
     { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
@@ -376,62 +374,9 @@ btnWrap.appendChild(delBtn);
     document.body.appendChild(mask);
   },
   // ====== 新增：公用字卡内部 8 个 Tab 及字卡列表 (图一) ======
-    renderCustomGlobalEditor(wrap, group, M) {
+  renderCustomGlobalEditor(wrap, group, M) {
     const globalSg = group.subgroups.find(sg => sg.subgroupId === 'custom-global');
     if (!globalSg || !globalSg.innerMap) return;
-
-    // ==========【第一层：8个分类卡片总览页面 _innerPageMode === "list"】 ==========
-    if(this._innerPageMode === "list"){
-      // 返回分组列表（回到自定义字卡顶层）
-      const backTopBtn = document.createElement("button");
-      backTopBtn.textContent = "← 返回分组列表";
-      backTopBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-      backTopBtn.onclick = ()=>{
-        this.inSubgroupDetail = false;
-        this.render();
-      };
-      wrap.appendChild(backTopBtn);
-
-      const titleDom = document.createElement("div");
-      titleDom.textContent = "公用字卡 · 选择分类";
-      titleDom.style.cssText = "font-size:16px;font-weight:bold;margin-bottom:16px;color:var(--color-text);";
-      wrap.appendChild(titleDom);
-
-      // 8个卡片网格布局
-      const cardGrid = document.createElement("div");
-      cardGrid.style.cssText = "display:grid;grid-template-columns:repeat(auto‑fill,minmax(140px,1fr));gap:12px;";
-
-      globalSg.innerMap.forEach(tabItem=>{
-        const card = document.createElement("div");
-        card.style.cssText = "border:1px solid var(--color-border);border-radius:12px;padding:16px;cursor:pointer;background:var(--color-bg);";
-        card.innerHTML = `
-        <div style="font-weight:bold;font-size:14px;margin-bottom:6px;color:var(--color-text)">${tabItem.name}</div>
-        <div style="font-size:12px;color:var(--color-text‑2)">共 ${tabItem.list.length} 条字卡</div>
-        `;
-        card.onclick = ()=>{
-          // 点击卡片：切换到第二层编辑页面，设置当前tabId
-          this._currentInnerTabId = tabItem.id;
-          this._innerPageMode = "editor";
-          this._innerSelectedCards.clear();
-          this._innerSearchKeyword = "";
-          this.render();
-        };
-        cardGrid.appendChild(card);
-      });
-      wrap.appendChild(cardGrid);
-      return; // list模式到此结束，不往下渲染编辑器
-    }
-
-    // ==========【第二层：字卡编辑页面 _innerPageMode === "editor"】 ==========
-    // 返回按钮：回到第一层8分类卡片
-    const backBtn = document.createElement("button");
-    backBtn.textContent = "← 返回分类选择";
-    backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-    backBtn.onclick = ()=>{
-      this._innerPageMode = "list";
-      this.render();
-    };
-    wrap.appendChild(backBtn);
 
     if (!this._currentInnerTabId) this._currentInnerTabId = globalSg.innerMap[0]?.id || 'main';
     if (!globalSg.innerMap.some(g => g.id === this._currentInnerTabId)) {
@@ -440,12 +385,39 @@ btnWrap.appendChild(delBtn);
     const currentGroup = globalSg.innerMap.find(g => g.id === this._currentInnerTabId);
     if (!currentGroup) return;
 
-    const pageTitle = document.createElement("div");
-    pageTitle.textContent = `当前分类：${currentGroup.name}`;
-    pageTitle.style.cssText = "font-size:14px;font-weight:bold;margin-bottom:12px;color:var(--color-text);";
-    wrap.appendChild(pageTitle);
+    if (!this._innerSelectedCards) this._innerSelectedCards = new Set();
 
-    // --------下面全部保留你原来editor的全部代码（搜索框、textarea、导入导出、批量工具栏、字卡列表完全不动）--------
+    // 返回按钮
+    const backBtn = document.createElement("button");
+    backBtn.textContent = "← 返回分组列表";
+    backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
+    backBtn.onclick = ()=>{
+      this.inSubgroupDetail = false;
+      this.render();
+    };
+    wrap.appendChild(backBtn);
+
+    // 8个Tab栏
+    const innerTabBar = document.createElement("div");
+    innerTabBar.style.cssText = "display:flex;gap:6px;margin-bottom:12px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none;-ms-overflow-style:none;";
+    const styleHideScroll = document.createElement("style");
+    styleHideScroll.textContent = `.inner-tab-scroll::-webkit-scrollbar{display:none !important}`;
+    innerTabBar.className = "inner-tab-scroll";
+    innerTabBar.appendChild(styleHideScroll);
+
+    globalSg.innerMap.forEach(tab => {
+      const btn = document.createElement("button");
+      const isActive = this._currentInnerTabId === tab.id;
+      btn.textContent = tab.name;
+      btn.style.cssText = `flex-shrink:0;padding:6px 12px;border:none;border-radius:99px;cursor:pointer;font-size:12px;touch-action:manipulation;${isActive ? "background:var(--color-main);color:#fff" : "background:var(--color-bg);color:var(--color-text);border:1px solid var(--color-border)"}`;
+      btn.onclick = () => {
+        this._currentInnerTabId = tab.id;
+        this.render();
+      };
+      innerTabBar.appendChild(btn);
+    });
+    wrap.appendChild(innerTabBar);
+
     // 搜索框
     const searchInput = document.createElement("input");
     searchInput.placeholder = "搜索字卡内容...";
@@ -456,15 +428,18 @@ btnWrap.appendChild(delBtn);
       this.render();
     };
     wrap.appendChild(searchInput);
+
     // 多行输入框
     const textarea = document.createElement("textarea");
     textarea.rows = 3;
     textarea.placeholder = "逐行输入字卡，每行一条，可批量添加";
     textarea.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
     wrap.appendChild(textarea);
+
     // 操作行 (批量添加 + 导入导出)
     const opRow = document.createElement("div");
     opRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;";
+
     const batchAddBtn = document.createElement("button");
     batchAddBtn.textContent = "批量添加";
     batchAddBtn.style = "flex:1;padding:8px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
@@ -483,6 +458,7 @@ btnWrap.appendChild(delBtn);
       M.saveToStorage(); Toast.show(`已添加 ${lines.length} 张字卡`);
       textarea.value = ""; this.render();
     };
+
     const importBtn = document.createElement("button");
     importBtn.textContent = "导入 JSON";
     importBtn.style = "padding:8px 12px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
@@ -508,6 +484,7 @@ btnWrap.appendChild(delBtn);
       };
       fileInput.click();
     };
+
     const exportBtn = document.createElement("button");
     exportBtn.textContent = "导出 JSON";
     exportBtn.style = "padding:8px 12px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
@@ -517,11 +494,14 @@ btnWrap.appendChild(delBtn);
       const a = document.createElement("a"); a.href = url; a.download = `${currentGroup.name}_字卡.json`; a.click();
       URL.revokeObjectURL(url);
     };
+
     opRow.appendChild(batchAddBtn); opRow.appendChild(importBtn); opRow.appendChild(exportBtn);
     wrap.appendChild(opRow);
+
     // 批量工具栏
     const batchBar = document.createElement("div");
     batchBar.style.cssText = "display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;";
+
     const allCheck = document.createElement("label");
     allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
     const allCheckInput = document.createElement("input"); allCheckInput.type = "checkbox";
@@ -534,6 +514,7 @@ btnWrap.appendChild(delBtn);
       this.render();
     };
     allCheck.appendChild(allCheckInput); allCheck.appendChild(document.createTextNode("全选"));
+
     const dedupBtn = document.createElement("button");
     dedupBtn.textContent = "一键去重";
     dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
@@ -545,6 +526,7 @@ btnWrap.appendChild(delBtn);
       });
       M.saveToStorage(); Toast.show(`去重完成，剩余 ${currentGroup.list.length} 张`); this.render();
     };
+
     const moveWrap = document.createElement("span");
     moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
     const moveSel = document.createElement("select");
@@ -569,6 +551,7 @@ btnWrap.appendChild(delBtn);
       M.saveToStorage(); Toast.show(`已转移 ${movingCards.length} 张到【${targetGroup.name}】`); this.render();
     };
     moveWrap.appendChild(moveSel); moveWrap.appendChild(moveBtn);
+
     const batchDelBtn = document.createElement("button");
     batchDelBtn.innerHTML = "🗑 批量删除";
     batchDelBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
@@ -580,22 +563,26 @@ btnWrap.appendChild(delBtn);
       this._innerSelectedCards.clear();
       M.saveToStorage(); Toast.show("已删除"); this.render();
     };
+
     const manageBtn = document.createElement("button");
     manageBtn.textContent = "⚙ 管理分组";
     manageBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
     manageBtn.onclick = () => this.showManageInnerGroupsModal(globalSg);
+
     batchBar.appendChild(allCheck); batchBar.appendChild(dedupBtn); batchBar.appendChild(moveWrap);
     batchBar.appendChild(batchDelBtn); batchBar.appendChild(manageBtn);
     wrap.appendChild(batchBar);
+
     // 字卡列表
     const listWrap = document.createElement("div");
     listWrap.style.cssText = "flex:1;overflow-y:auto;min-height:0;padding:10px 0;";
+
     if (showCardsGroup.length === 0) {
-      listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text‑2);font‑size:13px">该分类暂无匹配字卡</div>`;
+      listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">该分类暂无匹配字卡</div>`;
     } else {
       showCardsGroup.forEach(card => {
         const cardEl = document.createElement("div");
-        cardEl.style.cssText = "padding:8px;border:1px solid var(--color-border);border‑radius:8px;margin‑bottom:8px;display:flex;align‑items:center;gap:8px;";
+        cardEl.style.cssText = "padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:8px;display:flex;align-items:center;gap:8px;";
         
         const ck = document.createElement("input"); ck.type = "checkbox";
         ck.checked = this._innerSelectedCards.has(card.id);
@@ -605,21 +592,24 @@ btnWrap.appendChild(delBtn);
           const someSel = showCardsGroup.some(c => this._innerSelectedCards.has(c.id));
           allCheckInput.checked = allSel; allCheckInput.indeterminate = !allSel && someSel;
         };
+
         const text = document.createElement("div");
-        text.style.cssText = "flex:1;font‑size:13px;white‑space:nowrap;overflow:hidden;text‑overflow:ellipsis;";
+        text.style.cssText = "flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
         text.textContent = card.content;
+
         const editBtn = document.createElement("button");
         editBtn.innerHTML = SVG_PENCIL;
-        editBtn.style = "padding:4px;border:none;background:transparent;color:var(--color‑main);cursor:pointer;";
+        editBtn.style = "padding:4px;border:none;background:transparent;color:var(--color-main);cursor:pointer;";
         editBtn.onclick = () => {
             const newText = prompt("编辑字卡内容：", card.content);
             if (newText && newText.trim()) {
                 card.content = newText.trim(); M.saveToStorage(); this.render();
             }
         };
+
         const delBtn = document.createElement("button");
         delBtn.innerHTML = SVG_TRASH;
-        delBtn.style = "padding:4px;border:none;background:transparent;color:#ff3b30;cursor:pointer;";
+        delBtn.style.cssText = "padding:4px;border:none;background:transparent;color:#ff3b30;cursor:pointer;";
         delBtn.onclick = () => {
           if(confirm("确定删除该字卡？")) {
             currentGroup.list = currentGroup.list.filter(c => c.id !== card.id);
@@ -627,6 +617,7 @@ btnWrap.appendChild(delBtn);
             M.saveToStorage(); this.render();
           }
         };
+
         cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(editBtn); cardEl.appendChild(delBtn);
         listWrap.appendChild(cardEl);
       });
@@ -1308,13 +1299,9 @@ textwrap.innerHTML = `
             }
           })
         }
-       } else if (this.activeTab === "custom" && this.activeSubTab === "custom-global") {
-  // 新增：每次打开公用字卡，强制回到第一层8分类卡片页面
-  this._innerPageMode = "list";
-  this._innerSelectedCards.clear();
-  this._innerSearchKeyword = "";
-  this.renderCustomGlobalEditor(wrap, group, M);
-}
+            } else if (this.activeTab === "custom" && this.activeSubTab === "custom-global") {
+        // 👇 新增：拦截公用字卡，渲染 8 个 Tab 子分类和图一界面
+        this.renderCustomGlobalEditor(wrap, group, M);
       }else {
         const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
         const sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
@@ -1375,25 +1362,20 @@ textwrap.innerHTML = `
     }
 
     this.rootEl.appendChild(wrap);
-wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
-  btn.onclick = ()=>{
-    this.activeTab = btn.dataset.tabKey;
-    this.inSubgroupDetail = false;
-    this.activeSubTab = null;
-    this._cardSearch = "";
 
-    // ========= 这两行在这里！！在花括号里面 =========
-    this._innerPageMode = "list";
-    this._innerSelectedCards.clear();
-    // ==============================================
+    wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
+      btn.onclick = ()=>{
+        this.activeTab = btn.dataset.tabKey;
+        this.inSubgroupDetail = false;
+        this.activeSubTab = null;
+        this._cardSearch = "";
+        if(this.activeTab === "auditReport"){
+            this._selectedCards.clear();
+        }
+        this.render();
+      }
+    })
 
-    if(this.activeTab === "auditReport"){
-        this._selectedCards.clear();
-    }
-    this.render();
-  }
-})
-    
     if(this.activeTab !== "auditReport" && this.inSubgroupDetail){
       const M = window.AuditCardModule;
       const group = M.cardGroups[this.activeTab];
@@ -1480,3 +1462,787 @@ wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
     }
   }
 };
+
+import { Toast } from './core/toast.js';
+import { EventBus } from './core/context.js';
+
+const AuditCardModule = {
+        cardGroups: {
+        custom: {
+  name: "自定义字卡",
+  subgroups: [
+    { subgroupId:"custom-global", name:"公用字卡", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-contact", name:"专属字卡", scope:"contact", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-trace", name:"寻踪日常·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-love-words", name:"今日情话·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-ask-open", name:"TA的询问·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-ask-choice", name:"TA的小问题·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-curious", name:"TA的好奇·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-complain", name:"TA的吐槽·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-check", name:"TA的查岗·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"custom-invite", name:"TA的邀请·我的添加", scope:"global", isGroupDisabled:false, list:[] }
+  ],
+  list: []
+},
+system: {
+  name: "系统预设字卡",
+  subgroups: [
+    { subgroupId:"sys-chat-default", name:"默认聊天字卡", scope:"global", isGroupDisabled:false, list:[
+      { id: "sys-1", title: "温柔提示", content: "我一直在，慢慢来就好。", side: "bot", isDisabled: false },
+      { id: "sys-2", title: "简短回应", content: "我看到你的心意了。", side: "bot", isDisabled: false }
+    ]},
+    { subgroupId:"sys-chat-dict", name:"聊天默认字卡·词典", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-fun", name:"其他互动功能字卡", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-cross-check", name:"联系人跨桌面查岗", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-emotion", name:"聊天情绪字卡", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-ta-mood", name:"TA的心情", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-connect", name:"聊天回应字卡", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-trace", name:"寻踪日常字卡", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-daily-love", name:"桌面今日情话", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-location", name:"TA在身边位置卡", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-ask-open", name:"TA的询问", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-ask-choice", name:"TA的小问题", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-curious", name:"TA的好奇", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-complain", name:"TA的吐槽", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-check", name:"TA的查岗", scope:"global", isGroupDisabled:false, list:[] },
+    { subgroupId:"sys-invite", name:"TA的邀请", scope:"global", isGroupDisabled:false, list:[] }
+  ],
+  list: []
+},
+
+    auditReport: {
+      name: "审核报告字卡",
+      categories: [
+        { id: "default", name: "默认分类", sort: 0, isDisabled: false, expanded: true, cards: [] }
+      ]
+    }
+  },
+  pendingApply: [],
+  auditHistory: [],
+  auditConfig: {
+    floatBall: { enable: true, size: 48, color: "#7c68ee", avatarBase64: "", posX: null, posY: null },
+        dreamEngine: {
+      enableGrabChat: true,
+      enableChaos: true,
+      enableActiveSend: true,
+      scanIntervalSec: 1800,
+      baseProb: 0.05,
+      emotionProb: 0.30,
+      chaosProb: 0.02,
+      activeSendProb: 0.3, // 主动发送独立概率，默认0.3
+      pendingMax: 20,
+      applyCoolDownMs: 60000,
+      activeSendCoolDownMs: 120000, // 主动发送冷却，默认2分钟
+      dreamNick: "梦角"
+    },
+    notification: { enable: true, permissionDenied: false },
+    debug: false
+  },
+    engineRunning: false,
+  engineTimerId: null, // 新增：引擎定时器ID
+  lastActiveSendTs: 0, // 记录上一次主动发消息时间戳，用于冷却
+    emotionWords: ["喜欢", "爱", "想你", "开心"],
+  hasImportOriginPresetCards: false,
+  // ========== 来自DS版本新增工具方法 ==========
+  getContactNick() {
+    return window.ChatModule?.activeContactInfo?.name || this.auditConfig.dreamEngine.dreamNick || "梦角";
+  },
+  getMyNick() {
+    return window.ChatModule?.activeContactInfo?.myNick || "我";
+  },
+
+  // ========== 持久化加载，兼容旧存储 ==========
+      loadFromStorage() {
+    const raw = localStorage.getItem("mochi_audit_v2");
+    let data = null;
+    if (raw) {
+      try {
+        data = JSON.parse(raw);
+        this.cardGroups.custom.list = data?.customCards ?? [];
+        // 读取是否已经导入原作者预设字卡标记
+        this.hasImportOriginPresetCards = !!data?.hasImportOriginPresetCards;
+
+               if(Array.isArray(data?.customSubgroups)){
+          this.cardGroups.custom.subgroups = data.customSubgroups;
+          // 👇 新增：兜底初始化 custom-global 的 innerMap
+          const globalSg = this.cardGroups.custom.subgroups.find(s => s.subgroupId === 'custom-global');
+          if (globalSg && (!globalSg.innerMap || !Array.isArray(globalSg.innerMap))) {
+            globalSg.innerMap = [
+              { id: "main", name: "主字卡", list: [] },
+              { id: "kaomoji", name: "颜文字", list: [] },
+              { id: "emoji", name: "emoji", list: [] },
+              { id: "sticker", name: "表情包", list: [] },
+              { id: "image", name: "图片", list: [] },
+              { id: "pat", name: "拍一拍", list: [] },
+              { id: "voice", name: "语音", list: [] },
+              { id: "dream", name: "梦角自由造句", list: [] }
+            ];
+          }
+        }
+        if(Array.isArray(data?.systemSubgroups)){
+          this.cardGroups.system.subgroups = data.systemSubgroups;
+        }
+
+        this.cardGroups.auditReport.categories = data?.auditReportCategories ?? [{ id: "default", name: "默认分类", sort: 0, isDisabled: false, expanded: true, cards: [] }];
+
+        if (data?.auditReportCards && Array.isArray(data.auditReportCards) && data.auditReportCards.length > 0) {
+          const defaultCat = this.cardGroups.auditReport.categories.find(c => c.id === "default");
+          if (defaultCat && defaultCat.cards.length === 0) defaultCat.cards = data.auditReportCards;
+        }
+        this.pendingApply = data?.pendingApply ?? [];
+        this.auditHistory = data?.auditHistory ?? [];
+        this.auditConfig = { ...this.auditConfig, ...(data?.auditConfig ?? {}) };
+      } catch (e) { console.warn("audit读取本地存储失败", e); }
+    }else{
+      // 本地存储为空，标记为未导入
+      this.hasImportOriginPresetCards = false;
+    }
+  },
+      saveToStorage() {
+        localStorage.setItem("mochi_audit_v2", JSON.stringify({
+      customCards: this.cardGroups.custom.list,
+      customSubgroups: this.cardGroups.custom.subgroups,
+      systemSubgroups: this.cardGroups.system.subgroups,
+      auditReportCategories: this.cardGroups.auditReport.categories,
+      pendingApply: this.pendingApply,
+      auditHistory: this.auditHistory,
+      auditConfig: this.auditConfig,
+      hasImportOriginPresetCards: this.hasImportOriginPresetCards
+    }));
+    EventBus.emit("my-audit-data-updated", { pendingCount: this.pendingApply.length });
+  },
+
+  // ========== 分类操作API ==========
+  getAuditCategories() { return [...this.cardGroups.auditReport.categories].sort((a, b) => a.sort - b.sort); },
+  getAuditCategoryById(catId) { return this.cardGroups.auditReport.categories.find(c => c.id === catId); },
+
+  addCategory(name) {
+    const cat = { id: "cat_" + Date.now(), name: name.trim() || "新分类", sort: this.cardGroups.auditReport.categories.length, isDisabled: false, expanded: true, cards: [] };
+    this.cardGroups.auditReport.categories.push(cat);
+    this.saveToStorage();
+    return cat;
+  },
+
+  renameCategory(catId, name) {
+    const cat = this.getAuditCategoryById(catId);
+    if (!cat) return;
+    cat.name = name.trim();
+    this.saveToStorage();
+  },
+
+  toggleCategoryDisable(catId, disabled) {
+    const cat = this.getAuditCategoryById(catId);
+    if (!cat) return;
+    cat.isDisabled = disabled;
+    this.saveToStorage();
+  },
+
+  toggleCategoryExpand(catId) {
+    const cat = this.getAuditCategoryById(catId);
+    if (!cat) return;
+    cat.expanded = !cat.expanded;
+    this.saveToStorage();
+  },
+
+  moveCategorySort(catId, direction) {
+    const list = this.cardGroups.auditReport.categories;
+    const idx = list.findIndex(c => c.id === catId);
+    if (idx === -1) return;
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= list.length) return;
+    [list[idx], list[targetIdx]] = [list[targetIdx], list[idx]];
+    list.forEach((c, i) => c.sort = i);
+    this.saveToStorage();
+  },
+
+  /**
+   * 合并优化后的deleteCategory：
+   * - 分类无卡片：targetCatId 可省略，直接删除
+   * - 分类有卡片：必须传入有效的 targetCatId，迁移卡片后删除
+   */
+  deleteCategory(catId, targetCatId) {
+    const list = this.cardGroups.auditReport.categories;
+    if (list.length <= 1) {
+      Toast.show("至少保留一个分类");
+      return false;
+    }
+    const cat = this.getAuditCategoryById(catId);
+    if (!cat) return false;
+
+    if (cat.cards.length > 0) {
+      if (!targetCatId) {
+        Toast.show("该分类下存在字卡，请选择目标分类迁移卡片");
+        return false;
+      }
+      const target = this.getAuditCategoryById(targetCatId);
+      if (!target || catId === targetCatId) {
+        Toast.show("请选择有效目标分类");
+        return false;
+      }
+      target.cards.push(...cat.cards);
+    }
+
+    const idx = list.findIndex(c => c.id === catId);
+    list.splice(idx, 1);
+    list.forEach((c, i) => c.sort = i);
+    this.saveToStorage();
+    return true;
+  },
+
+  // ========== 字卡操作 ==========
+  addCardToCategory(catId, cardData) {
+    const cat = this.getAuditCategoryById(catId);
+    if (!cat) return null;
+    // 使用DS版本ID生成策略，避免短时间ID重复
+    const card = {
+      id: Date.now() + Math.floor(Math.random() * 1000),
+      title: cardData.title || cardData.content.slice(0, 10),
+      content: cardData.content,
+      side: cardData.side || "bot",
+      isDisabled: !!cardData.isDisabled,
+      disabledBy: cardData.disabledBy || null
+    };
+    cat.cards.push(card);
+    this.saveToStorage();
+    return card;
+  },
+
+  updateCard(catId, cardId, patch) {
+    const cat = this.getAuditCategoryById(catId);
+    if (!cat) return;
+    const card = cat.cards.find(c => c.id === cardId);
+    if (!card) return;
+    Object.assign(card, patch);
+    this.saveToStorage();
+  },
+
+  deleteCard(catId, cardId) {
+    const cat = this.getAuditCategoryById(catId);
+    if (!cat) return;
+    const idx = cat.cards.findIndex(c => c.id === cardId);
+    if (idx > -1) cat.cards.splice(idx, 1);
+    this.saveToStorage();
+  },
+
+  moveCard(cardId, fromCatId, toCatId) {
+    const from = this.getAuditCategoryById(fromCatId);
+    const to = this.getAuditCategoryById(toCatId);
+    if (!from || !to || fromCatId === toCatId) return;
+    const idx = from.cards.findIndex(c => c.id === cardId);
+    if (idx === -1) return;
+    const [card] = from.cards.splice(idx, 1);
+    to.cards.push(card);
+    this.saveToStorage();
+  },
+
+  deduplicateCategory(catId) {
+    const cat = this.getAuditCategoryById(catId);
+    if (!cat) return 0;
+    const map = new Map();
+    cat.cards = cat.cards.filter(card => {
+      if (map.has(card.content)) return false;
+      map.set(card.content, true);
+      return true;
+    });
+    this.saveToStorage();
+    return map.size;
+  },
+
+  getAllAuditCards() {
+    const all = [];
+    this.cardGroups.auditReport.categories.forEach(cat => {
+      cat.cards.forEach(card => all.push({ ...card, categoryId: cat.id, categoryName: cat.name }));
+    });
+    return all;
+  },
+
+  getAuditCardCount() {
+    return this.cardGroups.auditReport.categories.reduce((sum, cat) => sum + cat.cards.length, 0);
+  },
+
+   getEnabledCardList(groupKey, activeContactId=null) {
+    const g = this.cardGroups[groupKey];
+    if (!g) return [];
+    if (groupKey === "auditReport") {
+      const all = [];
+      g.categories.forEach(cat => {
+        if (!cat.isDisabled) {
+          cat.cards.forEach(card => {
+            if (!card.isDisabled) all.push(card);
+          });
+        }
+      });
+      return all;
+    }
+    // 有子分组的情况 custom / system
+    if(g.subgroups){
+      let out = [];
+      g.subgroups.forEach(sg=>{
+        // ✅整组被禁用，直接跳过该分组全部卡片
+        if(sg.isGroupDisabled === true) return;
+        sg.list.forEach(card=>{
+          if(card.isDisabled) return;
+          if(sg.scope === "global"){
+            out.push(card);
+          }else if(sg.scope === "contact" && activeContactId && card.contactId === activeContactId){
+            out.push(card);
+          }
+        })
+      })
+      return out;
+    }
+    return g.list.filter(item => !item.isDisabled);
+  },
+   // 转换外部全局 PRESET_RAW_CARD_DATA 为 system.subgroups 子分组数组
+  _convertOriginPresetCards(rawData){
+    const outSubgroups = [];
+    let sgIdSeq = 0;
+    Object.keys(rawData).forEach(topKey=>{
+      const groupList = rawData[topKey];
+      if(!Array.isArray(groupList)) return;
+      groupList.forEach(([groupName,cardTexts])=>{
+        if(!Array.isArray(cardTexts)) return;
+        const list = cardTexts.map((txt,idx)=>{
+          return {
+            id:`sys‑import‑${sgIdSeq}_${idx}`,
+            title: txt.length>12 ? txt.slice(0,12):txt,
+            content:txt,
+            side:"bot",
+            isDisabled:false
+          }
+        });
+        outSubgroups.push({
+          subgroupId:`sys‑import‑${topKey}_${sgIdSeq++}`,
+          name:`【${topKey}】${groupName}`,
+          scope:"global",
+          isGroupDisabled:false,
+          list
+        })
+      })
+    })
+    return outSubgroups;
+  },
+  // 获取指定子分组全部卡片
+  getSubgroupCards(groupKey, subgroupId, contactId=null){
+    const g = this.cardGroups[groupKey];
+    if(!g || !g.subgroups) return [];
+    const sg = g.subgroups.find(s=>s.subgroupId === subgroupId);
+    if(!sg) return [];
+    if(sg.scope === "global") return sg.list;
+    if(contactId){
+      return sg.list.filter(c=>c.contactId === contactId);
+    }
+    return [];
+  },
+
+  // 添加字卡到子分组，scope=contact时必须传入contactId
+  addCardToSubgroup(groupKey, subgroupId, cardItem, contactId=null){
+    const g = this.cardGroups[groupKey];
+    if(!g || !g.subgroups) return null;
+    const sg = g.subgroups.find(s=>s.subgroupId === subgroupId);
+    if(!sg) return null;
+        const newCard = {
+      id: Date.now() + Math.floor(Math.random()*1000),
+      title: cardItem.title || cardItem.content.slice(0,10),
+      content: cardItem.content,
+      side: cardItem.side ?? "bot",
+      isDisabled: !!cardItem.isDisabled,
+      disabledBy: cardItem.disabledBy || null,
+      ...((sg.scope === "contact") ? {contactId} : {})
+    };
+    sg.list.push(newCard);
+    this.saveToStorage();
+    return newCard;
+  },
+
+  // 删除子分组内卡片
+  deleteCardFromSubgroup(groupKey, subgroupId, cardId){
+    const g = this.cardGroups[groupKey];
+    if(!g || !g.subgroups) return;
+    const sg = g.subgroups.find(s=>s.subgroupId === subgroupId);
+    if(!sg) return;
+        const idx = sg.list.findIndex(c=>c.id === cardId);
+    if(idx > -1) sg.list.splice(idx,1);
+    this.saveToStorage();
+  },
+ // 设置子分组整组启用/禁用
+  setSubgroupGroupDisable(groupKey, subgroupId, isDisable) {
+    const g = this.cardGroups[groupKey];
+    if(!g || !g.subgroups) return;
+    const sg = g.subgroups.find(s=>s.subgroupId === subgroupId);
+    if(!sg) return;
+    sg.isGroupDisabled = !!isDisable;
+    this.saveToStorage();
+  },
+
+  // 修改单张卡片启用禁用状态
+  setSubgroupCardDisable(groupKey, subgroupId, cardId, isDisable) {
+    const g = this.cardGroups[groupKey];
+    if(!g || !g.subgroups) return;
+    const sg = g.subgroups.find(s=>s.subgroupId === subgroupId);
+    if(!sg) return;
+    const card = sg.list.find(c=>c.id === cardId);
+    if(!card) return;
+    card.isDisabled = !!isDisable;
+    this.saveToStorage();
+  },
+     
+   // 自定义字卡：全量导出（公用全部+当前联系人专属）
+    exportCustomCardJson(currentContactId){
+    const g = this.cardGroups.custom;
+    const out = { subgroups:[], _meta:{exportAt:new Date().toISOString(), contactId:currentContactId}};
+    g.subgroups.forEach(sg=>{
+      let items;
+      if(sg.scope === "global"){
+        items = [...sg.list];
+      }else{
+        items = sg.list.filter(c=>c.contactId === currentContactId);
+      }
+      out.subgroups.push({subgroupId:sg.subgroupId, name:sg.name, scope:sg.scope, list:items});
+    })
+    return out;
+  },
+
+  // 导入自定义字卡json
+  importCustomCardJson(jsonObj, targetContactId){
+    const g = this.cardGroups.custom;
+    if(!jsonObj || !Array.isArray(jsonObj.subgroups)) return false;
+    jsonObj.subgroups.forEach(importSg=>{
+      const localSg = g.subgroups.find(s=>s.subgroupId === importSg.subgroupId);
+      if(!localSg) return;
+      importSg.list.forEach(card=>{
+        const newId = Date.now()+Math.random()*1000;
+        const newCard = {...card, id:newId};
+        if(localSg.scope === "contact"){
+          newCard.contactId = targetContactId;
+        }
+        localSg.list.push(newCard);
+      })
+    })
+    this.saveToStorage();
+    return true;
+  },
+
+  drawRandomCard(groupKey = "auditReport") {
+    const list = this.getEnabledCardList(groupKey);
+    if (list.length === 0) { Toast.show("该分类暂无可用字卡"); return null; }
+    return list[Math.floor(Math.random() * list.length)];
+  },
+
+  sendCardToChat(card) {
+    if (!window.sendAuditCard) { Toast.show("聊天注入接口未就绪"); return false; }
+    window.sendAuditCard(card.content, card.side);
+    return true;
+  },
+
+  drawAndSend(groupKey = "auditReport") {
+    const card = this.drawRandomCard(groupKey);
+    if (card) this.sendCardToChat(card);
+    return card;
+  },
+
+  addCard(groupKey, cardItem) {
+    if (groupKey === "system") { Toast.show("系统预设分组不可修改"); return false; }
+    if (groupKey === "auditReport") return this.addCardToCategory("default", cardItem);
+    const g = this.cardGroups[groupKey];
+    if (!g) return false;
+    const newCard = { id: Date.now(), title: cardItem.title || "字卡", content: cardItem.content, side: cardItem.side ?? "bot", isDisabled: cardItem.isDisabled ?? false };
+    g.list.push(newCard); this.saveToStorage();
+    return newCard;
+  },
+
+  // ========== 待审申请，保留原版全部字段 sourceGroupId / targetGroupId ==========
+      createPendingApply(action, payload, applicant) {
+    if (this.pendingApply.length >= this.auditConfig.dreamEngine.pendingMax) {
+      if (this.auditConfig.debug) console.log("[createPendingApply]pending队列已满，放弃生成申请");
+      return null;
+    }
+    const now = Date.now();
+    const isCool = this.pendingApply.some(ap => ap.action === action && ap.cardText === payload.cardText && (now - ap.lastApplyTime) < this.auditConfig.dreamEngine.applyCoolDownMs);
+    if (isCool) {
+      if(this.auditConfig.debug) console.log("[createPendingApply]冷却限制，跳过",payload.cardText);
+      return null;
+    }
+    const applyItem = {
+      applyId: String(now),
+      action,
+      cardText: payload.cardText ?? "",
+      sourceGroupId: payload.sourceGroupId ?? "",
+      targetGroupId: payload.targetGroupId ?? "",
+      sourceCatId: payload.sourceCatId ?? "",
+      targetCatId: payload.targetCatId ?? "",
+      applicant,
+      lastApplyTime: now,
+      remark: ""
+    };
+    this.pendingApply.push(applyItem);
+    if(this.auditConfig.debug) console.log("[createPendingApply]✅成功新增待审申请", applyItem);
+    this.saveToStorage();
+    return applyItem;
+  },
+
+  approveApply(applyId, result, remark = "") {
+    const idx = this.pendingApply.findIndex(p => p.applyId === applyId);
+    if (idx === -1) return false;
+    const item = this.pendingApply[idx];
+    const historyRecord = {
+      action: item.action,
+      cardText: item.cardText,
+      applicant: item.applicant,
+      applyTime: item.lastApplyTime,
+      auditFinishTime: Date.now(),
+      auditResult: result,
+      auditRemark: remark
+    };
+    this.auditHistory.unshift(historyRecord);
+    if (this.auditHistory.length > 100) this.auditHistory = this.auditHistory.slice(0, 100);
+    this.pendingApply.splice(idx, 1);
+    this.saveToStorage();
+    return true;
+  },
+
+  clearAllPendingApply() {
+    this.pendingApply = [];
+    this.saveToStorage();
+    console.log("[Audit] 已清空全部待审申请");
+  },
+
+  approveOneApply() {
+    if (this.pendingApply.length) this.approveApply(this.pendingApply[0].applyId, "agree", "测试通过");
+  },
+  rejectOneApply() {
+    if (this.pendingApply.length) this.approveApply(this.pendingApply[0].applyId, "reject", "测试驳回");
+  },
+
+  // ========== 梦角引擎：使用DS的增强实现 ==========
+    scanChatAndGenApply(chatMsgList) {
+    const cfg = this.auditConfig.dreamEngine;
+    if (!cfg.enableGrabChat) {
+      if(this.auditConfig.debug) console.log("[scanChat] 跳过：抓取聊天开关关闭");
+      return;
+    }
+    const now = Date.now();
+    const userRecentMsg = chatMsgList.filter(m => m.role === "user" && (now - m.time) < 15 * 60 * 1000 && m.content.length >= 5 && m.content.length <= 35);
+    if(this.auditConfig.debug) console.log("[scanChat] 用户近期消息数量：", userRecentMsg.length);
+    if (userRecentMsg.length === 0){
+      if(this.auditConfig.debug) console.log("[scanChat] 没有符合条件用户消息");
+      return;
+    }
+    const latestUserMsg = userRecentMsg[userRecentMsg.length - 1];
+    let prob = cfg.baseProb;
+    if (this.emotionWords.some(w => latestUserMsg.content.includes(w))) prob = cfg.emotionProb;
+    if(this.auditConfig.debug) console.log("[scanChat]最新消息：",latestUserMsg.content," 本次判定概率：",prob);
+    if (Math.random() < prob) {
+      if(this.auditConfig.debug) console.log("[scanChat]✅命中概率，生成待审申请");
+      const enabledCats = this.getAuditCategories().filter(c => !c.isDisabled);
+      const targetCat = enabledCats.length > 0 ? enabledCats[Math.floor(Math.random() * enabledCats.length)] : this.getAuditCategories()[0];
+      this.createPendingApply("add", { cardText: latestUserMsg.content, targetCatId: targetCat?.id }, this.getContactNick());
+    }else{
+      if(this.auditConfig.debug) console.log("[scanChat]❌未命中随机概率，不生成申请");
+    }
+  },
+
+    runChaosOperate() {
+    const cfg = this.auditConfig.dreamEngine;
+    if (!cfg.enableChaos) {
+      if(this.auditConfig.debug) console.log("[chaosOperate] 混沌开关关闭");
+      return;
+    }
+    const r = Math.random();
+    if(this.auditConfig.debug) console.log("[chaosOperate] 混沌随机值：", r, "设定概率：", cfg.chaosProb);
+    if (r < cfg.chaosProb) {
+      if(this.auditConfig.debug) console.log("[chaosOperate] ✅命中混沌概率，执行变更");
+      const ops = ["delete", "disable", "move"];
+      const action = ops[Math.floor(Math.random() * ops.length)];
+      const allCards = this.getAllAuditCards().filter(c => !c.isDisabled && !this.getAuditCategoryById(c.categoryId)?.isDisabled);
+      if (allCards.length === 0) {
+        if(this.auditConfig.debug) console.log("[chaosOperate] 没有可用字卡，跳过");
+        return;
+      }
+      const card = allCards[Math.floor(Math.random() * allCards.length)];
+      const payload = { cardText: card.content, sourceCatId: card.categoryId };
+      if (action === "move") {
+        const otherCats = this.getAuditCategories().filter(c => c.id !== card.categoryId && !c.isDisabled);
+        if (otherCats.length === 0) {
+          if(this.auditConfig.debug) console.log("[chaosOperate] 没有可迁移目标分类，跳过");
+          return;
+        }
+        payload.targetCatId = otherCats[Math.floor(Math.random() * otherCats.length)].id;
+      }
+      this.createPendingApply(action, payload, this.getContactNick());
+    }else{
+      if(this.auditConfig.debug) console.log("[chaosOperate] ❌未命中混沌概率");
+    }
+  },
+
+      runActiveSend() {
+    const cfg = this.auditConfig.dreamEngine;
+    if (!cfg.enableActiveSend) {
+      if(this.auditConfig.debug) console.log("[activeSend] 主动消息开关关闭");
+      return;
+    }
+    const now = Date.now();
+    // 冷却校验
+    if(now - this.lastActiveSendTs < cfg.activeSendCoolDownMs){
+      const remain = Math.ceil((cfg.activeSendCoolDownMs - (now - this.lastActiveSendTs)) /1000);
+      if(this.auditConfig.debug) console.log(`[activeSend] ⏳冷却中，还剩${remain}秒`);
+      return;
+    }
+    // 主动发送独立概率判定
+    const r = Math.random();
+    if(this.auditConfig.debug) console.log("[activeSend] 主动发送随机值：", r, "设定概率：", cfg.activeSendProb);
+    if(r >= cfg.activeSendProb){
+      if(this.auditConfig.debug) console.log("[activeSend] ❌未命中主动发送概率");
+      return;
+    }
+    const card = this.drawRandomCard("auditReport");
+    if(!card){
+      if(this.auditConfig.debug) console.log("[activeSend] ❌无可用字卡，不发送");
+      return;
+    }
+    if(this.auditConfig.debug) console.log("[activeSend] ✅命中概率，发送字卡：", card.content);
+    const ok = this.sendCardToChat(card);
+    if(ok){
+      this.lastActiveSendTs = now; // 发送成功才更新冷却时间戳
+    }
+  },
+
+    async engineTick(chatMsgList) {
+    if (this.engineRunning) return;
+    this.engineRunning = true;
+    try {
+      try {
+        this.scanChatAndGenApply(chatMsgList);
+      } catch (e) {
+        if(this.auditConfig.debug) console.error("[engineTick] scanChatAndGenApply异常", e);
+      }
+      try {
+        this.runChaosOperate();
+      } catch (e) {
+        if(this.auditConfig.debug) console.error("[engineTick] runChaosOperate异常", e);
+      }
+      try {
+        this.runActiveSend();
+      } catch (e) {
+        if(this.auditConfig.debug) console.error("[engineTick] runActiveSend异常", e);
+      }
+    } finally {
+      this.engineRunning = false;
+    }
+  },
+
+      init() {
+    this.loadFromStorage();
+
+    // =====运行时兜底，防止旧存储把 subgroups 冲成 undefined=====
+        if(!this.cardGroups.custom.subgroups || !Array.isArray(this.cardGroups.custom.subgroups)){
+       this.cardGroups.custom.subgroups = [
+        { subgroupId:"custom-global", name:"公用字卡", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-contact", name:"专属字卡", scope:"contact", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-trace", name:"寻踪日常·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-love-words", name:"今日情话·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-ask-open", name:"TA的询问·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-ask-choice", name:"TA的小问题·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-curious", name:"TA的好奇·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-complain", name:"TA的吐槽·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-check", name:"TA的查岗·我的添加", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"custom-invite", name:"TA的邀请·我的添加", scope:"global", isGroupDisabled:false, list:[] }
+      ];
+    }
+    // 兜底遍历，老数据没有isGroupDisabled自动补false
+      this.cardGroups.custom.subgroups.forEach(sg=>{
+      if(sg.isGroupDisabled === undefined) sg.isGroupDisabled = false;
+      // 👇 新增：兜底初始化 custom-global 的 innerMap
+      if (sg.subgroupId === 'custom-global' && (!sg.innerMap || !Array.isArray(sg.innerMap))) {
+        sg.innerMap = [
+          { id: "main", name: "主字卡", list: [] },
+          { id: "kaomoji", name: "颜文字", list: [] },
+          { id: "emoji", name: "emoji", list: [] },
+          { id: "sticker", name: "表情包", list: [] },
+          { id: "image", name: "图片", list: [] },
+          { id: "pat", name: "拍一拍", list: [] },
+          { id: "voice", name: "语音", list: [] },
+          { id: "dream", name: "梦角自由造句", list: [] }
+        ];
+      }
+    });
+
+    if(!this.cardGroups.system.subgroups || !Array.isArray(this.cardGroups.system.subgroups)){
+      this.cardGroups.system.subgroups = [
+        { subgroupId:"sys-chat-default", name:"默认聊天字卡", scope:"global", isGroupDisabled:false, list:[
+          { id: "sys-1", title: "温柔提示", content: "我一直在，慢慢来就好。", side: "bot", isDisabled: false },
+          { id: "sys-2", title: "简短回应", content: "我看到你的心意了。", side: "bot", isDisabled: false }
+        ]},
+        { subgroupId:"sys-chat-dict", name:"聊天默认字卡·词典", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-fun", name:"其他互动功能字卡", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-cross-check", name:"联系人跨桌面查岗", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-emotion", name:"聊天情绪字卡", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-ta-mood", name:"TA的心情", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-connect", name:"聊天回应字卡", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-trace", name:"寻踪日常字卡", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-daily-love", name:"桌面今日情话", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-location", name:"TA在身边位置卡", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-ask-open", name:"TA的询问", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-ask-choice", name:"TA的小问题", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-curious", name:"TA的好奇", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-complain", name:"TA的吐槽", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-check", name:"TA的查岗", scope:"global", isGroupDisabled:false, list:[] },
+        { subgroupId:"sys-invite", name:"TA的邀请", scope:"global", isGroupDisabled:false, list:[] }
+      ];
+    }
+    // 兜底遍历，老数据没有isGroupDisabled自动补false
+    this.cardGroups.system.subgroups.forEach(sg=>{
+      if(sg.isGroupDisabled === undefined) sg.isGroupDisabled = false;
+    });
+     // =====兜底结束=====
+    // 页面初始化，仅第一次执行导入内置预设字卡
+    if(!this.hasImportOriginPresetCards && window.PRESET_RAW_CARD_DATA){
+      console.log("首次启动：导入外部预设字卡数据");
+      const importSgs = this._convertOriginPresetCards(window.PRESET_RAW_CARD_DATA);
+      // 清理之前导入的预设分组，避免多次导入重复叠加
+      this.cardGroups.system.subgroups = this.cardGroups.system.subgroups.filter(sg=> !sg.subgroupId.startsWith("sys‑import‑"));
+      this.cardGroups.system.subgroups = this.cardGroups.system.subgroups.concat(importSgs);
+      this.hasImportOriginPresetCards = true;
+      this.saveToStorage();
+    }
+    console.log("AuditCardModule 数据层初始化完成");
+    this.restartEngineTimer();
+
+  },
+
+  // 新增：重启/管理引擎定时器
+  restartEngineTimer() {
+    // 先清除旧定时器
+    if(this.engineTimerId !== null){
+      clearInterval(this.engineTimerId);
+      this.engineTimerId = null;
+    }
+    const cfg = this.auditConfig.dreamEngine;
+    // 如果全部引擎功能关闭，直接不启动定时器
+    if(!cfg.enableGrabChat && !cfg.enableChaos && !cfg.enableActiveSend){
+      if(this.auditConfig.debug) console.log("[Audit引擎]全部引擎开关关闭，停止定时器");
+      return;
+    }
+    // 按照配置的scanIntervalSec秒数定时执行
+       // 按照配置的scanIntervalSec【秒】转成毫秒
+    const intervalMs = cfg.scanIntervalSec * 1000;
+    this.engineTimerId = setInterval(()=>{
+      // 尝试从全局ChatModule拿聊天消息
+      const chatMsgList = window.ChatModule?.messageList ?? [];
+      if(this.auditConfig.debug){
+        console.log("[Audit引擎]定时tick触发", "消息条数:", chatMsgList.length);
+      }
+      this.engineTick(chatMsgList);
+    }, intervalMs);
+
+    if(this.auditConfig.debug) console.log(`[Audit引擎]定时器已启动，间隔${cfg.scanIntervalSec}秒`);
+  },
+};
+
+window.AuditCardModule = AuditCardModule;
+AuditCardModule.init();
+export { AuditCardModule };
