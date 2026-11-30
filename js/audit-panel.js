@@ -1304,7 +1304,7 @@ downBtn.onclick = () => {
   if (self.panelEl) self.render(self.panelEl.firstElementChild);
 };
 
-const renameBtn = document.createElement("button");
+let renameBtn = document.createElement("button");
 renameBtn.innerHTML = SVG_PENCIL;
 renameBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
 renameBtn.onclick = () => {
