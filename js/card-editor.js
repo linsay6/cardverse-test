@@ -1382,9 +1382,10 @@ wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
     this.activeSubTab = null;
     this._cardSearch = "";
 
-    // ↓ 这里新增你红框里两行
+    // ========= 这两行在这里！！在花括号里面 =========
     this._innerPageMode = "list";
     this._innerSelectedCards.clear();
+    // ==============================================
 
     if(this.activeTab === "auditReport"){
         this._selectedCards.clear();
