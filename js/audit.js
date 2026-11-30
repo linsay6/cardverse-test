@@ -702,9 +702,27 @@ localStorage.setItem("mochi_audit_v2", JSON.stringify({
     this.loadFromStorage();
 
     // =====运行时兜底，防止旧存储把 subgroups 冲成 undefined=====
-        if(!this.cardGroups.custom.subgroups || !Array.isArray(this.cardGroups.custom.subgroups)){
+  if(!this.cardGroups.custom.subgroups || !Array.isArray(this.cardGroups.custom.subgroups)){
        this.cardGroups.custom.subgroups = [
-        { subgroupId:"custom-global", name:"公用字卡", scope:"global", isGroupDisabled:false, list:[] },
+        {
+  subgroupId:"custom-global",
+  name:"公用字卡",
+  scope:"global",
+  isGroupDisabled:false,
+  list:[],
+  innerMap: {
+    tabs:[
+      {tabId:"main-card", name:"主字卡", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"face-text", name:"颜文字", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"emoji", name:"emoji", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"sticker", name:"表情包", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"image", name:"图片", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"tap-tap", name:"拍一拍", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"voice", name:"语音", expanded:true, isDisabled:false, cards:[]},
+      {tabId:"free-sentence", name:"梦角自由造句", expanded:true, isDisabled:false, cards:[]}
+    ]
+  }
+},
         { subgroupId:"custom-contact", name:"专属字卡", scope:"contact", isGroupDisabled:false, list:[] },
         { subgroupId:"custom-fun-global", name:"其他互动功能字卡·公用", scope:"global", isGroupDisabled:false, list:[] },
         { subgroupId:"custom-fun-contact", name:"其他互动功能字卡·专属", scope:"global", isGroupDisabled:false, list:[] },
