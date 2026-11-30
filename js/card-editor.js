@@ -325,8 +325,8 @@ downBtn.onclick = () => {
     const modal = document.createElement("div");
     modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:80%;max-width:320px;box-shadow:0 4px 12px rgba(0,0,0,0.2);";
     modal.innerHTML = `<div style="font-weight:bold;margin-bottom:12px;color:var(--color-text);">转移字卡</div>
-      <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${cat.name}」中的 ${cat.cards.length} 张字卡转移到：</div>`;
-    
+<div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${cat.name}」中的 ${cat.cards.length} 张字卡转移到：</div>`;
+
     const sel = document.createElement("select");
     sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
     categories.forEach(c => {
@@ -637,7 +637,7 @@ groupToggleBtn.onclick = ()=>{
   // 切换分组总开关
   M.toggleCategoryDisable(cat.id, !cat.isDisabled);
   Toast.show(cat.isDisabled ? `已启用分组「${cat.name}」` : `已禁用分组「${cat.name}」`);
-  this.renderCardLib(body);
+  this.render();
 };
 
           const upBtn = document.createElement("button");
