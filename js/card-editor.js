@@ -1037,18 +1037,28 @@ btnWrap.appendChild(delBtn);
 
   render() {
     if (!this.rootEl || !window.AuditCardModule) return;
+        this.rootEl.style.display = "flex";
+    this.rootEl.style.flexDirection = "column";
+    this.rootEl.style.height = "100%";
+    this.rootEl.style.minHeight = "0";
     this.rootEl.style.overflowY = "auto";
     this.rootEl.style.scrollbarWidth = "none";
     this.rootEl.style.msOverflowStyle = "none";
+
     if(!document.getElementById("hide-scrollbar-style")) {
         const style = document.createElement("style");
         style.id = "hide-scrollbar-style";
         style.innerHTML = `#tab-card::-webkit-scrollbar { display: none !important; }`;
         document.head.appendChild(style);
     }
-    this.rootEl.innerHTML = "";
+        this.rootEl.innerHTML = "";
     const wrap = document.createElement('div');
         wrap.style.padding = "14px";
+        wrap.style.display = "flex";
+        wrap.style.flexDirection = "column";
+        wrap.style.flex = "1";
+        wrap.style.minHeight = "0";
+        wrap.style.width = "100%";
 
     if(!this.inSubgroupDetail){
         const tabKeys = ["custom", "system", "auditReport"];
@@ -1103,7 +1113,7 @@ btnWrap.appendChild(delBtn);
       const selectedCards = this._selectedCards || new Set();
 
       const head = document.createElement("div");
-      head.style.cssText = `padding:12px 0;flex-shrink:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;position:sticky;top:0;z-index:12;background:var(--color-bg);`;
+      head.style.cssText = `padding:12px 0;flex-shrink:0;flex-grow:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;background:var(--color-bg);`;
 
       const searchInput = document.createElement("input");
       searchInput.placeholder = "搜索字卡内容...";
@@ -1160,10 +1170,10 @@ btnWrap.appendChild(delBtn);
       head.appendChild(searchInput);
       head.appendChild(textarea);
       head.appendChild(opRow);
-
+      
       const batchBar = document.createElement("div");
-batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;position:sticky;top:0;z-index:11;background:var(--color-bg);`;
-const allCheck = document.createElement("label");
+      batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;flex-grow:0;background:var(--color-bg);position:relative;z-index:11;`;
+      const allCheck = document.createElement("label");
 allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
 const allCheckInput = document.createElement("input");
 allCheckInput.type = "checkbox";
