@@ -956,19 +956,21 @@ const AuditPanelModule = {
         groupToggleBtn.innerHTML = allCardDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (allCardDisabled ? "color:#999;" : "color:var(--color-main);");
         if(allCardDisabled){
-          groupToggleBtn.onclick = ()=>{
-            cat.cards.forEach(card=>{ M.updateCard(cat.id, card.id, {isDisabled:false, disabledBy:null}); });
-            Toast.show(`已将「${cat.name}」全部字卡设置为启用`);
-            this.renderCardLib(body);
-          };
-        }else{
-          groupToggleBtn.onclick = ()=>{
-            const myNick = M.getMyNick();
-            cat.cards.forEach(card=>{ M.updateCard(cat.id, card.id, {isDisabled:true, disabledBy: myNick}); });
-            Toast.show(`已将「${cat.name}」全部字卡设置为禁用`);
-            this.renderCardLib(body);
-          };
-        }
+  groupToggleBtn.onclick = ()=>{
+    cat.cards.forEach(card=>{ M.updateCard(cat.id, card.id, {isDisabled:false, disabledBy:null}); });
+    Toast.show(`已将「${cat.name}」全部字卡设置为启用`);
+    EventBus.emit("my-audit-data-updated");
+    this.renderCardLib(body);
+  };
+}else{
+  groupToggleBtn.onclick = ()=>{
+    const myNick = M.getMyNick();
+    cat.cards.forEach(card=>{ M.updateCard(cat.id, card.id, {isDisabled:true, disabledBy: myNick}); });
+    Toast.show(`已将「${cat.name}」全部字卡设置为禁用`);
+    EventBus.emit("my-audit-data-updated");
+    this.renderCardLib(body);
+  };
+}
 
         const upBtn = document.createElement("button");
         upBtn.textContent = "↑";
@@ -1092,13 +1094,14 @@ editBtn.onclick = () => {
               toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
               toggleDisableBtn.style.cssText = "padding:4px 6px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;" + (card.isDisabled ? "color:#999;" : "color:var(--color-main);");
               toggleDisableBtn.onclick = () => {
-                if (card.isDisabled) {
-                  M.updateCard(cat.id, card.id, { isDisabled: false, disabledBy: null });
-                } else {
-                  M.updateCard(cat.id, card.id, { isDisabled: true, disabledBy: M.getMyNick() });
-                }
-                this.renderCardLib(body);
-              };
+  if (card.isDisabled) {
+    M.updateCard(cat.id, card.id, { isDisabled: false, disabledBy: null });
+  } else {
+    M.updateCard(cat.id, card.id, { isDisabled: true, disabledBy: M.getMyNick() });
+  }
+  EventBus.emit("my-audit-data-updated");
+  this.renderCardLib(body);
+};
 
               const delBtnCard = document.createElement("button");
 delBtnCard.innerHTML = SVG_TRASH;
@@ -1238,10 +1241,11 @@ delBtnCard.onclick = () => {
         eyeBtn.innerHTML = c.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         eyeBtn.style.cssText = "padding:3px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;display:flex;align-items:center;justify-content:center;width:24px;height:24px;"+(c.isDisabled?"color:#999;":"color:var(--color-main);");
         eyeBtn.onclick = ()=>{
-          M.toggleCategoryDisable(c.id, !c.isDisabled);
-          renderGroupList();
-          if (this.panelEl) this.render(this.panelEl.firstElementChild);
-        };
+  M.toggleCategoryDisable(c.id, !c.isDisabled);
+  EventBus.emit("my-audit-data-updated");
+  renderGroupList();
+  if (this.panelEl) this.render(this.panelEl.firstElementChild);
+};
 
         const nameSpan = document.createElement("span");
         nameSpan.style.cssText = "flex:1;font-size:13px;color:var(--color-text);";
