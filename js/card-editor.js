@@ -89,7 +89,7 @@ export const CardEditorModule = {
     batchEnableBtn.innerHTML = SVG_EYE_OPEN + " 批量启用";
     batchEnableBtn.style.cssText = "padding:6px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
     batchEnableBtn.onclick = ()=>{
-      const checkboxes = listContainer.querySelectorAll(".group‑check");
+    const checkboxes = listContainer.querySelectorAll(".group-check");
       const selectedIds = [];
       checkboxes.forEach(cb=>{
         if(cb.checked) selectedIds.push(cb.dataset.catid);
@@ -108,7 +108,7 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
     batchDisableBtn.innerHTML = SVG_EYE_CLOSED + " 批量禁用";
     batchDisableBtn.style.cssText = "padding:6px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
     batchDisableBtn.onclick = ()=>{
-      const checkboxes = listContainer.querySelectorAll(".group‑check");
+      const checkboxes = listContainer.querySelectorAll(".group-check");
       const selectedIds = [];
       checkboxes.forEach(cb=>{
         if(cb.checked) selectedIds.push(cb.dataset.catid);
@@ -127,7 +127,7 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
     batchDelBtn.textContent = "批量删除选中";
     batchDelBtn.style.cssText = "padding:6px 8px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
     batchDelBtn.onclick = ()=>{
-      const checkboxes = listContainer.querySelectorAll(".group‑check");
+      const checkboxes = listContainer.querySelectorAll(".group-check");
       const selectedIds = [];
       checkboxes.forEach(cb=>{
         if(cb.checked) selectedIds.push(cb.dataset.catid);
@@ -177,11 +177,11 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
   row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);" + (c.isDisabled ? "opacity:0.6;" : "");
 
   //【新增】分组勾选框
-  const checkEl = document.createElement("input");
-  checkEl.type = "checkbox";
-  checkEl.className = "group‑check";
-  checkEl.dataset.catid = c.id;
-  checkEl.style.cssText = "margin:0;";
+ const checkEl = document.createElement("input");
+checkEl.type = "checkbox";
+checkEl.className = "group-check";
+checkEl.dataset.catid = c.id;
+checkEl.style.cssText = "margin:0;";
 
   const nameSpan = document.createElement("span");
   nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;" + (c.isDisabled ? "text-decoration:line-through;" : "");
@@ -189,7 +189,24 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
 
         const btnWrap = document.createElement("div");
         btnWrap.style.cssText = "display:flex;gap:6px;";
-        
+       
+        const upBtn = document.createElement("button");
+upBtn.textContent = "↑";
+upBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+upBtn.onclick = () => {
+  M.moveCategorySort(c.id, "up");
+  renderGroupList(searchInput.value);
+  if (self.panelEl) self.render(self.panelEl.firstElementChild);
+};
+
+const downBtn = document.createElement("button");
+downBtn.textContent = "↓";
+downBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+downBtn.onclick = () => {
+  M.moveCategorySort(c.id, "down");
+  renderGroupList(searchInput.value);
+  if (self.panelEl) self.render(self.panelEl.firstElementChild);
+};
         // 单条重命名
         const renameBtn = document.createElement("button");
         renameBtn.innerHTML = SVG_PENCIL;
