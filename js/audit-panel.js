@@ -13,6 +13,8 @@ const ACTION_META = {
 const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
 const SVG_EYE_CLOSED = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>`;
 const SVG_SEND = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>`;
+const SVG_PENCIL = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L18.5 9.5a2.828 2.828 0 1 0-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg>`;
+const SVG_TRASH = `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>`;
 
 const AuditPanelModule = {
   panelEl: null,
@@ -1076,16 +1078,15 @@ const AuditPanelModule = {
               };
 
               const editBtn = document.createElement("button");
-              editBtn.textContent = "编辑";
-              editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
-              editBtn.onclick = () => {
-                const newText = prompt("编辑字卡内容：", card.content);
-                if (newText && newText.trim()) {
-                  M.updateCard(cat.id, card.id, { content: newText.trim() });
-                  this.renderCardLib(body);
-                }
-              };
-
+editBtn.innerHTML = SVG_PENCIL;
+editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);cursor:pointer;display:flex;align-items:center;justify-content:center;width:26px;height:26px;";
+editBtn.onclick = () => {
+  const newText = prompt("编辑字卡内容：", card.content);
+  if (newText && newText.trim()) {
+    M.updateCard(cat.id, card.id, { content: newText.trim() });
+    this.renderCardLib(body);
+  }
+};
                const toggleDisableBtn = document.createElement("button");
               // ✅ 改为小眼睛
               toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
@@ -1099,14 +1100,14 @@ const AuditPanelModule = {
                 this.renderCardLib(body);
               };
 
-              const delBtn = document.createElement("button");
-              delBtn.textContent = "删除";
-              delBtn.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;";
-              delBtn.onclick = () => {
-                if(!confirm("确定删除这张字卡？")) return;
-                M.deleteCard(cat.id, card.id);
-                this.renderCardLib(body);
-              };
+              const delBtnCard = document.createElement("button");
+delBtnCard.innerHTML = SVG_TRASH;
+delBtnCard.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;width:26px;height:26px;";
+delBtnCard.onclick = () => {
+  if(!confirm("确定删除这张字卡？")) return;
+  M.deleteCard(cat.id, card.id);
+  this.renderCardLib(body);
+};
 
               // ⚠️重要：全部append进去，少一个就少一个按钮
               ops.appendChild(sendBtn);
