@@ -1595,15 +1595,9 @@ scrollbar-width:none;
   </div>
   `;
         }else if(card.mediaType === "image"){
-  // 图片：和表情包样式对齐，增加名称展示栏，点击图片区域重命名
-  const name = card.displayName || card.title || "";
-  text.innerHTML = `
-  <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;" class="image-card-rename" data-card-id="${card.id}">
-    <img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:6px;" alt="图片">
-    <div style="font-size:11px;color:var(--color-text-2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
-  </div>
-  `;
-}
+          // 图片保持原有大尺寸不变，添加 class 用于绑定点击重命名
+          text.innerHTML = `<img src="${card.content}" class="image-card-rename" data-card-id="${card.id}" style="max-width:100%;max-height:220px;object-fit:contain;cursor:pointer;" alt="图片">`;
+        }else if(card.mediaType === "voice"){
   // 语音：图2样式，条目布局，麦克风+名称+播放按钮，点击名称重命名
   const name = card.displayName || card.title || "";
   text.innerHTML = `
