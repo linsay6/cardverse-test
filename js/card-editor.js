@@ -1931,17 +1931,14 @@ textwrap.innerHTML = `
             this.inSubgroupDetail = true;
             this.render();
           };
-                 wrap.appendChild(scrollWrap);
- // ==========【新增：自定义字卡导出导入卡片模块，仅自定义字卡tab展示】==========
-if(this.activeTab === "custom"){
-  // 每次渲染先清除旧的导出导入DOM，防止跳转返回残留冻结
-  const oldWrap = wrap.querySelector(".export-import-wrap");
-  if(oldWrap) oldWrap.remove();
+                  scrollWrap.appendChild(cardItem);
+        })
+        wrap.appendChild(scrollWrap);
 
+        // ==========【新增：自定义字卡导出导入卡片模块，仅自定义字卡tab展示】==========
+if(this.activeTab === "custom"){
   const exportImportWrap = document.createElement("div");
-  exportImportWrap.className = "export-import-wrap";
-  // 关键改动：margin-top:16px，不再进入滚动流，放在底部，正常跟随页面流，不sticky
-  exportImportWrap.style.cssText = "margin-top:16px;display:flex;flex-direction:column;gap:10px;flex-shrink:0;";
+  exportImportWrap.style.cssText = "margin-top:16px;display:flex;flex-direction:column;gap:10px;";
 
   // 卡片1：全量导出
   const exportCard = document.createElement("div");
@@ -1971,6 +1968,7 @@ if(this.activeTab === "custom"){
   exportImportWrap.appendChild(importCard);
   wrap.appendChild(exportImportWrap);
 }
+
         if(this.activeTab === "system"){
           scrollWrap.querySelectorAll('[data-sg-toggle]').forEach(btn=>{
             btn.onclick = (e)=>{
