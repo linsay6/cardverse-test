@@ -1113,7 +1113,29 @@ btnWrap.appendChild(delBtn);
 
     // 6. 分类与字卡列表
     const listWrap = document.createElement("div");
-    listWrap.style.cssText = "flex:1;overflow-y:auto;min-height:0;padding:10px 0;";
+    listWrap.style.cssText = `
+flex:1;
+overflow-y:auto;
+min-height:0;
+padding:10px 0;
+scrollbar-width:none;
+-ms-overflow-style:none;
+-webkit-overflow-scrolling:touch;
+`;
+    // webkit（chrome/safari/手机webview）隐藏滚动条伪元素
+    const hideScrollStyle = document.createElement('style');
+    hideScrollStyle.textContent = `
+#innerTabListWrap::-webkit-scrollbar{
+  display:none;
+  width:0;
+  height:0;
+}
+`;
+    if(!document.querySelector('#innerTabScrollStyle')){
+        hideScrollStyle.id = 'innerTabScrollStyle';
+        document.head.appendChild(hideScrollStyle);
+    }
+    listWrap.id = "innerTabListWrap";
 
     if (cats.length === 0) {
       listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
