@@ -1920,17 +1920,11 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
         tabHtml += `</div>`;
         wrap.innerHTML = tabHtml;
 
-               const topSearch = wrap.querySelector("#top-main-search");
+                    const topSearch = wrap.querySelector("#top-main-search");
         if(topSearch){
             const handleTopSearch = () => {
                 this._cardSearch = topSearch.value; // 不要去 trim，否则无法输入空格
-                this.render();
-                const newSearch = document.getElementById("top-main-search");
-                if (newSearch) {
-                    newSearch.focus(); // 重绘后恢复焦点
-                    newSearch.setSelectionRange(newSearch.value.length, newSearch.value.length);
-                }
-                this._renderTopSearchDropdown(this._cardSearch, document.getElementById("top-main-search"));
+                this._renderTopSearchDropdown(this._cardSearch, topSearch);
             };
             topSearch.oninput = (e) => {
                 if (e && e.isComposing) return; // 拼音输入中不触发重绘
@@ -1941,12 +1935,12 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
                 if (e.key === "Escape") {
                     topSearch.value = "";
                     this._cardSearch = "";
-                    this.render();
-                    const ns = document.getElementById("top-main-search");
-                    if (ns) ns.blur();
+                    const panel = document.querySelector(".top-search-dropdown");
+                    if(panel){ panel.hidden = true; panel.innerHTML = ""; }
+                    topSearch.blur();
                 }
             };
-            // 点击搜索框 / 下拉以外区域时收起下拉（仅绑定一次）
+            // 全局点击收起下拉：只绑定一次，不再随render重复绑定
             if (!this._topSearchDocBound) {
                 this._topSearchDocBound = true;
                 document.addEventListener("click", (e) => {
