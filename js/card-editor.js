@@ -1889,38 +1889,38 @@ textwrap.innerHTML = `
         wrap.appendChild(scrollWrap);
 
         // ==========【新增：自定义字卡导出导入卡片模块，仅自定义字卡tab展示】==========
-        if(this.activeTab === "custom"){
-          const exportImportWrap = document.createElement("div");
-          exportImportWrap.style.cssText = "margin-top:16px;display:flex;flex-direction:column;gap:10px;";
+if(this.activeTab === "custom"){
+  const exportImportWrap = document.createElement("div");
+  exportImportWrap.style.cssText = "margin-top:16px;display:flex;flex-direction:column;gap:10px;";
 
-          // 卡片1：全量导出
-          const exportCard = document.createElement("div");
-          exportCard.style.cssText = "border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;display:flex;align-items:center;justify-content:space-between;background:var(--color-bg);";
-          exportCard.innerHTML = `
-            <div>
-              <div style="font-weight:bold;font-size:14px;color:var(--color-text);">📤自定义字卡全量导出JSON</div>
-              <div style="font-size:12px;color:var(--color-text-2);margin-top:4px;">支持四档导出范围；导出≠设置页整包备份</div>
-            </div>
-            <button style="padding:6px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;">打开导出</button>
-          `;
-          exportCard.querySelector("button").onclick = ()=> this.showCustomCardExportModal();
+  // 卡片1：全量导出
+  const exportCard = document.createElement("div");
+  exportCard.style.cssText = "border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;display:flex;align-items:center;justify-content:space-between;background:var(--color-bg);gap:12px;";
+  exportCard.innerHTML = `
+    <div style="flex:1;">
+      <div style="font-weight:bold;font-size:14px;color:var(--color-text);">📤自定义字卡全量导出JSON</div>
+      <div style="font-size:12px;color:var(--color-text-2);margin-top:4px;line-height:1.4;">支持四档导出范围；导出≠设置页整包备份</div>
+    </div>
+    <button style="width:90px;padding:6px 0;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;flex-shrink:0;">打开导出</button>
+  `;
+  exportCard.querySelector("button").onclick = ()=> this.showCustomCardExportModal();
 
-          //卡片2：全量导入
-          const importCard = document.createElement("div");
-          importCard.style.cssText = "border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;display:flex;align-items:center;justify-content:space-between;background:var(--color-bg);";
-          importCard.innerHTML = `
-            <div>
-              <div style="font-weight:bold;font-size:14px;color:var(--color-text);">📥自定义字卡全量导入JSON</div>
-              <div style="font-size:12px;color:var(--color-text-2);margin-top:4px;">追加合并/整包替换；专属数据请切换到目标联系人再导入</div>
-            </div>
-            <button style="padding:6px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;">打开导入</button>
-          `;
-          importCard.querySelector("button").onclick = ()=> this.showCustomCardImportModal();
+  //卡片2：全量导入
+  const importCard = document.createElement("div");
+  importCard.style.cssText = "border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;display:flex;align-items:center;justify-content:space-between;background:var(--color-bg);gap:12px;";
+  importCard.innerHTML = `
+    <div style="flex:1;">
+      <div style="font-weight:bold;font-size:14px;color:var(--color-text);">📥自定义字卡全量导入JSON</div>
+      <div style="font-size:12px;color:var(--color-text-2);margin-top:4px;line-height:1.4;">追加合并/整包替换；专属数据请切换到目标联系人再导入</div>
+    </div>
+    <button style="width:90px;padding:6px 0;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;flex-shrink:0;">打开导入</button>
+  `;
+  importCard.querySelector("button").onclick = ()=> this.showCustomCardImportModal();
 
-          exportImportWrap.appendChild(exportCard);
-          exportImportWrap.appendChild(importCard);
-          wrap.appendChild(exportImportWrap);
-        }
+  exportImportWrap.appendChild(exportCard);
+  exportImportWrap.appendChild(importCard);
+  wrap.appendChild(exportImportWrap);
+}
 
         if(this.activeTab === "system"){
           scrollWrap.querySelectorAll('[data-sg-toggle]').forEach(btn=>{
