@@ -95,8 +95,10 @@ export const CardEditorModule = {
     const noteDom = document.createElement("div");
     noteDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:14px;line-height:1.5;border:1px dashed var(--color-border);padding:10px;border-radius:8px;";
     noteDom.innerText = `⚠注意：
-• 【专属】导出仅包含当前桌面联系人；换机恢复请切到对应联系人桌面再导入
-• 本导出≠设置页整包备份，仅针对自定义字卡模块`;
+• 【专属】模块导入会写入当前桌面联系人；来自别的桌面，请先切换对应联系人
+• 文件不存在的模块，不会改动本地现有数据
+• 文件包含【审核报告字卡】则处理；不含则不会改动审核报告页数据
+• 整包替换：文件包含的模块会清空重写；追加合并：保留原有，按内容去重并入（推荐）`;
     modal.appendChild(noteDom);
 
     const radioWrap = document.createElement("div");
@@ -158,6 +160,7 @@ export const CardEditorModule = {
       const checkSg = rawSubgroups.find(s=>s.subgroupId === "custom‑check");
       const inviteSg = rawSubgroups.find(s=>s.subgroupId === "custom‑invite");
 
+            const auditReportCategoriesCopy = JSON.parse(JSON.stringify(M.cardGroups.auditReport.categories));
       switch(selectedVal){
         case "publicChat":
           exportPayload.publicChat = sgGlobal;
@@ -177,6 +180,9 @@ export const CardEditorModule = {
           exportPayload.funGlobal = sgFunGlobal;
           exportPayload.funContact = sgFunContactFiltered;
           break;
+        case "auditReport":
+          exportPayload.auditReportCategories = auditReportCategoriesCopy;
+          break;
         case "fullAll":
         default:
           exportPayload.publicChat = sgGlobal;
@@ -191,6 +197,7 @@ export const CardEditorModule = {
           exportPayload.complain = complainSg;
           exportPayload.check = checkSg;
           exportPayload.invite = inviteSg;
+          exportPayload.auditReportCategories = auditReportCategoriesCopy;
           break;
       }
       exportPayload.exportMeta = { exportAt:Date.now(), contactId: contactId };
@@ -372,10 +379,36 @@ export const CardEditorModule = {
         const localSg = getSg("custom‑check");
         localSg.list = processCardList(localSg.list, importData.check.list ?? [], importMode, null);
       }
-      //TA邀请
+            //TA邀请
       if(importData.invite){
         const localSg = getSg("custom‑invite");
         localSg.list = processCardList(localSg.list, importData.invite.list ?? [], importMode, null);
+      }
+
+      // ============【新增：处理审核报告字卡 auditReportCategories】============
+      if(importData.auditReportCategories && Array.isArray(importData.auditReportCategories)){
+        const localAuditCats = M.cardGroups.auditReport.categories;
+        if(importMode === "replaceAll"){
+          //整包替换模式：直接覆盖全部
+          M.cardGroups.auditReport.categories = JSON.parse(JSON.stringify(importData.auditReportCategories));
+        }else{
+          //追加合并模式：按分类id匹配
+          importData.auditReportCategories.forEach(importCat=>{
+            const existLocalCat = localAuditCats.find(lc=>lc.id === importCat.id);
+            if(!existLocalCat){
+              //分类id不存在：直接新增完整分类
+              localAuditCats.push(JSON.parse(JSON.stringify(importCat)));
+            }else{
+              //分类已存在：只追加卡片，按content去重
+              const existContentSet = new Set(existLocalCat.cards.map(c=>c.content));
+              const newCards = importCat.cards.filter(card=>!existContentSet.has(card.content));
+              existLocalCat.cards.push(...JSON.parse(JSON.stringify(newCards)));
+              //同步分类配置项：expanded / isDisabled 覆盖为导入文件配置
+              existLocalCat.expanded = importCat.expanded;
+              existLocalCat.isDisabled = importCat.isDisabled;
+            }
+          });
+        }
       }
 
       M.saveToStorage();
