@@ -1381,8 +1381,14 @@ scrollbar-width:none;
   </div>
   `;
 }else if(card.mediaType === "image"){
-  // 图片保持原有大尺寸不变
-  text.innerHTML = `<img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;" alt="图片">`;
+  // 图片保持原有大尺寸不变，增加外层点击容器、底部名称，点击打开重命名弹窗
+  const name = card.displayName || card.title || "";
+  text.innerHTML = `
+  <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;" class="image-card-rename" data-card-id="${card.id}">
+    <img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:6px;" alt="图片">
+    <div style="font-size:11px;color:var(--color-text-2);max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
+  </div>
+  `;
 }else if(card.mediaType === "voice"){
   // 语音：图2样式，条目布局，麦克风+名称+播放按钮，点击名称重命名
   const name = card.displayName || card.title || "";
@@ -1458,8 +1464,10 @@ const openRenameModal = ()=>{
     Toast.show("名称已保存");
   };
 };
+const imageRenameDom = cardEl.querySelector('.image-card-rename');
 if(stickerRenameDom) stickerRenameDom.onclick = openRenameModal;
 if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
+if(imageRenameDom) imageRenameDom.onclick = openRenameModal;
               cardList.appendChild(cardEl);
             });
           }
