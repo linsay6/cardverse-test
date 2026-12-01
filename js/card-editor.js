@@ -55,9 +55,25 @@ export const CardEditorModule = {
   },
     getSubgroupCardCount(tabKey, sgId, contactId) {
     const M = window.AuditCardModule;
+    // 单独处理公用字卡 custom-global，走 innerMap 累加
+    if(tabKey === "custom" && sgId === "custom-global"){
+        const group = M.cardGroups[tabKey];
+        const sg = group.subgroups.find(s=>s.subgroupId === sgId);
+        if(!sg || !sg.innerMap) return 0;
+        let total = 0;
+        sg.innerMap.forEach(tab=>{
+            if(tab.categories){
+                tab.categories.forEach(cat=>{
+                    total += cat.cards.length;
+                })
+            }
+        })
+        return total;
+    }
+    // 其他普通 subgroup 保持原有逻辑不变
     const list = M.getSubgroupCards(tabKey, sgId, contactId);
     return list.length;
-  },
+},
 
   // ==========【新增】自定义字卡导出导入工具 ==========
   /** 下载json文件工具 */
