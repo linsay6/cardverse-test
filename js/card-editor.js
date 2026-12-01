@@ -1931,10 +1931,8 @@ textwrap.innerHTML = `
             this.inSubgroupDetail = true;
             this.render();
           };
-                  scrollWrap.appendChild(cardItem);
+        scrollWrap.appendChild(cardItem);
         })
-        wrap.appendChild(scrollWrap);
-
         // ==========【新增：自定义字卡导出导入卡片模块，仅自定义字卡tab展示】==========
 if(this.activeTab === "custom"){
   const exportImportWrap = document.createElement("div");
@@ -1966,8 +1964,10 @@ if(this.activeTab === "custom"){
 
   exportImportWrap.appendChild(exportCard);
   exportImportWrap.appendChild(importCard);
-  wrap.appendChild(exportImportWrap);
+  // ✅关键修改：放入滚动容器 scrollWrap 内部，不再挂在wrap上
+  scrollWrap.appendChild(exportImportWrap);
 }
+        wrap.appendChild(scrollWrap);
 
         if(this.activeTab === "system"){
           scrollWrap.querySelectorAll('[data-sg-toggle]').forEach(btn=>{
