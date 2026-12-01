@@ -1,4 +1,4 @@
-import { EventBus } from './core/context.js';
+const q = terms.join(" ");import { EventBus } from './core/context.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 
@@ -191,27 +191,7 @@ export const CardEditorModule = {
       panel.innerHTML = '<div style="padding:20px 12px;text-align:center;color:var(--color-text-2);font-size:13px;">没有找到含「' + this._searchEsc(rawKw) + '」的字卡</div>';
       return;
     }
-    const q = terms.join(" ");
-
-    const all = [];
-    this._collectSearchableCards().forEach((item, index) => {
-      const parts = this._cardMatchParts(item.card);
-      const matchText = parts.matchText;
-      const ok = terms.every(w => matchText.indexOf(w) >= 0);
-      if (!ok) return;
-      const rank = this._searchRank(matchText, q);
-      if (rank < 0) return;
-      all.push({ ...item, matchText, displayText: parts.displayText || matchText, rank, index });
-    });
-    all.sort((a, b) => a.rank - b.rank || a.index - b.index);
-
-    const RANK_NAME = ["精确命中", "开头命中", "包含命中"];
-    if (!all.length) {
-      panel.hidden = false;
-      panel.innerHTML = '<div style="padding:20px 12px;text-align:center;color:var(--color-text-2);font-size:13px;">没有找到含「' + this._searchEsc(rawKw) + '」的字卡</div>';
-      return;
-    }
-
+    
     let html = '<div style="padding:10px 12px 6px;font-weight:bold;font-size:13px;color:var(--color-text);">找到 ' + all.length + ' 张含「' + this._searchEsc(rawKw) + '」的字卡</div>';
     for (let rk = 0; rk < 3; rk++) {
       const sec = all.filter(r => r.rank === rk);
