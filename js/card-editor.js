@@ -39,17 +39,14 @@ export const CardEditorModule = {
   getModuleMeta(sgId){
     return this.moduleMeta.find(m=>m.subgroupId === sgId) ?? {type:"A",desc:""};
   },
-  getTabTotalCardCount(tabKey, contactId) {
+    getTabTotalCardCount(tabKey, contactId) {
     const M = window.AuditCardModule;
     const group = M.cardGroups[tabKey];
     if(!group || !group.subgroups) return 0;
     let total = 0;
     group.subgroups.forEach(sg=>{
-      if(sg.scope === "global"){
-        total += sg.list.length;
-      }else if(contactId){
-        total += sg.list.filter(c=>c.contactId === contactId).length;
-      }
+      // 复用已经写好的getSubgroupCardCount，自动兼容custom-global innerMap特殊逻辑
+      total += this.getSubgroupCardCount(tabKey, sg.subgroupId, contactId);
     })
     return total;
   },
