@@ -1099,34 +1099,12 @@ btnWrap.appendChild(delBtn);
         tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
         tipDom.textContent = tabId === "sticker" ? "批量选择表情包图片，多选导入，表情包小尺寸展示" : "批量选择图片，多选导入，图片将以大尺寸展示适合照片细节";
         wrap.appendChild(tipDom);
-           }else if(["sticker","image"].includes(tabId)){
-        // 表情包sticker /图片image：批量图片文件导入
-        isMediaTab = true;
-        const tipDom = document.createElement("div");
-        tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
-        tipDom.textContent = tabId === "sticker" ? "批量选择表情包图片，多选导入，表情包小尺寸展示" : "批量选择图片，多选导入，图片将以大尺寸展示适合照片细节";
-        wrap.appendChild(tipDom);
-
-        // ========== 主题化文件选择按钮 替换开始 ==========
-        const fileWrap = document.createElement("div");
-        fileWrap.style.cssText = "margin-bottom:8px;display:flex;align-items:center;gap:8px;";
         fileInput = document.createElement("input");
-        const fileInputId = "inner‑file‑" + Date.now();
-        fileInput.id = fileInputId;
         fileInput.type = "file";
         fileInput.accept = "image/*";
         fileInput.multiple = true;
-        // 视觉隐藏原生input，不能用display:none
-        fileInput.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);";
-        const fileLabel = document.createElement("label");
-        fileLabel.htmlFor = fileInputId;
-        fileLabel.textContent = "📂 选择文件";
-        fileLabel.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
-        fileWrap.appendChild(fileInput);
-        fileWrap.appendChild(fileLabel);
-        wrap.appendChild(fileWrap);
-        // ========== 主题化文件选择按钮 替换结束 ==========
-
+        fileInput.style.cssText = "margin-bottom:8px;";
+        wrap.appendChild(fileInput);
     }else if(tabId === "voice"){
         // voice语音：批量音频导入，支持编辑名字
         isMediaTab = true;
@@ -1134,25 +1112,12 @@ btnWrap.appendChild(delBtn);
         tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
         tipDom.textContent = "批量选择音频文件导入；导入后弹窗编辑每条音频的显示名称";
         wrap.appendChild(tipDom);
-
-        // ========== 主题化文件选择按钮 替换开始 ==========
-        const fileWrap = document.createElement("div");
-        fileWrap.style.cssText = "margin-bottom:8px;display:flex;align-items:center;gap:8px;";
         fileInput = document.createElement("input");
-        const fileInputId = "inner‑file‑" + Date.now();
-        fileInput.id = fileInputId;
         fileInput.type = "file";
         fileInput.accept = "audio/*";
         fileInput.multiple = true;
-        fileInput.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);";
-        const fileLabel = document.createElement("label");
-        fileLabel.htmlFor = fileInputId;
-        fileLabel.textContent = "📂 选择文件";
-        fileLabel.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
-        fileWrap.appendChild(fileInput);
-        fileWrap.appendChild(fileLabel);
-        wrap.appendChild(fileWrap);
-        // ========== 主题化文件选择按钮 替换结束 ==========
+        fileInput.style.cssText = "margin-bottom:8px;";
+        wrap.appendChild(fileInput);
     }
 
     // 4. 操作行1 (下拉分类 + 批量添加 + 提交审核)
@@ -1363,39 +1328,21 @@ btnWrap.appendChild(delBtn);
     };
 
     // ✅JSON导入按钮（移入batchBar工具栏内部）
-      const importJsonBtn = document.createElement("button");
+    const importJsonBtn = document.createElement("button");
     importJsonBtn.textContent = "JSON导入";
     importJsonBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
     importJsonBtn.onclick = async ()=>{
-        const fileWrap = document.createElement("div");
-        fileWrap.style.cssText = "margin-bottom:8px;display:flex;align-items:center;gap:8px;";
-        const fileInpId = "json‑import‑file‑" + Date.now();
         const fileInp = document.createElement("input");
-        fileInp.id = fileInpId;
         fileInp.type="file";
         fileInp.accept=".json";
-        fileInp.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);";
-        const jsonLabel = document.createElement("label");
-        jsonLabel.htmlFor = fileInpId;
-        jsonLabel.textContent = "📂 选择JSON文件";
-        jsonLabel.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
-        fileWrap.appendChild(fileInp);
-        fileWrap.appendChild(jsonLabel);
-
-        document.body.appendChild(fileWrap);
-
         fileInp.onchange=async (ev)=>{
           const f = ev.target.files[0];
-          if(!f) { fileWrap.remove(); return; }
+          if(!f) return;
           try{
             const text = await f.text();
             const importData = JSON.parse(text);
             const targetCat = cats.find(c => c.id === catSelect1.value);
-            if(!targetCat) {
-                Toast.show("未选中目标分类");
-                fileWrap.remove();
-                return;
-            }
+            if(!targetCat) return Toast.show("未选中目标分类");
             // 分支1：纯字卡数组：[{content,title,isDisabled}]
             if(Array.isArray(importData) && importData.length>0 && importData[0].content){
               let addCount = 0;
@@ -1458,11 +1405,9 @@ btnWrap.appendChild(delBtn);
             console.error(e);
             Toast.show("JSON文件解析失败");
           }
-          fileWrap.remove();
         };
-        jsonLabel.click();
+        fileInp.click();
     };
-
 
     // ✅导出全部(含分组)按钮（移入batchBar工具栏内部）
     const exportFullJsonBtn = document.createElement("button");
