@@ -165,9 +165,9 @@ export const CardEditorModule = {
       panel.style.cssText = "position:absolute;top:100%;left:0;right:0;margin-top:6px;max-height:60vh;overflow-y:auto;background:var(--color-bg);border:1px solid var(--color-border);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,0.18);z-index:50;scrollbar-width:none;-ms-overflow-style:none;";
       inputEl.parentElement.appendChild(panel);
     }
-    const rawKw = String(kw || "");
-    const terms = this._searchTerms(rawKw);
-    if (!terms.length) { panel.hidden = true; panel.innerHTML = ""; return; }
+           const rawKw = String(kw || "").trim();
+        const terms = this._searchTerms(rawKw);
+        if (!terms.length) { panel.hidden = true; panel.innerHTML = ""; return; }
     const q = terms.join(" ");
 
     const all = [];
@@ -1594,10 +1594,10 @@ scrollbar-width:none;
     <div style="font-size:11px;color:var(--color-text-2);max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
   </div>
   `;
-}else if(card.mediaType === "image"){
-  // 图片保持原有大尺寸不变
-  text.innerHTML = `<img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;" alt="图片">`;
-}else if(card.mediaType === "voice"){
+        }else if(card.mediaType === "image"){
+          // 图片保持原有大尺寸不变，添加 class 用于绑定点击重命名
+          text.innerHTML = `<img src="${card.content}" class="image-card-rename" data-card-id="${card.id}" style="max-width:100%;max-height:220px;object-fit:contain;cursor:pointer;" alt="图片">`;
+        }else if(card.mediaType === "voice"){
   // 语音：图2样式，条目布局，麦克风+名称+播放按钮，点击名称重命名
   const name = card.displayName || card.title || "";
   text.innerHTML = `
@@ -1644,9 +1644,10 @@ ops.appendChild(toggleDisableBtn);
 ops.appendChild(delBtnCard);
               cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(ops);
               // 表情包/语音点击重命名弹窗（图3 编辑图片名称弹窗）
-const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
-const voiceRenameDom = cardEl.querySelector('.voice-card-rename');
-const openRenameModal = ()=>{
+              const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
+              const voiceRenameDom = cardEl.querySelector('.voice-card-rename');
+              const imageRenameDom = cardEl.querySelector('.image-card-rename');
+              const openRenameModal = ()=>{
   const mask = document.createElement("div");
   mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100005;";
   const modal = document.createElement("div");
@@ -1672,8 +1673,9 @@ const openRenameModal = ()=>{
     Toast.show("名称已保存");
   };
 };
-if(stickerRenameDom) stickerRenameDom.onclick = openRenameModal;
-if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
+              if(stickerRenameDom) stickerRenameDom.onclick = openRenameModal;
+              if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
+              if(imageRenameDom) imageRenameDom.onclick = openRenameModal;
               cardList.appendChild(cardEl);
             });
           }
@@ -1920,17 +1922,13 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
         tabHtml += `</div>`;
         wrap.innerHTML = tabHtml;
 
-                    const topSearch = wrap.querySelector("#top-main-search");
+                          const topSearch = wrap.querySelector("#top-main-search");
         if(topSearch){
-            const handleTopSearch = () => {
-                this._cardSearch = topSearch.value; // 不要去 trim，否则无法输入空格
+            // 实时响应输入，去掉 isComposing 拦截，确保输入任何字符都能弹出结果提示
+            topSearch.oninput = () => {
+                this._cardSearch = topSearch.value; 
                 this._renderTopSearchDropdown(this._cardSearch, topSearch);
             };
-            topSearch.oninput = (e) => {
-                if (e && e.isComposing) return; // 拼音输入中不触发重绘
-                handleTopSearch();
-            };
-            topSearch.oncompositionend = handleTopSearch;
             topSearch.onkeydown = (e) => {
                 if (e.key === "Escape") {
                     topSearch.value = "";
@@ -1940,7 +1938,7 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
                     topSearch.blur();
                 }
             };
-            // 全局点击收起下拉：只绑定一次，不再随render重复绑定
+            // 全局点击收起下拉
             if (!this._topSearchDocBound) {
                 this._topSearchDocBound = true;
                 document.addEventListener("click", (e) => {
