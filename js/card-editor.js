@@ -1111,9 +1111,31 @@ btnWrap.appendChild(delBtn);
     // ❗删掉原来换行br、manageWrap，不再单独换行
     wrap.appendChild(batchBar);
 
-    // 6. 分类与字卡列表
+     // 6. 分类与字卡列表
     const listWrap = document.createElement("div");
-    listWrap.style.cssText = "flex:1;overflow-y:auto;min-height:0;padding:10px 0;";
+    listWrap.style.cssText = `
+flex:1;
+overflow-y:auto;
+min-height:0;
+padding:10px 0;
+scrollbar-width:none;
+-ms-overflow-style:none;
+-webkit-overflow-scrolling:touch;
+`;
+    // webkit内核浏览器隐藏滚动条样式，只创建一次
+    if(!document.querySelector('#innerTabScrollStyle')){
+        const hideScrollStyle = document.createElement('style');
+        hideScrollStyle.id = 'innerTabScrollStyle';
+        hideScrollStyle.textContent = `
+#innerTabListWrap::-webkit-scrollbar{
+  display:none;
+  width:0;
+  height:0;
+}
+`;
+        document.head.appendChild(hideScrollStyle);
+    }
+    listWrap.id = "innerTabListWrap";
 
     if (cats.length === 0) {
       listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
@@ -1252,10 +1274,8 @@ btnWrap.appendChild(delBtn);
       });
     }
     wrap.appendChild(listWrap);
-  },
-
+  
   // ====== 新增：管理内部分组弹窗 (图2) ======
-    // ====== 新增：管理内部分组弹窗 (图2) ======
   showInnerGroupsModal(currentGroup, M) {
     const self = this;
     const mask = document.createElement("div");
