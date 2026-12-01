@@ -16,6 +16,8 @@ export const CardEditorModule = {
   activeSg: null,
   inSubgroupDetail: false,
   _cardSearch: "",
+  _highlightCardId: null,
+  _highlightCard: null,
   _selectedCards: new Set(),
    _currentInnerTabId: 'main',
   _innerSearchKeyword: "",
@@ -71,6 +73,207 @@ export const CardEditorModule = {
     const list = M.getSubgroupCards(tabKey, sgId, contactId);
     return list.length;
 },
+
+  // ==========【新增】顶层搜索框：分组检索（精确命中 / 开头命中 / 包含命中）==========
+  _searchEsc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+  },
+  // 查询归一化：小写、去标点、合并空白（对应原作者 qnorm：「晚安。」＝「晚安」）
+  _searchQnorm(s) {
+    return String(s == null ? "" : s)
+      .toLowerCase()
+      .replace(/[，。！？、；：""''「」『』（）()【】《》·.,!?;:\-—_~`@#$%^&*+=|\\/\[\]{}]/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  },
+  // 拆分为多个搜索词项（多关键词逐个命中）
+  _searchTerms(rawKw) {
+    return this._searchQnorm(rawKw).split(/\s+/).filter(Boolean);
+  },
+  // 相关性打分：0 精确命中 / 1 开头命中 / 2 包含命中 / -1 未命中
+  _searchRank(matchText, q) {
+    if (!q) return -1;
+    const strip = t => String(t || "").replace(/\s+/g, "");
+    const a = strip(matchText), b = strip(q);
+    if (!b) return -1;
+    if (a === b) return 0;
+    if (a.startsWith(b)) return 1;
+    if (a.indexOf(b) >= 0) return 2;
+    return -1;
+  },
+  // 取一张卡片用于展示与匹配的文本（媒体 base64 内容不参与匹配）
+  _cardMatchParts(card) {
+    const nameText = this._searchQnorm(card.displayName || card.title || "");
+    const rawContent = String(card.content || "");
+    const isMediaData = card.mediaType && ["sticker", "image", "voice"].includes(card.mediaType) && rawContent.startsWith("data:");
+    const contentText = isMediaData ? "" : this._searchQnorm(rawContent);
+    const displayText = card.displayName || card.title || (isMediaData ? "" : rawContent) || "";
+    return { nameText, contentText, matchText: (nameText + " " + contentText).trim(), displayText };
+  },
+  // 汇总三类字卡：自定义字卡 / 系统预设字卡 / 审核报告字卡
+  _collectSearchableCards() {
+    const M = window.AuditCardModule;
+    const out = [];
+    if (!M) return out;
+    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    const modName = { custom: "自定义字卡", system: "系统预设字卡", auditReport: "审核报告字卡" };
+
+    ["custom", "system"].forEach(tabKey => {
+      const group = M.cardGroups[tabKey];
+      if (!group || !group.subgroups) return;
+      group.subgroups.forEach(sg => {
+        // 公用字卡：深入 innerMap 的 Tab / 分类收集
+        if (sg.subgroupId === "custom-global" && sg.innerMap) {
+          sg.innerMap.forEach(tab => {
+            (tab.categories || []).forEach(cat => {
+              (cat.cards || []).forEach(card => {
+                out.push({ card, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · " + tab.name });
+              });
+            });
+          });
+        } else {
+          let list = [];
+          try { list = M.getSubgroupCards(tabKey, sg.subgroupId, contactId) || []; } catch (e) {}
+          list.forEach(card => {
+            out.push({ card, loc: { tabKey, sgId: sg.subgroupId }, mod: modName[tabKey], catName: sg.name });
+          });
+        }
+      });
+    });
+
+    // 审核报告字卡
+    try {
+      const cats = M.getAuditCategories() || [];
+      cats.forEach(cat => {
+        (cat.cards || []).forEach(card => {
+          out.push({ card, loc: { tabKey: "auditReport", catId: cat.id }, mod: modName.auditReport, catName: cat.name });
+        });
+      });
+    } catch (e) {}
+
+    return out;
+  },
+  // 渲染顶层搜索下拉（复用现有 #top-main-search，不新增输入框）
+  _renderTopSearchDropdown(kw, inputEl) {
+    if (!inputEl) return;
+    let panel = inputEl.parentElement.querySelector(".top-search-dropdown");
+    if (!panel) {
+      panel = document.createElement("div");
+      panel.className = "top-search-dropdown";
+      panel.style.cssText = "position:absolute;top:100%;left:0;right:0;margin-top:6px;max-height:60vh;overflow-y:auto;background:var(--color-bg);border:1px solid var(--color-border);border-radius:12px;box-shadow:0 6px 18px rgba(0,0,0,0.18);z-index:50;scrollbar-width:none;-ms-overflow-style:none;";
+      inputEl.parentElement.appendChild(panel);
+    }
+    const rawKw = String(kw || "");
+    const terms = this._searchTerms(rawKw);
+    if (!terms.length) { panel.hidden = true; panel.innerHTML = ""; return; }
+    const q = terms.join(" ");
+
+    const all = [];
+    this._collectSearchableCards().forEach((item, index) => {
+      const parts = this._cardMatchParts(item.card);
+      const matchText = parts.matchText;
+      const ok = terms.every(w => matchText.indexOf(w) >= 0);
+      if (!ok) return;
+      const rank = this._searchRank(matchText, q);
+      if (rank < 0) return;
+      all.push({ ...item, matchText, displayText: parts.displayText || matchText, rank, index });
+    });
+    all.sort((a, b) => a.rank - b.rank || a.index - b.index);
+
+    const RANK_NAME = ["精确命中", "开头命中", "包含命中"];
+    if (!all.length) {
+      panel.hidden = false;
+      panel.innerHTML = '<div style="padding:20px 12px;text-align:center;color:var(--color-text-2);font-size:13px;">没有找到含「' + this._searchEsc(rawKw) + '」的字卡</div>';
+      return;
+    }
+
+    let html = '<div style="padding:10px 12px 6px;font-weight:bold;font-size:13px;color:var(--color-text);">找到 ' + all.length + ' 张含「' + this._searchEsc(rawKw) + '」的字卡</div>';
+    for (let rk = 0; rk < 3; rk++) {
+      const sec = all.filter(r => r.rank === rk);
+      if (!sec.length) continue;
+      html += '<div style="padding:8px 12px 4px;font-size:12px;color:var(--color-text-2);">' + RANK_NAME[rk] + ' ' + sec.length + ' 张</div>';
+      sec.forEach((r, i) => {
+        html += '<div class="top-search-row" data-idx="' + r.index + '" style="padding:10px 12px;cursor:pointer;border-top:1px solid var(--color-border);">'
+          + '<div style="font-size:13px;color:var(--color-text);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;">' + this._searchEsc(r.displayText) + '</div>'
+          + '<div style="font-size:11px;color:var(--color-text-2);margin-top:3px;">' + this._searchEsc(r.mod) + (r.catName ? ' · ' + this._searchEsc(r.catName) : '') + '</div>'
+          + '</div>';
+      });
+    }
+    panel.hidden = false;
+    panel.innerHTML = html;
+
+    panel.querySelectorAll(".top-search-row").forEach(row => {
+      row.onclick = () => {
+        const idx = Number(row.dataset.idx);
+        const target = all.find(x => x.index === idx);
+        if (target) this._jumpToCard(target);
+      };
+    });
+  },
+  // 下拉条目点击：跳转到对应卡片所属分组 / 分类
+  _jumpToCard(item) {
+    const loc = item.loc || {};
+    // 进入对应大标签
+    this.activeTab = loc.tabKey;
+    this._cardSearch = ""; // 清空列表过滤，确保目标卡片可见
+    this._selectedCards.clear();
+
+    if (loc.tabKey === "auditReport") {
+      this.inSubgroupDetail = false;
+      this.activeSubTab = null;
+      this.inInnerTabDetail = false;
+    } else {
+      this.inSubgroupDetail = true;
+      this.activeSubTab = loc.sgId;
+      if (loc.innerTabId) {
+        this.inInnerTabDetail = true;
+        this._currentInnerTabId = loc.innerTabId;
+        this._innerActiveCategoryId = loc.innerCatId || null;
+      } else {
+        this.inInnerTabDetail = false;
+      }
+    }
+
+    this._highlightCardId = item.card && item.card.id != null ? item.card.id : null;
+    this._highlightCard = item.card || null;
+    this.render();
+    this._focusHighlightCard();
+  },
+  // 跳转后定位并高亮目标卡片
+  _focusHighlightCard() {
+    const targetId = this._highlightCardId;
+    const targetCard = this._highlightCard;
+    this._highlightCardId = null;
+    this._highlightCard = null;
+    if (!this.rootEl) return;
+
+    if (!document.getElementById("mochi-search-flash-style")) {
+      const st = document.createElement("style");
+      st.id = "mochi-search-flash-style";
+      st.textContent = "@keyframes mochiSearchFlash { 0%{outline:2px solid var(--color-main);outline-offset:2px;} 100%{outline:2px solid transparent;outline-offset:2px;} } .mochi-search-flash{animation:mochiSearchFlash 1.6s ease-out 2;}";
+      document.head.appendChild(st);
+    }
+
+    let el = null;
+    if (targetId != null) {
+      const sel = '[data-card-id="' + String(targetId).replace(/"/g, '&quot;') + '"]';
+      el = this.rootEl.querySelector(sel);
+    }
+    if (!el && targetCard) {
+      const text = String(targetCard.displayName || targetCard.title || targetCard.content || "");
+      if (text) {
+        const candidates = Array.from(this.rootEl.querySelectorAll("div"));
+        el = candidates.find(d => d.children.length <= 2 && d.textContent && d.textContent.indexOf(text) >= 0) || null;
+      }
+    }
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("mochi-search-flash");
+      setTimeout(() => el.classList.remove("mochi-search-flash"), 3400);
+    }
+  },
 
   // ==========【新增】自定义字卡导出导入工具 ==========
   /** 下载json文件工具 */
@@ -1709,11 +1912,11 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
           tabHtml += `<button data-tab-key="${k}" style="padding:6px 10px;border-radius:99px;border:none;${active};display:flex;align-items:center">${tabNames[k]}${badge}</button>`;
         })
         tabHtml += `</div>`;
-        if(this.activeTab !== "auditReport"){
-            tabHtml += `
-            <input id="top-main-search" placeholder="搜索当前分类下所有字卡标题/内容..." value="${this._cardSearch||""}"
-            style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg);color:var(--color-text);font-size:13px;">`;
-        }
+        tabHtml += `
+        <div style="position:relative;">
+            <input id="top-main-search" placeholder="搜索全部字卡标题/内容（自定义 / 系统预设 / 审核报告）..." value="${this._cardSearch||""}"
+            style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg);color:var(--color-text);font-size:13px;">
+        </div>`;
         tabHtml += `</div>`;
         wrap.innerHTML = tabHtml;
 
@@ -1727,12 +1930,34 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
                     newSearch.focus(); // 重绘后恢复焦点
                     newSearch.setSelectionRange(newSearch.value.length, newSearch.value.length);
                 }
+                this._renderTopSearchDropdown(this._cardSearch, document.getElementById("top-main-search"));
             };
             topSearch.oninput = (e) => {
                 if (e && e.isComposing) return; // 拼音输入中不触发重绘
                 handleTopSearch();
             };
             topSearch.oncompositionend = handleTopSearch;
+            topSearch.onkeydown = (e) => {
+                if (e.key === "Escape") {
+                    topSearch.value = "";
+                    this._cardSearch = "";
+                    this.render();
+                    const ns = document.getElementById("top-main-search");
+                    if (ns) ns.blur();
+                }
+            };
+            // 点击搜索框 / 下拉以外区域时收起下拉（仅绑定一次）
+            if (!this._topSearchDocBound) {
+                this._topSearchDocBound = true;
+                document.addEventListener("click", (e) => {
+                    const panel = document.querySelector(".top-search-dropdown");
+                    if (panel && !panel.contains(e.target) && !(e.target && e.target.closest && e.target.closest("#top-main-search"))) {
+                        panel.hidden = true;
+                        panel.innerHTML = "";
+                    }
+                });
+            }
+            this._renderTopSearchDropdown(this._cardSearch, topSearch);
         }
     }else{
         wrap.innerHTML = "";
