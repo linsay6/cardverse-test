@@ -1403,9 +1403,6 @@ ops.style.cssText = "display:flex;gap:4px;";
 const sendBtn = document.createElement("button"); sendBtn.innerHTML = SVG_SEND; sendBtn.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;cursor:pointer;display:flex;align-items:center;";
 sendBtn.onclick = () => { if (M.sendCardToChat(card)) Toast.show("已发送到聊天"); };
 
-const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);cursor:pointer;display:flex;align-items:center;";
-editBtn.onclick = () => { const nt = prompt("编辑字卡内容：", card.content); if(nt && nt.trim()) { card.content = nt.trim(); M.saveToStorage(); this.render(); } };
-
 const toggleDisableBtn = document.createElement("button"); toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
 toggleDisableBtn.style.cssText = "padding:4px 6px;display:flex;align-items:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (card.isDisabled ? "color:#999;" : "color:var(--color-main);");
 toggleDisableBtn.onclick = () => { card.isDisabled = !card.isDisabled; M.saveToStorage(); this.render(); };
@@ -1413,7 +1410,24 @@ toggleDisableBtn.onclick = () => { card.isDisabled = !card.isDisabled; M.saveToS
 const delBtnCard = document.createElement("button"); delBtnCard.innerHTML = SVG_TRASH; delBtnCard.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;cursor:pointer;display:flex;align-items:center;";
 delBtnCard.onclick = () => { if(confirm("确定删除这张字卡？")) { cat.cards = cat.cards.filter(c => c.id !== card.id); this._innerSelectedCards.delete(card.id); M.saveToStorage(); this.render(); } };
 
-ops.appendChild(sendBtn); ops.appendChild(editBtn); ops.appendChild(toggleDisableBtn); ops.appendChild(delBtnCard);
+ops.appendChild(sendBtn);
+// 只排除 voice、sticker、image 这三个tab，其余保留编辑按钮
+if(!["voice","sticker","image"].includes(tabId)){
+    const editBtn = document.createElement("button");
+    editBtn.innerHTML = SVG_PENCIL;
+    editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);cursor:pointer;display:flex;align-items:center;";
+    editBtn.onclick = () => {
+        const nt = prompt("编辑字卡内容：", card.content);
+        if(nt && nt.trim()) {
+            card.content = nt.trim();
+            M.saveToStorage();
+            this.render();
+        }
+    };
+    ops.appendChild(editBtn);
+}
+ops.appendChild(toggleDisableBtn);
+ops.appendChild(delBtnCard);
               cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(ops);
               // 表情包/语音点击重命名弹窗（图3 编辑图片名称弹窗）
 const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
