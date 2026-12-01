@@ -1442,7 +1442,7 @@ btnWrap.appendChild(delBtn);
           }
           tabHtml += `<button data-tab-key="${k}" style="padding:6px 10px;border-radius:99px;border:none;${active};display:flex;align-items:center">${tabNames[k]}${badge}</button>`;
         })
-                })
+                
         tabHtml += `</div>`;
         //====新增导出导入按钮行====
         tabHtml += `
