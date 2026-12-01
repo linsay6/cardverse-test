@@ -154,7 +154,7 @@ export const CardEditorModule = {
     const okBtn = document.createElement("button");
     okBtn.textContent = "确认导出";
     okBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;cursor:pointer;";
-    okBtn.onclick = ()=>{
+        okBtn.onclick = ()=>{
       mask.remove();
       // 原始custom subgroups深拷贝
       const rawSubgroups = JSON.parse(JSON.stringify(M.cardGroups.custom.subgroups));
@@ -171,15 +171,15 @@ export const CardEditorModule = {
       const sgFunContactFiltered = {...sgFunContact, list: sgFunContact.list.filter(c=>c.contactId === contactId)};
       //4、寻踪、情话、TA六类题库
       const traceSg = rawSubgroups.find(s=>s.subgroupId === "custom‑trace");
-      const loveSg = rawSubgroups.find(s=>s.subgroupId === "custom‑love‑words");
-      const askOpenSg = rawSubgroups.find(s=>s.subgroupId === "custom‑ask‑open");
-      const askChoiceSg = rawSubgroups.find(s=>s.subgroupId === "custom‑ask‑choice");
+      const loveSg = rawSubgroups.find(s=>s.subgroupId === "custom‑love-words");
+      const askOpenSg = rawSubgroups.find(s=>s.subgroupId === "custom‑ask-open");
+      const askChoiceSg = rawSubgroups.find(s=>s.subgroupId === "custom‑ask-choice");
       const curiousSg = rawSubgroups.find(s=>s.subgroupId === "custom‑curious");
       const complainSg = rawSubgroups.find(s=>s.subgroupId === "custom‑complain");
       const checkSg = rawSubgroups.find(s=>s.subgroupId === "custom‑check");
       const inviteSg = rawSubgroups.find(s=>s.subgroupId === "custom‑invite");
 
-            const auditReportCategoriesCopy = JSON.parse(JSON.stringify(M.cardGroups.auditReport.categories));
+      const auditReportCategoriesCopy = JSON.parse(JSON.stringify(M.cardGroups.auditReport.categories));
       switch(selectedVal){
         case "publicChat":
           exportPayload.publicChat = sgGlobal;
@@ -220,9 +220,13 @@ export const CardEditorModule = {
           break;
       }
       exportPayload.exportMeta = { exportAt:Date.now(), contactId: contactId };
-      self._downloadJsonFile(exportPayload, `自定义字卡_${selectedVal}_${new Date().toLocaleDateString()}.json`);
+      // 日期转为 yyyy-MM-dd，移除斜杠，保证文件名合法
+      const now = new Date();
+      const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+      self._downloadJsonFile(exportPayload, `自定义字卡_${selectedVal}_${dateStr}.json`);
       Toast.show("导出完成，已开始下载JSON文件");
     };
+
     btnRow.appendChild(cancelBtn);
     btnRow.appendChild(okBtn);
     modal.appendChild(btnRow);
@@ -2097,7 +2101,9 @@ if(this.activeTab === "custom"){
             const blob = new Blob([JSON.stringify(json,null,2)], {type:"application/json"});
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
-            a.download = `自定义字卡备份-${new Date().toLocaleDateString()}.json`;
+            const now = new Date();
+            const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+            a.download = `自定义字卡备份-${dateStr}.json`;
             document.body.appendChild(a);
             a.click();
             a.remove();
