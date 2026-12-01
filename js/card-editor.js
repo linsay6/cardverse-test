@@ -1594,7 +1594,10 @@ scrollbar-width:none;
     <div style="font-size:11px;color:var(--color-text-2);max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
   </div>
   `;
-     }else if(card.mediaType === "voice"){
+        }else if(card.mediaType === "image"){
+          // 图片保持原有大尺寸不变，添加 class 用于绑定点击重命名
+          text.innerHTML = `<img src="${card.content}" class="image-card-rename" data-card-id="${card.id}" style="max-width:100%;max-height:220px;object-fit:contain;cursor:pointer;" alt="图片">`;
+        }else if(card.mediaType === "voice"){
   // 语音：图2样式，条目布局，麦克风+名称+播放按钮，点击名称重命名
   const name = card.displayName || card.title || "";
   text.innerHTML = `
