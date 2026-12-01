@@ -847,15 +847,21 @@ btnWrap.appendChild(delBtn);
     topBar.appendChild(backBtn); topBar.appendChild(title);
     wrap.appendChild(topBar);
 
-    // 2. 搜索框
+       // 2. 搜索框
     const searchInput = document.createElement("input");
     searchInput.placeholder = "搜索字卡内容...";
+    searchInput.id = "inner-tab-search-input"; 
     searchInput.value = this._innerSearchKeyword || "";
     searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;margin-bottom:8px;";
-    searchInput.oninput = () => {
-        this._innerSearchKeyword = searchInput.value.trim();
+    
+    const handleInnerSearch = () => {
+        this._innerSearchKeyword = searchInput.value;
         this.render();
+        const newSearch = document.getElementById("inner-tab-search-input");
+        if (newSearch) { newSearch.focus(); newSearch.setSelectionRange(newSearch.value.length, newSearch.value.length); }
     };
+    searchInput.oninput = (e) => { if (e && e.isComposing) return; handleInnerSearch(); };
+    searchInput.oncompositionend = handleInnerSearch;
     wrap.appendChild(searchInput);
 
       // 3. 根据当前tabId渲染不同录入控件
@@ -1337,16 +1343,21 @@ scrollbar-width:none;
         catEl.appendChild(catHead);
 
         // --- 卡片列表 ---
-        if (cat.expanded) {
+               if (cat.expanded) {
           const cardList = document.createElement("div");
           cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""}`;
-        const showCards = kw ? cat.cards.filter(c => {
-  const searchText = kw.toLowerCase();
-  const nameText = (c.displayName || c.title || "").toLowerCase();
-  const contentText = (c.content || "").toLowerCase();
-  return nameText.includes(searchText) || contentText.includes(searchText);
-}) : cat.cards;
+          const showCards = kw ? cat.cards.filter(c => {
+              const searchText = kw.toLowerCase();
+              const nameText = (c.displayName || c.title || "").toLowerCase();
+              const contentText = (c.content || "").toLowerCase();
+              return nameText.includes(searchText) || contentText.includes(searchText);
+          }) : cat.cards;
           
+          // 👇 新增：如果是在搜索状态下，且该分类下没有匹配的字卡，直接隐藏整个分类框（跳过渲染）
+          if (kw && showCards.length === 0) {
+              return;
+          }
+
           if (showCards.length === 0) {
             cardList.innerHTML = `<div style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
           } else {
@@ -1706,12 +1717,22 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
         tabHtml += `</div>`;
         wrap.innerHTML = tabHtml;
 
-        const topSearch = wrap.querySelector("#top-main-search");
+               const topSearch = wrap.querySelector("#top-main-search");
         if(topSearch){
-            topSearch.oninput = ()=>{
-                this._cardSearch = topSearch.value.trim();
+            const handleTopSearch = () => {
+                this._cardSearch = topSearch.value; // 不要去 trim，否则无法输入空格
                 this.render();
-            }
+                const newSearch = document.getElementById("top-main-search");
+                if (newSearch) {
+                    newSearch.focus(); // 重绘后恢复焦点
+                    newSearch.setSelectionRange(newSearch.value.length, newSearch.value.length);
+                }
+            };
+            topSearch.oninput = (e) => {
+                if (e && e.isComposing) return; // 拼音输入中不触发重绘
+                handleTopSearch();
+            };
+            topSearch.oncompositionend = handleTopSearch;
         }
     }else{
         wrap.innerHTML = "";
@@ -2115,17 +2136,28 @@ textwrap.innerHTML = `
         const stylePanelScroll = document.createElement('style');
         stylePanelScroll.textContent = `.panel-scroll::-webkit-scrollbar { display:none !important; }`;
         scrollWrap.appendChild(stylePanelScroll);
-        const kw = (this._cardSearch || "").toLowerCase();
+              const kw = (this._cardSearch || "").trim().toLowerCase();
         group.subgroups.forEach(sg=>{
-          const sgCount = this.getSubgroupCardCount(this.activeTab, sg.subgroupId, contactId);
           let sgCardList = M.getSubgroupCards(this.activeTab, sg.subgroupId, contactId);
+          
+          // 如果是公用字卡，将所有深层 innerMap 的卡片提取出来参与搜索
+          if (sg.subgroupId === "custom-global" && sg.innerMap) {
+              sgCardList = [];
+              sg.innerMap.forEach(tab => {
+                  if (tab.categories) {
+                      tab.categories.forEach(cat => sgCardList.push(...cat.cards));
+                  }
+              });
+          }
+
           if(kw){
             sgCardList = sgCardList.filter(card=>{
-              const t = (card.title || "").toLowerCase();
+              const t = (card.displayName || card.title || "").toLowerCase();
               const c = (card.content || "").toLowerCase();
               return t.includes(kw) || c.includes(kw);
             })
           }
+          const sgCount = sgCardList.length; // 使用过滤后的数量作为展示
           if(kw && sgCount <= 0) return;
           const cardItem = document.createElement("div");
           const isGroupOff = !!sg.isGroupDisabled;
