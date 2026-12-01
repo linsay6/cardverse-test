@@ -1611,16 +1611,16 @@ scrollbar-width:none;
             <div style="font-size:11px;color:var(--color-text-2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
           </div>
           `;
-        }else if(card.mediaType === "voice"){
+              }else if(card.mediaType === "voice"){
   // 语音：图2样式，条目布局，麦克风+名称+播放按钮，点击名称重命名
   const name = card.displayName || card.title || "";
   text.innerHTML = `
   <div style="display:flex;align-items:center;gap:10px;width:100%;" class="voice-card-rename" data-card-id="${card.id}">
-    <div style="width:36px;height:36px;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;">
+    <div class="voice-play-icon" style="width:36px;height:36px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
     </div>
-    <div style="flex:1;font-size:13px;cursor:pointer;">${name}</div>
-    <audio controls preload="none" style="width:120px;"><source src="${card.content}">
+    <div style="flex:1;min-width:0;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</div>
+    <audio controls preload="metadata" src="${card.content}" style="width:130px;height:32px;flex-shrink:0;" class="voice-audio-tag"></audio>
   </div>
   `;
 }
@@ -1658,9 +1658,35 @@ ops.appendChild(toggleDisableBtn);
 ops.appendChild(delBtnCard);
               cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(ops);
               // 表情包/语音点击重命名弹窗（图3 编辑图片名称弹窗）
-              const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
+                        const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
               const voiceRenameDom = cardEl.querySelector('.voice-card-rename');
               const imageRenameDom = cardEl.querySelector('.image-card-rename');
+              
+              // 👇 新增：处理音频的点击冒泡与手动播放
+              const audioDom = cardEl.querySelector('.voice-audio-tag');
+              const playIconDom = cardEl.querySelector('.voice-play-icon');
+              if (audioDom) {
+                  // 阻止点击进度条时冒泡触发重命名
+                  audioDom.onclick = (e) => e.stopPropagation();
+                  audioDom.onerror = () => Toast.show("音频加载失败，请检查格式");
+              }
+              if (playIconDom) {
+                  // 点击左侧小喇叭图标，手动调用播放/暂停
+                  playIconDom.onclick = (e) => {
+                      e.stopPropagation();
+                      if (audioDom) {
+                          if (audioDom.paused) {
+                              audioDom.play().catch(err => {
+                                  console.error(err);
+                                  Toast.show("播放失败，请检查浏览器是否限制了音频播放");
+                              });
+                          } else {
+                              audioDom.pause();
+                          }
+                      }
+                  };
+              }
+
               const openRenameModal = ()=>{
   const mask = document.createElement("div");
   mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100005;";
