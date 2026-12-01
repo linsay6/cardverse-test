@@ -1093,53 +1093,32 @@ btnWrap.appendChild(delBtn);
         inputEl.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
         wrap.appendChild(inputEl);
     }else if(["sticker","image"].includes(tabId)){
-    // 表情包sticker /图片image：批量图片文件导入
-    isMediaTab = true;
-    const tipDom = document.createElement("div");
-    tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
-    tipDom.textContent = tabId === "sticker" ? "批量选择表情包图片，多选导入，表情包小尺寸展示" : "批量选择图片，多选导入，图片将以大尺寸展示适合照片细节";
-    wrap.appendChild(tipDom);
-
-    // 原生file输入框隐藏，使用自定义主题按钮，跟随var(--color-main)主题色
-    fileInput = document.createElement("input");
-    fileInput.type = "file";
-    fileInput.accept = "image/*";
-    fileInput.multiple = true;
-    fileInput.style.cssText = "position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;";
-
-    const customFileBtn = document.createElement("button");
-    customFileBtn.textContent = "📂 选择文件";
-    customFileBtn.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;margin-bottom:8px;";
-    customFileBtn.onclick = ()=>{
-        fileInput.click();
-    };
-
-    wrap.appendChild(fileInput);
-    wrap.appendChild(customFileBtn);
+        // 表情包sticker /图片image：批量图片文件导入
+        isMediaTab = true;
+        const tipDom = document.createElement("div");
+        tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
+        tipDom.textContent = tabId === "sticker" ? "批量选择表情包图片，多选导入，表情包小尺寸展示" : "批量选择图片，多选导入，图片将以大尺寸展示适合照片细节";
+        wrap.appendChild(tipDom);
+        fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.accept = "image/*";
+        fileInput.multiple = true;
+        fileInput.style.cssText = "margin-bottom:8px;";
+        wrap.appendChild(fileInput);
     }else if(tabId === "voice"){
-    // voice语音：批量音频导入，支持编辑名字
-    isMediaTab = true;
-    const tipDom = document.createElement("div");
-    tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
-    tipDom.textContent = "批量选择音频文件导入；导入后弹窗编辑每条音频的显示名称";
-    wrap.appendChild(tipDom);
-
-    // 原生file输入框隐藏，使用自定义主题按钮，跟随var(--color-main)主题色
-    fileInput = document.createElement("input");
-    fileInput.type = "file";
-    fileInput.accept = "audio/*";
-    fileInput.multiple = true;
-    fileInput.style.cssText = "position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;";
-
-    const customFileBtn = document.createElement("button");
-    customFileBtn.textContent = "📂 选择文件";
-    customFileBtn.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;margin-bottom:8px;";
-    customFileBtn.onclick = ()=>{
-        fileInput.click();
-    };
-
-    wrap.appendChild(fileInput);
-    wrap.appendChild(customFileBtn);
+        // voice语音：批量音频导入，支持编辑名字
+        isMediaTab = true;
+        const tipDom = document.createElement("div");
+        tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
+        tipDom.textContent = "批量选择音频文件导入；导入后弹窗编辑每条音频的显示名称";
+        wrap.appendChild(tipDom);
+        fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.accept = "audio/*";
+        fileInput.multiple = true;
+        fileInput.style.cssText = "margin-bottom:8px;";
+        wrap.appendChild(fileInput);
+    }
 
     // 4. 操作行1 (下拉分类 + 批量添加 + 提交审核)
     const opRow1 = document.createElement("div");
