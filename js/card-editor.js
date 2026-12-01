@@ -1092,19 +1092,34 @@ btnWrap.appendChild(delBtn);
         }
         inputEl.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
         wrap.appendChild(inputEl);
-    }else if(["sticker","image"].includes(tabId)){
+        }else if(["sticker","image"].includes(tabId)){
         // 表情包sticker /图片image：批量图片文件导入
         isMediaTab = true;
         const tipDom = document.createElement("div");
         tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
         tipDom.textContent = tabId === "sticker" ? "批量选择表情包图片，多选导入，表情包小尺寸展示" : "批量选择图片，多选导入，图片将以大尺寸展示适合照片细节";
         wrap.appendChild(tipDom);
+
+        // ========== 主题化文件选择按钮 替换开始 ==========
+        const fileWrap = document.createElement("div");
+        fileWrap.style.cssText = "margin-bottom:8px;display:flex;align-items:center;gap:8px;";
         fileInput = document.createElement("input");
+        const fileInputId = "inner‑file‑" + Date.now();
+        fileInput.id = fileInputId;
         fileInput.type = "file";
         fileInput.accept = "image/*";
         fileInput.multiple = true;
-        fileInput.style.cssText = "margin-bottom:8px;";
-        wrap.appendChild(fileInput);
+        // 视觉隐藏原生input，不能用display:none
+        fileInput.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);";
+        const fileLabel = document.createElement("label");
+        fileLabel.htmlFor = fileInputId;
+        fileLabel.textContent = "📂 选择文件";
+        fileLabel.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
+        fileWrap.appendChild(fileInput);
+        fileWrap.appendChild(fileLabel);
+        wrap.appendChild(fileWrap);
+        // ========== 主题化文件选择按钮 替换结束 ==========
+
     }else if(tabId === "voice"){
         // voice语音：批量音频导入，支持编辑名字
         isMediaTab = true;
@@ -1112,14 +1127,26 @@ btnWrap.appendChild(delBtn);
         tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
         tipDom.textContent = "批量选择音频文件导入；导入后弹窗编辑每条音频的显示名称";
         wrap.appendChild(tipDom);
+
+        // ========== 主题化文件选择按钮 替换开始 ==========
+        const fileWrap = document.createElement("div");
+        fileWrap.style.cssText = "margin-bottom:8px;display:flex;align-items:center;gap:8px;";
         fileInput = document.createElement("input");
+        const fileInputId = "inner‑file‑" + Date.now();
+        fileInput.id = fileInputId;
         fileInput.type = "file";
         fileInput.accept = "audio/*";
         fileInput.multiple = true;
-        fileInput.style.cssText = "margin-bottom:8px;";
-        wrap.appendChild(fileInput);
+        fileInput.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);";
+        const fileLabel = document.createElement("label");
+        fileLabel.htmlFor = fileInputId;
+        fileLabel.textContent = "📂 选择文件";
+        fileLabel.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
+        fileWrap.appendChild(fileInput);
+        fileWrap.appendChild(fileLabel);
+        wrap.appendChild(fileWrap);
+        // ========== 主题化文件选择按钮 替换结束 ==========
     }
-
     // 4. 操作行1 (下拉分类 + 批量添加 + 提交审核)
     const opRow1 = document.createElement("div");
     opRow1.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;";
@@ -1332,10 +1359,99 @@ btnWrap.appendChild(delBtn);
     importJsonBtn.textContent = "JSON导入";
     importJsonBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
     importJsonBtn.onclick = async ()=>{
-        const fileInp = document.createElement("input");
-        fileInp.type="file";
-        fileInp.accept=".json";
-        fileInp.onchange=async (ev)=>{
+        const fileWrap = document.createElement("div");
+fileWrap.style.cssText = "margin‑bottom:8px;display:flex;align‑items:center;gap:8px;";
+const fileInpId = "json‑import‑file‑" + Date.now();
+const fileInp = document.createElement("input");
+fileInp.id = fileInpId;
+fileInp.type="file";
+fileInp.accept=".json";
+// 视觉隐藏原生input
+fileInp.style.cssText = "position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;clip:rect(0 0 0 0);";
+const jsonLabel = document.createElement("label");
+jsonLabel.htmlFor = fileInpId;
+jsonLabel.textContent = "📂 选择JSON文件";
+jsonLabel.style.cssText = "padding:8px 12px;border:none;border‑radius:8px;background:var(--color‑main);color:#fff;font‑size:12px;cursor:pointer;";
+fileWrap.appendChild(fileInp);
+fileWrap.appendChild(jsonLabel);
+// 把原来 fileInp.click() → 改成点击label，删掉fileInp.click();
+importJsonBtn.onclick = async ()=>{
+    document.body.appendChild(fileWrap);
+    fileInp.onchange=async (ev)=>{
+      const f = ev.target.files[0];
+      if(!f) { fileWrap.remove(); return; }
+      try{
+        const text = await f.text();
+        const importData = JSON.parse(text);
+        const targetCat = cats.find(c => c.id === catSelect1.value);
+        if(!targetCat) return Toast.show("未选中目标分类");
+        // 分支1：纯字卡数组：[{content,title,isDisabled}]
+        if(Array.isArray(importData) && importData.length>0 && importData[0].content){
+          let addCount = 0;
+          importData.forEach(item=>{
+            if(item.content){
+              targetCat.cards.push({
+                id: Date.now()+Math.random()*1000,
+                title: item.title??item.content.slice(0,10),
+                content: item.content,
+                side: item.side??"bot",
+                isDisabled: !!item.isDisabled
+              });
+              addCount++;
+            }
+          });
+          M.saveToStorage();
+          Toast.show(`导入成功，追加${addCount}张字卡`);
+          this.render();
+        }
+        // 分支2：完整分组备份结构 [{name,cards:[...]}]
+        else if(Array.isArray(importData) && importData.length>0 && importData[0].cards){
+          let catAdd = 0;
+          let cardAdd = 0;
+          importData.forEach(importCat=>{
+            if(!importCat.name || !Array.isArray(importCat.cards)) return;
+            // 查找同名分类，没有则新建
+            let existCat = cats.find(c=>c.name === importCat.name);
+            if(!existCat){
+              existCat = {
+                id:"inner_cat_"+Date.now()+Math.random(),
+                name:importCat.name,
+                expanded:true,
+                isDisabled:!!importCat.isDisabled,
+                cards:[]
+              };
+              cats.push(existCat);
+              catAdd++;
+            }
+            // 追加卡片
+            importCat.cards.forEach(card=>{
+              if(card.content){
+                existCat.cards.push({
+                  id: Date.now()+Math.random()*1000,
+                  title: card.title??card.content.slice(0,10),
+                  content: card.content,
+                  side: card.side??"bot",
+                  isDisabled:!!card.isDisabled
+                });
+                cardAdd++;
+              }
+            });
+          });
+          M.saveToStorage();
+          Toast.show(`导入完成：新增${catAdd}个分组，追加${cardAdd}张字卡`);
+          this.render();
+        }else{
+          Toast.show("JSON格式不识别，请确认文件格式");
+        }
+      }catch(e){
+        console.error(e);
+        Toast.show("JSON文件解析失败");
+      }
+      fileWrap.remove();
+    };
+    // 不再调用 fileInp.click()，浏览器会自动响应label点击打开选择框
+    jsonLabel.click();
+};
           const f = ev.target.files[0];
           if(!f) return;
           try{
