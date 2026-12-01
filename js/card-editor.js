@@ -1462,7 +1462,49 @@ scrollbar-width:none;
         hideScrollStyle.id = 'innerTabScrollStyle';
         document.head.appendChild(hideScrollStyle);
     }
-    listWrap.id = "innerTabListWrap";
+        listWrap.id = "innerTabListWrap";
+
+    // =========【修复】表情包/语音卡片重命名弹窗：全局事件委托，只绑定一次 =========
+    listWrap.onclick = (ev)=>{
+      const target = ev.target.closest(".sticker-card-rename,.voice-card-rename");
+      if(!target) return;
+      const cardId = Number(target.dataset.cardId);
+      // 在当前cats列表内查找卡片对象
+      let hitCard = null;
+      for(const cat of cats){
+          for(const c of cat.cards){
+              if(c.id === cardId){ hitCard = c; break; }
+          }
+          if(hitCard) break;
+      }
+      if(!hitCard) return;
+      // 打开重命名弹窗
+      const mask = document.createElement("div");
+      mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100005;";
+      const modal = document.createElement("div");
+      modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:85%;max-width:420px;box-shadow:0 4px 12px rgba(0,0,0,0.2);";
+      modal.innerHTML = `
+        <div style="font-weight:bold;font-size:15px;margin-bottom:14px;color:var(--color-text);">编辑名称</div>
+        <input id="rename-input" placeholder="给这张图起个名字，之后可搜索；留空=不参与搜索" value="${(hitCard.displayName||'')}" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;margin-bottom:16px;">
+        <div style="display:flex;gap:10px;justify-content:flex-end;">
+          <button id="rename-cancel" style="padding:8px 16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);cursor:pointer;">取消</button>
+          <button id="rename-ok" style="padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;cursor:pointer;">确定</button>
+        </div>
+      `;
+      mask.appendChild(modal);
+      document.body.appendChild(mask);
+      mask.onclick = e=>{ if(e.target === mask) mask.remove(); };
+      modal.querySelector('#rename-cancel').onclick = ()=>mask.remove();
+      modal.querySelector('#rename-ok').onclick = ()=>{
+        const newName = modal.querySelector('#rename-input').value.trim();
+        hitCard.displayName = newName;
+        M.saveToStorage();
+        mask.remove();
+        this.render();
+        Toast.show("名称已保存");
+      };
+    };
+    // =========事件委托结束=========
 
     if (cats.length === 0) {
       listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
@@ -1644,36 +1686,6 @@ ops.appendChild(toggleDisableBtn);
 ops.appendChild(delBtnCard);
               cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(ops);
               // 表情包/语音点击重命名弹窗（图3 编辑图片名称弹窗）
-const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
-const voiceRenameDom = cardEl.querySelector('.voice-card-rename');
-const openRenameModal = ()=>{
-  const mask = document.createElement("div");
-  mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100005;";
-  const modal = document.createElement("div");
-  modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:85%;max-width:420px;box-shadow:0 4px 12px rgba(0,0,0,0.2);";
-  modal.innerHTML = `
-    <div style="font-weight:bold;font-size:15px;margin-bottom:14px;color:var(--color-text);">编辑名称</div>
-    <input id="rename-input" placeholder="给这张图起个名字，之后可搜索；留空=不参与搜索" value="${card.displayName||''}" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;margin-bottom:16px;">
-    <div style="display:flex;gap:10px;justify-content:flex-end;">
-      <button id="rename-cancel" style="padding:8px 16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);cursor:pointer;">取消</button>
-      <button id="rename-ok" style="padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;cursor:pointer;">确定</button>
-    </div>
-  `;
-  mask.appendChild(modal);
-  document.body.appendChild(mask);
-  mask.onclick = e=>{ if(e.target === mask) mask.remove(); };
-  modal.querySelector('#rename-cancel').onclick = ()=>mask.remove();
-  modal.querySelector('#rename-ok').onclick = ()=>{
-    const newName = modal.querySelector('#rename-input').value.trim();
-    card.displayName = newName;
-    M.saveToStorage();
-    mask.remove();
-    self.render();
-    Toast.show("名称已保存");
-  };
-};
-if(stickerRenameDom) stickerRenameDom.onclick = openRenameModal;
-if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
               cardList.appendChild(cardEl);
             });
           }
@@ -1920,14 +1932,15 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
         tabHtml += `</div>`;
         wrap.innerHTML = tabHtml;
 
-                    const topSearch = wrap.querySelector("#top-main-search");
+                              const topSearch = wrap.querySelector("#top-main-search");
         if(topSearch){
             const handleTopSearch = () => {
-                this._cardSearch = topSearch.value; // 不要去 trim，否则无法输入空格
+                this._cardSearch = topSearch.value;
+                // 【关键修复】输入搜索只更新下拉面板，禁止调用this.render()，不销毁整个DOM！！
                 this._renderTopSearchDropdown(this._cardSearch, topSearch);
             };
             topSearch.oninput = (e) => {
-                if (e && e.isComposing) return; // 拼音输入中不触发重绘
+                if (e && e.isComposing) return;
                 handleTopSearch();
             };
             topSearch.oncompositionend = handleTopSearch;
@@ -1940,7 +1953,6 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
                     topSearch.blur();
                 }
             };
-            // 全局点击收起下拉：只绑定一次，不再随render重复绑定
             if (!this._topSearchDocBound) {
                 this._topSearchDocBound = true;
                 document.addEventListener("click", (e) => {
@@ -1953,6 +1965,7 @@ if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
             }
             this._renderTopSearchDropdown(this._cardSearch, topSearch);
         }
+
     }else{
         wrap.innerHTML = "";
     }
