@@ -858,19 +858,57 @@ btnWrap.appendChild(delBtn);
     };
     wrap.appendChild(searchInput);
 
-    // 3. 多行输入框
-    const textarea = document.createElement("textarea");
-    textarea.rows = 3;
-    textarea.placeholder = "逐行输入字卡，每行一条，可批量添加或提交审核";
-    textarea.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
-    wrap.appendChild(textarea);
+      // 3. 根据当前tabId渲染不同录入控件
+    const tabId = currentGroup.id;
+    let inputEl = null;
+    let fileInput = null;
+    let isMediaTab = false;
+
+    if(["main","kaomoji","dream","pat","emoji"].includes(tabId)){
+        // 文本/emoji输入：多行文本框
+        inputEl = document.createElement("textarea");
+        inputEl.rows = 3;
+        if(tabId === "emoji"){
+            inputEl.placeholder = "逐行输入emoji表情，每行一个，批量添加";
+        }else{
+            inputEl.placeholder = "逐行输入字卡，每行一条，可批量添加或提交审核";
+        }
+        inputEl.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
+        wrap.appendChild(inputEl);
+    }else if(["sticker","image"].includes(tabId)){
+        // 表情包sticker /图片image：批量图片文件导入
+        isMediaTab = true;
+        const tipDom = document.createElement("div");
+        tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
+        tipDom.textContent = tabId === "sticker" ? "批量选择表情包图片，多选导入，表情包小尺寸展示" : "批量选择图片，多选导入，图片将以大尺寸展示适合照片细节";
+        wrap.appendChild(tipDom);
+        fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.accept = "image/*";
+        fileInput.multiple = true;
+        fileInput.style.cssText = "margin-bottom:8px;";
+        wrap.appendChild(fileInput);
+    }else if(tabId === "voice"){
+        // voice语音：批量音频导入，支持编辑名字
+        isMediaTab = true;
+        const tipDom = document.createElement("div");
+        tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
+        tipDom.textContent = "批量选择音频文件导入；导入后弹窗编辑每条音频的显示名称";
+        wrap.appendChild(tipDom);
+        fileInput = document.createElement("input");
+        fileInput.type = "file";
+        fileInput.accept = "audio/*";
+        fileInput.multiple = true;
+        fileInput.style.cssText = "margin-bottom:8px;";
+        wrap.appendChild(fileInput);
+    }
 
     // 4. 操作行1 (下拉分类 + 批量添加 + 提交审核)
-        const opRow1 = document.createElement("div");
+    const opRow1 = document.createElement("div");
     opRow1.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;";
     const catSelect1 = document.createElement("select");
     cats.forEach(c => {
-        const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; 
+        const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name;
         if (c.id === this._innerActiveCategoryId) opt.selected = true;
         catSelect1.appendChild(opt);
     });
@@ -878,27 +916,102 @@ btnWrap.appendChild(delBtn);
     const batchAddBtn = document.createElement("button");
     batchAddBtn.textContent = "批量添加";
     batchAddBtn.style = "flex:1;padding:8px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
-    batchAddBtn.onclick = () => {
-        const lines = textarea.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
-        if (lines.length === 0) return Toast.show("请输入字卡内容");
+    batchAddBtn.onclick = async () => {
         const targetCat = cats.find(c => c.id === catSelect1.value);
         if(!targetCat) return;
-        lines.forEach(line => {
-            targetCat.cards.push({ id: Date.now() + Math.floor(Math.random()*1000), title: line.slice(0,10), content: line, side: "bot", isDisabled: false });
-        });
-        M.saveToStorage(); Toast.show(`已添加 ${lines.length} 张字卡`);
-        textarea.value = ""; this.render();
+        if(!isMediaTab){
+            // 文本/emoji/pat 文本模式
+            const lines = inputEl.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
+            if (lines.length === 0) return Toast.show("请输入内容");
+            const mediaType = tabId === "emoji" ? "emoji" : "text";
+            lines.forEach(line => {
+                targetCat.cards.push({
+                    id: Date.now() + Math.floor(Math.random()*1000),
+                    title: line.slice(0,10),
+                    content: line,
+                    side: "bot",
+                    isDisabled: false,
+                    mediaType: mediaType
+                });
+            });
+            M.saveToStorage();
+            Toast.show(`已添加 ${lines.length} 张字卡`);
+            inputEl.value = "";
+            this.render();
+        }else{
+            // 媒体模式：sticker / image / voice
+            if(!fileInput || !fileInput.files || fileInput.files.length ===0){
+                return Toast.show("请选择文件");
+            }
+            const fileList = Array.from(fileInput.files);
+            if(tabId === "voice"){
+                // 语音：弹窗批量编辑每个音频的显示名称
+                const nameList = [];
+                for(const f of fileList){
+                    const editName = prompt(`音频文件：${f.name}\n请输入显示名称`, f.name);
+                    if(editName !== null){
+                        nameList.push({file:f, showName:editName.trim()||f.name});
+                    }
+                }
+                if(nameList.length === 0) return;
+                for(const item of nameList){
+                    const base64 = await new Promise((res)=>{
+                        const reader = new FileReader();
+                        reader.onload = e=>res(e.target.result);
+                        reader.readAsDataURL(item.file);
+                    });
+                    targetCat.cards.push({
+                        id: Date.now()+Math.floor(Math.random()*1000),
+                        title: item.showName.slice(0,12),
+                        content: base64,
+                        side:"bot",
+                        isDisabled:false,
+                        mediaType:"voice",
+                        displayName: item.showName
+                    });
+                }
+                M.saveToStorage();
+                Toast.show(`导入音频 ${nameList.length} 条`);
+                fileInput.value = "";
+                this.render();
+            }else{
+                // sticker表情包 / image图片
+                for(const f of fileList){
+                    const base64 = await new Promise((res)=>{
+                        const reader = new FileReader();
+                        reader.onload = e=>res(e.target.result);
+                        reader.readAsDataURL(f);
+                    });
+                    targetCat.cards.push({
+                        id: Date.now()+Math.floor(Math.random()*1000),
+                        title: f.name.slice(0,12),
+                        content: base64,
+                        side:"bot",
+                        isDisabled:false,
+                        mediaType: tabId // sticker / image
+                    });
+                }
+                M.saveToStorage();
+                Toast.show(`导入文件 ${fileList.length} 条`);
+                fileInput.value = "";
+                this.render();
+            }
+        }
     };
-    
+
     const submitAuditBtn = document.createElement("button");
     submitAuditBtn.textContent = "提交审核";
     submitAuditBtn.style = "flex:1;padding:8px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
     submitAuditBtn.onclick = () => {
-        const lines = textarea.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
+        if(isMediaTab){
+            return Toast.show("媒体（图片/表情包/语音）暂不支持提交审核");
+        }
+        const lines = inputEl.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
         if (lines.length === 0) return Toast.show("请输入字卡内容");
         lines.forEach(line => M.createPendingApply("add", { cardText: line, targetCatId: catSelect1.value }, M.getMyNick()));
         Toast.show(`已提交 ${lines.length} 条审核申请`);
-        textarea.value = ""; this.render();
+        inputEl.value = "";
+        this.render();
     };
 
     opRow1.appendChild(catSelect1);
@@ -1243,8 +1356,22 @@ scrollbar-width:none;
               };
 
               const text = document.createElement("div");
-              text.style.cssText = "flex:1;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" + (card.isDisabled || cat.isDisabled ? "text-decoration:line-through;color:#999;" : "");
-              text.textContent = card.content;
+              text.style.cssText = "flex:1;min-width:0;" + (card.isDisabled || cat.isDisabled ? "opacity:0.6;" : "");
+              if(!card.mediaType || card.mediaType === "text" || card.mediaType === "emoji"){
+                  // 文本 / emoji
+                  text.style.cssText += "font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
+                  text.textContent = card.content;
+              }else if(card.mediaType === "sticker"){
+                  // 表情包：小尺寸图片 max‑width:80px
+                  text.innerHTML = `<img src="${card.content}" style="max-width:80px;max-height:80px;object-fit:contain;" alt="表情包">`;
+              }else if(card.mediaType === "image"){
+                  // 图片：大尺寸，适合照片细节，撑满可用宽度
+                  text.innerHTML = `<img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;" alt="图片">`;
+              }else if(card.mediaType === "voice"){
+                  // 语音音频播放器，显示编辑过的名字
+                  const name = card.displayName || card.title;
+                  text.innerHTML = `<div style="font-size:12px;margin-bottom:4px;">🎤${name}</div><audio controls preload="none" style="max-width:100%;"><source src="${card.content}">`;
+              }
 
               // 操作按钮组 (发送、编辑、小眼睛、删除)
               const ops = document.createElement("div");
