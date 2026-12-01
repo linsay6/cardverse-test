@@ -20,6 +20,9 @@ export const CardEditorModule = {
    _currentInnerTabId: 'main',
   _innerSearchKeyword: "",
   _innerSelectedCards: new Set(),
+  _inInnerTabDetail: false, // 控制是否进入具体Tab（图3）
+  _innerActiveCategoryId: null, // 当前选中的分类
+  _searchDebounceTimer: null, // ✅新增搜索防抖定时器，解决中文输入法输入打断DOM重建
   inInnerTabDetail: false, // 控制是否进入具体Tab（图3）
   _innerActiveCategoryId: null, // 当前选中的分类
   moduleMeta: [
@@ -780,10 +783,11 @@ btnWrap.appendChild(delBtn);
     const backBtn = document.createElement("button");
     backBtn.textContent = "← 返回分组列表";
     backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-    backBtn.onclick = ()=>{
-      this.inSubgroupDetail = false;
-      this.render();
-    };
+            backBtn.onclick = ()=>{
+          if(this._searchDebounceTimer) clearTimeout(this._searchDebounceTimer);
+          this.inSubgroupDetail = false;
+          this.render();
+        };
     wrap.appendChild(backBtn);
 
     const listWrap = document.createElement("div");
@@ -812,11 +816,12 @@ btnWrap.appendChild(delBtn);
           <span style="color:var(--color-text-2);">▶</span>
         </div>
       `;
-      cardItem.onclick = () => {
+            cardItem.onclick = () => {
         this._currentInnerTabId = tab.id;
         this.inInnerTabDetail = true;
-        this._innerActiveCategoryId = tab.categories[0]?.id || null; // 默认选中第一个分类
+        this._innerActiveCategoryId = tab.categories[0]?.id || null;
         this._innerSelectedCards.clear();
+        this._innerSearchKeyword = ""; // 兼容旧变量，不再使用
         this.render();
       };
       listWrap.appendChild(cardItem);
@@ -847,17 +852,7 @@ btnWrap.appendChild(delBtn);
     topBar.appendChild(backBtn); topBar.appendChild(title);
     wrap.appendChild(topBar);
 
-    // 2. 搜索框
-    const searchInput = document.createElement("input");
-    searchInput.placeholder = "搜索字卡内容...";
-    searchInput.value = this._innerSearchKeyword || "";
-    searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;margin-bottom:8px;";
-    searchInput.oninput = () => {
-        this._innerSearchKeyword = searchInput.value.trim();
-        this.render();
-    };
-    wrap.appendChild(searchInput);
-
+      // ✅移除子页面内部独立搜索框，统一复用页面顶部全局搜索 this._cardSearch
       // 3. 根据当前tabId渲染不同录入控件
     const tabId = currentGroup.id;
     let inputEl = null;
@@ -1027,7 +1022,8 @@ btnWrap.appendChild(delBtn);
     allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
     const allCheckInput = document.createElement("input"); allCheckInput.type = "checkbox";
     
-    const kw = (this._innerSearchKeyword || "").toLowerCase();
+     // ✅子详情页直接复用外层全局搜索关键字
+    const kw = (this._cardSearch || "").toLowerCase();
     const targetCat = cats.find(c => c.id === this._innerActiveCategoryId);
     
     // 获取所有展示的卡片（结合搜索词）
@@ -1714,11 +1710,16 @@ if(imageRenameDom) imageRenameDom.onclick = openRenameModal;
         tabHtml += `</div>`;
         wrap.innerHTML = tabHtml;
 
-        const topSearch = wrap.querySelector("#top-main-search");
+                const topSearch = wrap.querySelector("#top-main-search");
         if(topSearch){
             topSearch.oninput = ()=>{
-                this._cardSearch = topSearch.value.trim();
-                this.render();
+                // 防抖，清空旧定时器，300ms延迟再渲染，修复中文输入法组合输入被DOM重建打断
+                if(this._searchDebounceTimer) clearTimeout(this._searchDebounceTimer);
+                const val = topSearch.value;
+                this._cardSearch = val;
+                this._searchDebounceTimer = setTimeout(()=>{
+                    this.render();
+                },300);
             }
         }
     }else{
@@ -2228,7 +2229,17 @@ if(this.activeTab === "custom"){
         this.renderCustomGlobalEditor(wrap, group, M);
       }else {
         const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
-        const sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
+        let sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
+        // ✅系统预设字卡 / 普通自定义子分组，复用全局 _cardSearch 搜索过滤
+        const kw = (this._cardSearch || "").toLowerCase();
+        if(kw){
+            sgCardList = sgCardList.filter(card=>{
+                const t = (card.title || "").toLowerCase();
+                const c = (card.content || "").toLowerCase();
+                const dn = (card.displayName || "").toLowerCase();
+                return t.includes(kw) || c.includes(kw) || dn.includes(kw);
+            });
+        }
         const meta = this.getModuleMeta(activeSg.subgroupId);
         const backBtn = document.createElement("button");
         backBtn.textContent = "← 返回分组列表";
@@ -2287,8 +2298,10 @@ if(this.activeTab === "custom"){
 
     this.rootEl.appendChild(wrap);
 
-    wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
+      wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
       btn.onclick = ()=>{
+        // 切换tab立刻清除搜索防抖定时器，防止延迟渲染旧内容
+        if(this._searchDebounceTimer) clearTimeout(this._searchDebounceTimer);
         this.activeTab = btn.dataset.tabKey;
         this.inSubgroupDetail = false;
         this.activeSubTab = null;
