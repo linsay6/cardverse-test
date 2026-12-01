@@ -104,11 +104,12 @@ export const CardEditorModule = {
     const radioWrap = document.createElement("div");
     radioWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-bottom:16px;";
     const optList = [
-      {val:"publicChat", label:"①公用聊天字卡（不含互动功能字卡，含分组、停用开关）"},
-      {val:"privateChat", label:"②专属聊天字卡（寻踪日常/今日情话/TA六类题库随本档，当前联系人）"},
-      {val:"funGroup", label:"③互动功能字卡（单独导出，公用+专属两套，含停用开关）"},
-      {val:"fullAll", label:"④全量导出：以上①②③全部内容"}
-    ];
+  {val:"publicChat", label:"①公用聊天字卡（不含互动功能字卡，含分组、停用开关）"},
+  {val:"privateChat", label:"②专属聊天字卡（寻踪日常/今日情话/TA六类题库随本档，当前联系人）"},
+  {val:"funGroup", label:"③互动功能字卡（单独导出，公用+专属两套，含停用开关）"},
+  {val:"auditReport", label:"④审核报告字卡（审核报告页全部分类与字卡）"},
+  {val:"fullAll", label:"⑤全量导出：以上①②③④全部内容"}
+];
     let selectedVal = "fullAll";
     optList.forEach(opt=>{
       const item = document.createElement("label");
@@ -237,6 +238,7 @@ export const CardEditorModule = {
     noteDom.innerText = `⚠注意：
 • 【专属】模块导入会写入当前桌面联系人；来自别的桌面，请先切换对应联系人
 • 文件不存在的模块，不会改动本地现有数据
+• 文件包含【审核报告字卡】则处理；不含则不会改动审核报告页数据
 • 整包替换：文件包含的模块会清空重写；追加合并：保留原有，按内容去重并入（推荐）`;
     modal.appendChild(noteDom);
 
