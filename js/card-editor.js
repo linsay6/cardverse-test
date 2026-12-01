@@ -53,10 +53,341 @@ export const CardEditorModule = {
     })
     return total;
   },
-  getSubgroupCardCount(tabKey, sgId, contactId) {
+    getSubgroupCardCount(tabKey, sgId, contactId) {
     const M = window.AuditCardModule;
     const list = M.getSubgroupCards(tabKey, sgId, contactId);
     return list.length;
+  },
+
+  // ==========【新增】自定义字卡导出导入工具 ==========
+  /** 下载json文件工具 */
+  _downloadJsonFile(data, filename) {
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(a.href);
+  },
+
+  /** 弹出导出选择弹窗，4档位：publicChat / privateChat / funGroup / fullAll */
+  showCustomCardExportModal() {
+    const M = window.AuditCardModule;
+    const self = this;
+    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    const mask = document.createElement("div");
+    mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100003;";
+    const modal = document.createElement("div");
+    modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:88%;max-width:520px;max-height:85vh;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:flex;flex-direction:column;";
+
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;";
+    header.innerHTML = `<div style="font-weight:bold;font-size:15px;color:var(--color-text);">自定义字卡 - 全量导出JSON</div>`;
+    const closeBtn = document.createElement("button");
+    closeBtn.innerHTML = "×";
+    closeBtn.style.cssText = "border:none;background:none;font-size:20px;cursor:pointer;color:var(--color-text-2);";
+    closeBtn.onclick = ()=>mask.remove();
+    header.appendChild(closeBtn);
+    modal.appendChild(header);
+
+    const noteDom = document.createElement("div");
+    noteDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:14px;line-height:1.5;border:1px dashed var(--color-border);padding:10px;border-radius:8px;";
+    noteDom.innerText = `⚠注意：
+• 【专属】导出仅包含当前桌面联系人；换机恢复请切到对应联系人桌面再导入
+• 本导出≠设置页整包备份，仅针对自定义字卡模块`;
+    modal.appendChild(noteDom);
+
+    const radioWrap = document.createElement("div");
+    radioWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-bottom:16px;";
+    const optList = [
+      {val:"publicChat", label:"①公用聊天字卡（不含互动功能字卡，含分组、停用开关）"},
+      {val:"privateChat", label:"②专属聊天字卡（寻踪日常/今日情话/TA六类题库随本档，当前联系人）"},
+      {val:"funGroup", label:"③互动功能字卡（单独导出，公用+专属两套，含停用开关）"},
+      {val:"fullAll", label:"④全量导出：以上①②③全部内容"}
+    ];
+    let selectedVal = "fullAll";
+    optList.forEach(opt=>{
+      const item = document.createElement("label");
+      item.style.cssText = "display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "exportRange";
+      radio.value = opt.val;
+      if(opt.val === selectedVal) radio.checked = true;
+      radio.onchange = ()=>{ selectedVal = opt.val; };
+      item.appendChild(radio);
+      item.appendChild(document.createTextNode(opt.label));
+      radioWrap.appendChild(item);
+    });
+    modal.appendChild(radioWrap);
+
+    const btnRow = document.createElement("div");
+    btnRow.style.cssText = "display:flex;gap:10px;justify-content:flex-end;";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.textContent = "取消";
+    cancelBtn.style.cssText = "padding:8px 16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);cursor:pointer;";
+    cancelBtn.onclick = ()=>mask.remove();
+
+    const okBtn = document.createElement("button");
+    okBtn.textContent = "确认导出";
+    okBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;cursor:pointer;";
+    okBtn.onclick = ()=>{
+      mask.remove();
+      // 原始custom subgroups深拷贝
+      const rawSubgroups = JSON.parse(JSON.stringify(M.cardGroups.custom.subgroups));
+      const exportPayload = {};
+
+      // 1、公用聊天字卡：custom‑global（innerMap）
+      const sgGlobal = rawSubgroups.find(s=>s.subgroupId === "custom‑global");
+      //2、专属聊天字卡：custom‑contact，过滤仅当前contactId卡片
+      const sgContact = rawSubgroups.find(s=>s.subgroupId === "custom‑contact");
+      const sgContactFiltered = {...sgContact, list: sgContact.list.filter(c=>c.contactId === contactId)};
+      //3、互动功能字卡：custom‑fun‑global / custom‑fun‑contact
+      const sgFunGlobal = rawSubgroups.find(s=>s.subgroupId === "custom‑fun‑global");
+      const sgFunContact = rawSubgroups.find(s=>s.subgroupId === "custom‑fun‑contact");
+      const sgFunContactFiltered = {...sgFunContact, list: sgFunContact.list.filter(c=>c.contactId === contactId)};
+      //4、寻踪、情话、TA六类题库
+      const traceSg = rawSubgroups.find(s=>s.subgroupId === "custom‑trace");
+      const loveSg = rawSubgroups.find(s=>s.subgroupId === "custom‑love‑words");
+      const askOpenSg = rawSubgroups.find(s=>s.subgroupId === "custom‑ask‑open");
+      const askChoiceSg = rawSubgroups.find(s=>s.subgroupId === "custom‑ask‑choice");
+      const curiousSg = rawSubgroups.find(s=>s.subgroupId === "custom‑curious");
+      const complainSg = rawSubgroups.find(s=>s.subgroupId === "custom‑complain");
+      const checkSg = rawSubgroups.find(s=>s.subgroupId === "custom‑check");
+      const inviteSg = rawSubgroups.find(s=>s.subgroupId === "custom‑invite");
+
+      switch(selectedVal){
+        case "publicChat":
+          exportPayload.publicChat = sgGlobal;
+          break;
+        case "privateChat":
+          exportPayload.privateChat = sgContactFiltered;
+          exportPayload.trace = traceSg;
+          exportPayload.loveWords = loveSg;
+          exportPayload.askOpen = askOpenSg;
+          exportPayload.askChoice = askChoiceSg;
+          exportPayload.curious = curiousSg;
+          exportPayload.complain = complainSg;
+          exportPayload.check = checkSg;
+          exportPayload.invite = inviteSg;
+          break;
+        case "funGroup":
+          exportPayload.funGlobal = sgFunGlobal;
+          exportPayload.funContact = sgFunContactFiltered;
+          break;
+        case "fullAll":
+        default:
+          exportPayload.publicChat = sgGlobal;
+          exportPayload.privateChat = sgContactFiltered;
+          exportPayload.funGlobal = sgFunGlobal;
+          exportPayload.funContact = sgFunContactFiltered;
+          exportPayload.trace = traceSg;
+          exportPayload.loveWords = loveSg;
+          exportPayload.askOpen = askOpenSg;
+          exportPayload.askChoice = askChoiceSg;
+          exportPayload.curious = curiousSg;
+          exportPayload.complain = complainSg;
+          exportPayload.check = checkSg;
+          exportPayload.invite = inviteSg;
+          break;
+      }
+      exportPayload.exportMeta = { exportAt:Date.now(), contactId: contactId };
+      self._downloadJsonFile(exportPayload, `自定义字卡_${selectedVal}_${new Date().toLocaleDateString()}.json`);
+      Toast.show("导出完成，已开始下载JSON文件");
+    };
+    btnRow.appendChild(cancelBtn);
+    btnRow.appendChild(okBtn);
+    modal.appendChild(btnRow);
+    mask.appendChild(modal);
+    document.body.appendChild(mask);
+    mask.onclick = e=>{if(e.target === mask) mask.remove();};
+  },
+
+  /** 导入弹窗：追加合并 / 整包替换 */
+  showCustomCardImportModal() {
+    const M = window.AuditCardModule;
+    const self = this;
+    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    const mask = document.createElement("div");
+    mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100003;";
+    const modal = document.createElement("div");
+    modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:88%;max-width:520px;max-height:85vh;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:flex;flex-direction:column;";
+
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;";
+    header.innerHTML = `<div style="font-weight:bold;font-size:15px;color:var(--color-text);">自定义字卡 - 导入JSON文件</div>`;
+    const closeBtn = document.createElement("button");
+    closeBtn.innerHTML = "×";
+    closeBtn.style.cssText = "border:none;background:none;font-size:20px;cursor:pointer;color:var(--color-text-2);";
+    closeBtn.onclick = ()=>mask.remove();
+    header.appendChild(closeBtn);
+    modal.appendChild(header);
+
+    const noteDom = document.createElement("div");
+    noteDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:14px;line-height:1.5;border:1px dashed var(--color-border);padding:10px;border-radius:8px;";
+    noteDom.innerText = `⚠注意：
+• 【专属】模块导入会写入当前桌面联系人；来自别的桌面，请先切换对应联系人
+• 文件不存在的模块，不会改动本地现有数据
+• 整包替换：文件包含的模块会清空重写；追加合并：保留原有，按内容去重并入（推荐）`;
+    modal.appendChild(noteDom);
+
+    const radioWrap = document.createElement("div");
+    radioWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-bottom:16px;";
+    const optList = [
+      {val:"appendMerge", label:"①追加合并：保留现有字卡，按内容去重并入（推荐）"},
+      {val:"replaceAll", label:"②整包替换：文件内模块全部清空重写，未包含模块不受影响"}
+    ];
+    let importMode = "appendMerge";
+    optList.forEach(opt=>{
+      const item = document.createElement("label");
+      item.style.cssText = "display:flex;align-items:center;gap:6px;font-size:13px;cursor:pointer;";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "importMode";
+      radio.value = opt.val;
+      if(opt.val === importMode) radio.checked = true;
+      radio.onchange = ()=>{ importMode = opt.val; };
+      item.appendChild(radio);
+      item.appendChild(document.createTextNode(opt.label));
+      radioWrap.appendChild(item);
+    });
+    modal.appendChild(radioWrap);
+
+    const fileTip = document.createElement("div");
+    fileTip.style.cssText = "margin-bottom:14px;font-size:13px;color:var(--color-text);";
+    fileTip.textContent = "请选择导出生成的自定义字卡JSON文件：";
+    modal.appendChild(fileTip);
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = ".json";
+    fileInput.style.cssText = "margin-bottom:16px;";
+    modal.appendChild(fileInput);
+
+    const btnRow = document.createElement("div");
+    btnRow.style.cssText = "display:flex;gap:10px;justify-content:flex-end;";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.textContent = "取消";
+    cancelBtn.style.cssText = "padding:8px 16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);cursor:pointer;";
+    cancelBtn.onclick = ()=>mask.remove();
+
+    const okBtn = document.createElement("button");
+    okBtn.textContent = "开始导入";
+    okBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;cursor:pointer;";
+    okBtn.onclick = async ()=>{
+      const file = fileInput.files[0];
+      if(!file) return Toast.show("请选择JSON文件");
+      mask.remove();
+      let importData;
+      try{
+        const txt = await file.text();
+        importData = JSON.parse(txt);
+      }catch(e){
+        console.error(e);
+        return Toast.show("JSON解析失败，请检查文件");
+      }
+      const subgroups = M.cardGroups.custom.subgroups;
+      // 工具：按subgroupId获取对象
+      const getSg = (sid)=> subgroups.find(s=>s.subgroupId === sid);
+
+      // 处理单个字卡数组：appendMerge做内容去重；replaceAll直接覆盖
+      const processCardList = (localList, incomingList, mode, targetContactId)=>{
+        if(mode === "replaceAll"){
+          return incomingList.map(item=>{
+            if(item.scope === "contact") item.contactId = targetContactId;
+            return item;
+          });
+        }else{
+          // appendMerge 去重，以content作为唯一键
+          const existSet = new Set(localList.map(c=>c.content));
+          const addItems = incomingList.filter(card=>!existSet.has(card.content)).map(item=>{
+            if(item.scope === "contact") item.contactId = targetContactId;
+            return item;
+          });
+          return [...localList, ...addItems];
+        }
+      };
+
+      // ---- 公用聊天字卡 publicChat（custom‑global，含innerMap完整结构，没有list字段）
+      if(importData.publicChat){
+        const localSg = getSg("custom‑global");
+        if(importMode === "replaceAll"){
+          localSg.innerMap = JSON.parse(JSON.stringify(importData.publicChat.innerMap));
+        }else{
+          // 追加模式：innerMap 直接整体替换（分类结构复杂，不做卡片粒度合并；如业务需要可再扩展）
+          Toast.show("公用字卡innerMap分类结构采用整段覆盖（追加模式下，分类结构直接使用导入文件）");
+          localSg.innerMap = JSON.parse(JSON.stringify(importData.publicChat.innerMap));
+        }
+      }
+
+      // ---- 专属聊天字卡 privateChat custom‑contact
+      if(importData.privateChat){
+        const localSg = getSg("custom‑contact");
+        localSg.list = processCardList(localSg.list, importData.privateChat.list ?? [], importMode, contactId);
+      }
+      // ----互动功能公用 funGlobal custom‑fun‑global
+      if(importData.funGlobal){
+        const localSg = getSg("custom‑fun‑global");
+        localSg.list = processCardList(localSg.list, importData.funGlobal.list ?? [], importMode, null);
+      }
+      // ----互动功能专属 funContact custom‑fun‑contact
+      if(importData.funContact){
+        const localSg = getSg("custom‑fun‑contact");
+        localSg.list = processCardList(localSg.list, importData.funContact.list ?? [], importMode, contactId);
+      }
+      // 寻踪日常
+      if(importData.trace){
+        const localSg = getSg("custom‑trace");
+        localSg.list = processCardList(localSg.list, importData.trace.list ?? [], importMode, null);
+      }
+      //今日情话
+      if(importData.loveWords){
+        const localSg = getSg("custom‑love‑words");
+        localSg.list = processCardList(localSg.list, importData.loveWords.list ?? [], importMode, null);
+      }
+      //TA询问
+      if(importData.askOpen){
+        const localSg = getSg("custom‑ask‑open");
+        localSg.list = processCardList(localSg.list, importData.askOpen.list ?? [], importMode, null);
+      }
+      //TA小问题
+      if(importData.askChoice){
+        const localSg = getSg("custom‑ask‑choice");
+        localSg.list = processCardList(localSg.list, importData.askChoice.list ?? [], importMode, null);
+      }
+      //TA好奇
+      if(importData.curious){
+        const localSg = getSg("custom‑curious");
+        localSg.list = processCardList(localSg.list, importData.curious.list ?? [], importMode, null);
+      }
+      //TA吐槽
+      if(importData.complain){
+        const localSg = getSg("custom‑complain");
+        localSg.list = processCardList(localSg.list, importData.complain.list ?? [], importMode, null);
+      }
+      //TA查岗
+      if(importData.check){
+        const localSg = getSg("custom‑check");
+        localSg.list = processCardList(localSg.list, importData.check.list ?? [], importMode, null);
+      }
+      //TA邀请
+      if(importData.invite){
+        const localSg = getSg("custom‑invite");
+        localSg.list = processCardList(localSg.list, importData.invite.list ?? [], importMode, null);
+      }
+
+      M.saveToStorage();
+      Toast.show("导入完成，页面刷新渲染");
+      self.render();
+    };
+    btnRow.appendChild(cancelBtn);
+    btnRow.appendChild(okBtn);
+    modal.appendChild(btnRow);
+    mask.appendChild(modal);
+    document.body.appendChild(mask);
+    mask.onclick = e=>{if(e.target === mask) mask.remove();};
   },
 
    showManageGroupsModal() {
@@ -1553,9 +1884,44 @@ textwrap.innerHTML = `
             this.inSubgroupDetail = true;
             this.render();
           };
-          scrollWrap.appendChild(cardItem);
+                  scrollWrap.appendChild(cardItem);
         })
         wrap.appendChild(scrollWrap);
+
+        // ==========【新增：自定义字卡导出导入卡片模块，仅自定义字卡tab展示】==========
+        if(this.activeTab === "custom"){
+          const exportImportWrap = document.createElement("div");
+          exportImportWrap.style.cssText = "margin-top:16px;display:flex;flex-direction:column;gap:10px;";
+
+          // 卡片1：全量导出
+          const exportCard = document.createElement("div");
+          exportCard.style.cssText = "border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;display:flex;align-items:center;justify-content:space-between;background:var(--color-bg);";
+          exportCard.innerHTML = `
+            <div>
+              <div style="font-weight:bold;font-size:14px;color:var(--color-text);">📤自定义字卡全量导出JSON</div>
+              <div style="font-size:12px;color:var(--color-text-2);margin-top:4px;">支持四档导出范围；导出≠设置页整包备份</div>
+            </div>
+            <button style="padding:6px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;">打开导出</button>
+          `;
+          exportCard.querySelector("button").onclick = ()=> this.showCustomCardExportModal();
+
+          //卡片2：全量导入
+          const importCard = document.createElement("div");
+          importCard.style.cssText = "border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;display:flex;align-items:center;justify-content:space-between;background:var(--color-bg);";
+          importCard.innerHTML = `
+            <div>
+              <div style="font-weight:bold;font-size:14px;color:var(--color-text);">📥自定义字卡全量导入JSON</div>
+              <div style="font-size:12px;color:var(--color-text-2);margin-top:4px;">追加合并/整包替换；专属数据请切换到目标联系人再导入</div>
+            </div>
+            <button style="padding:6px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;">打开导入</button>
+          `;
+          importCard.querySelector("button").onclick = ()=> this.showCustomCardImportModal();
+
+          exportImportWrap.appendChild(exportCard);
+          exportImportWrap.appendChild(importCard);
+          wrap.appendChild(exportImportWrap);
+        }
+
         if(this.activeTab === "system"){
           scrollWrap.querySelectorAll('[data-sg-toggle]').forEach(btn=>{
             btn.onclick = (e)=>{
