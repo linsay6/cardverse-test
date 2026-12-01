@@ -58,6 +58,363 @@ export const CardEditorModule = {
     const list = M.getSubgroupCards(tabKey, sgId, contactId);
     return list.length;
   },
+  //#region 自定义字卡导出导入工具
+  /** 深度克隆，剥离不需要运行时的DOM/函数 */
+  deepCloneObj(obj){
+    return JSON.parse(JSON.stringify(obj));
+  },
+
+  /** 按content字段数组去重：追加合并模式使用 */
+  deduplicateByContent(arr){
+    const map = new Set();
+    return arr.filter(item=>{
+      const key = item.content?.trim();
+      if(!key) return false;
+      if(map.has(key)) return false;
+      map.add(key);
+      return true;
+    });
+  },
+
+  /** 打开导出选择弹窗 */
+  openCustomCardExportModal(){
+    const M = window.AuditCardModule;
+    const self = this;
+    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    const mask = document.createElement("div");
+    mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100010;";
+    const modal = document.createElement("div");
+    modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:88%;max-width:520px;max-height:85vh;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:flex;flex-direction:column;";
+
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;";
+    header.innerHTML = `<div style="font-weight:bold;font-size:15px;color:var(--color-text);">自定义字卡导出JSON</div>`;
+    const closeBtn = document.createElement("button");
+    closeBtn.innerHTML = "×";
+    closeBtn.style.cssText = "border:none;background:none;font-size:20px;cursor:pointer;color:var(--color-text‑2);";
+    closeBtn.onclick = ()=>mask.remove();
+    header.appendChild(closeBtn);
+    modal.appendChild(header);
+
+    const noteDom = document.createElement("div");
+    noteDom.style.cssText = "font-size:12px;color:var(--color-text‑2);margin-bottom:14px;line-height:1.5;border:1px dashed var(--color-border);padding:8px;border-radius:8px;";
+    noteDom.innerText =
+`⚠注意：
+· 专属、互动功能‑专属库，换机恢复请切回对应联系人桌面再导入
+· 本文件≠设置页的完整数据备份`;
+    modal.appendChild(noteDom);
+
+    const radioWrap = document.createElement("div");
+    radioWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-bottom:16px;overflow-y:auto;flex:1;";
+    const exportOptList = [
+      {val:"publicChat",label:"公用聊天字卡：全桌面共享（不含互动功能字卡），含分组与停用开关"},
+      {val:"privateChat",label:"专属聊天字卡：仅当前桌面联系人（不含互动功能）；寻踪日常/今日情话/TA六类题库随此档导出"},
+      {val:"funOnly",label:"互动功能字卡（单独）：公用+专属库，含停用开关"},
+      {val:"fullAll",label:"全量导出：公用聊天+专属聊天+互动功能字卡全部"}
+    ];
+    let selectedVal = "publicChat";
+    exportOptList.forEach(opt=>{
+      const item = document.createElement("label");
+      item.style.cssText = "display:flex;gap:6px;align-items:flex-start;font-size:13px;color:var(--color-text);cursor:pointer;";
+      const r = document.createElement("input");
+      r.type="radio";
+      r.name="exportRange";
+      r.value=opt.val;
+      if(opt.val===selectedVal) r.checked=true;
+      r.onchange=()=>{selectedVal = opt.val;};
+      item.appendChild(r);
+      const span = document.createElement("span");
+      span.style.cssText="line-height:1.4";
+      span.textContent = opt.label;
+      item.appendChild(span);
+      radioWrap.appendChild(item);
+    });
+    modal.appendChild(radioWrap);
+
+    const btnRow = document.createElement("div");
+    btnRow.style.cssText = "display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.textContent="取消";
+    cancelBtn.style.cssText = "padding:8px 14px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);cursor:pointer;";
+    cancelBtn.onclick=()=>mask.remove();
+
+    const execBtn = document.createElement("button");
+    execBtn.textContent="开始导出";
+    execBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;cursor:pointer;";
+    execBtn.onclick=()=>{
+      // 构造导出数据包
+      const exportPayload = {
+        meta:{
+          exportAt:Date.now(),
+          contactId: contactId||null,
+          range:selectedVal,
+          version:"custom‑card‑export‑v1"
+        },
+        customGlobal:null,
+        customContact:null,
+        customFunGlobal:null,
+        customFunContact:null,
+        extraSubgroups:[]
+      };
+      const customGroup = M.cardGroups.custom;
+      const sgList = customGroup.subgroups;
+
+      // 公用字卡 custom‑global（innerMap）
+      const sgGlobal = sgList.find(s=>s.subgroupId==="custom‑global");
+      // 专属字卡 custom‑contact
+      const sgContact = sgList.find(s=>s.subgroupId==="custom‑contact");
+      // 互动功能公用、专属
+      const sgFunG = sgList.find(s=>s.subgroupId==="custom‑fun‑global");
+      const sgFunC = sgList.find(s=>s.subgroupId==="custom‑fun‑contact");
+      // extraSubgroups：寻踪日常 /今日情话 /TA六类题库
+      const extraIds = [
+        "custom‑trace","custom‑love‑words",
+        "custom‑ask‑open","custom‑ask‑choice",
+        "custom‑curious","custom‑complain",
+        "custom‑check","custom‑invite"
+      ];
+      const extraSgs = sgList.filter(s=>extraIds.includes(s.subgroupId));
+
+      if(selectedVal==="publicChat"){
+        exportPayload.customGlobal = this.deepCloneObj(sgGlobal||null);
+      }else if(selectedVal==="privateChat"){
+        exportPayload.customContact = this.deepCloneObj(sgContact||null);
+        exportPayload.extraSubgroups = this.deepCloneObj(extraSgs);
+      }else if(selectedVal==="funOnly"){
+        exportPayload.customFunGlobal = this.deepCloneObj(sgFunG||null);
+        exportPayload.customFunContact = this.deepCloneObj(sgFunC||null);
+      }else if(selectedVal==="fullAll"){
+        exportPayload.customGlobal = this.deepCloneObj(sgGlobal||null);
+        exportPayload.customContact = this.deepCloneObj(sgContact||null);
+        exportPayload.customFunGlobal = this.deepCloneObj(sgFunG||null);
+        exportPayload.customFunContact = this.deepCloneObj(sgFunC||null);
+        exportPayload.extraSubgroups = this.deepCloneObj(extraSgs);
+      }
+
+      // 下载json
+      const blob = new Blob([JSON.stringify(exportPayload,null,2)],{type:"application/json"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      const d = new Date();
+      const dateStr = `${d.getFullYear()}${(d.getMonth()+1).toString().padStart(2,"0")}${d.getDate().toString().padStart(2,"0")}`;
+      a.download = `字卡_${selectedVal}_${dateStr}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      Toast.show("导出完成");
+      mask.remove();
+    };
+
+    btnRow.appendChild(cancelBtn);
+    btnRow.appendChild(execBtn);
+    modal.appendChild(btnRow);
+
+    mask.appendChild(modal);
+    document.body.appendChild(mask);
+    mask.onclick = (e)=>{if(e.target===mask) mask.remove();};
+  },
+
+  /** 打开导入弹窗 */
+  openCustomCardImportModal(){
+    const M = window.AuditCardModule;
+    const self = this;
+    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    const mask = document.createElement("div");
+    mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100010;";
+    const modal = document.createElement("div");
+    modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:88%;max-width:520px;max-height:85vh;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.2);display:flex;flex-direction:column;";
+
+    const header = document.createElement("div");
+    header.style.cssText = "display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;";
+    header.innerHTML = `<div style="font-weight:bold;font-size:15px;color:var(--color-text);">自定义字卡导入JSON</div>`;
+    const closeBtn = document.createElement("button");
+    closeBtn.innerHTML = "×";
+    closeBtn.style.cssText = "border:none;background:none;font-size:20px;cursor:pointer;color:var(--color-text‑2);";
+    closeBtn.onclick = ()=>mask.remove();
+    header.appendChild(closeBtn);
+    modal.appendChild(header);
+
+    const noteDom = document.createElement("div");
+    noteDom.style.cssText = "font-size:12px;color:var(--color-text‑2);margin-bottom:14px;line-height:1.5;border:1px dashed var(--color-border);padding:8px;border-radius:8px;";
+    noteDom.innerText =
+`⚠注意：
+· 专属库内容将导入【当前桌面联系人】；别的桌面导出文件请先切到对应联系人再导入
+· 文件不存在的分区不会改动本地现有数据`;
+    modal.appendChild(noteDom);
+
+    // 文件选择
+    const fileWrap = document.createElement("div");
+    fileWrap.style.cssText = "margin-bottom:14px;";
+    const fileInput = document.createElement("input");
+    fileInput.type="file";
+    fileInput.accept=".json";
+    fileWrap.appendChild(fileInput);
+    modal.appendChild(fileWrap);
+
+    // 导入模式单选
+    const modeWrap = document.createElement("div");
+    modeWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-bottom:16px;";
+    const modeOpt = [
+      {val:"mergeAppend",label:"追加合并：保留现有字卡，按内容去重并入（推荐）"},
+      {val:"replaceWhole",label:"整包替换：文件包含的分区清空完全使用文件内容，未包含分区不动"}
+    ];
+    let importMode = "mergeAppend";
+    modeOpt.forEach(opt=>{
+      const lab = document.createElement("label");
+      lab.style.cssText = "display:flex;gap:6px;align-items:center;font-size:13px;color:var(--color-text);cursor:pointer;";
+      const r = document.createElement("input");
+      r.type="radio";
+      r.name="importMode";
+      r.value=opt.val;
+      if(opt.val===importMode) r.checked=true;
+      r.onchange=()=>{importMode = opt.val;};
+      lab.appendChild(r);
+      const span = document.createElement("span");
+      span.textContent = opt.label;
+      lab.appendChild(span);
+      modeWrap.appendChild(lab);
+    });
+    modal.appendChild(modeWrap);
+
+    const btnRow = document.createElement("div");
+    btnRow.style.cssText = "display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;";
+    const cancelBtn = document.createElement("button");
+    cancelBtn.textContent="取消";
+    cancelBtn.style.cssText = "padding:8px 14px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);cursor:pointer;";
+    cancelBtn.onclick=()=>mask.remove();
+
+    const execBtn = document.createElement("button");
+    execBtn.textContent="执行导入";
+    execBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;cursor:pointer;";
+    execBtn.onclick=async ()=>{
+      const file = fileInput.files[0];
+      if(!file) return Toast.show("请选择json文件");
+      let jsonObj;
+      try{
+        const text = await file.text();
+        jsonObj = JSON.parse(text);
+      }catch(e){
+        return Toast.show("JSON解析失败，文件损坏");
+      }
+      if(!jsonObj?.meta?.version?.startsWith("custom‑card‑export‑v1")){
+        return Toast.show("不是合法的自定义字卡导出文件");
+      }
+      const customGroup = M.cardGroups.custom;
+      const sgList = customGroup.subgroups;
+
+      // 公用字卡 custom‑global
+      const sgGlobal = sgList.find(s=>s.subgroupId==="custom‑global");
+      // 专属字卡 custom‑contact
+      const sgContact = sgList.find(s=>s.subgroupId==="custom‑contact");
+      // fun公用、fun专属
+      const sgFunG = sgList.find(s=>s.subgroupId==="custom‑fun‑global");
+      const sgFunC = sgList.find(s=>s.subgroupId==="custom‑fun‑contact");
+      // extra 寻踪/情话/TA题库
+      const extraIds = [
+        "custom‑trace","custom‑love‑words",
+        "custom‑ask‑open","custom‑ask‑choice",
+        "custom‑curious","custom‑complain",
+        "custom‑check","custom‑invite"
+      ];
+
+      // ========== 处理 custom‑global（innerMap结构）==========
+      if(jsonObj.customGlobal && sgGlobal){
+        if(importMode === "replaceWhole"){
+          sgGlobal.innerMap = this.deepCloneObj(jsonObj.customGlobal.innerMap || []);
+        }else{
+          // 追加合并 innerMap 的每个tab‑categories
+          const importInner = this.deepCloneObj(jsonObj.customGlobal.innerMap||[]);
+          importInner.forEach(importTab=>{
+            const localTab = sgGlobal.innerMap.find(t=>t.id === importTab.id);
+            if(!localTab){
+              sgGlobal.innerMap.push(importTab);
+              return;
+            }
+            // tab下categories合并
+            importTab.categories.forEach(importCat=>{
+              const localCat = localTab.categories.find(c=>c.id === importCat.id);
+              if(!localCat){
+                localTab.categories.push(importCat);
+              }else{
+                // 卡片合并去重
+                const allCards = [...localCat.cards, ...importCat.cards];
+                localCat.cards = this.deduplicateByContent(allCards);
+              }
+            });
+          });
+        }
+      }
+
+      // ========== custom‑contact 专属聊天字卡 list（带contactId）==========
+      if(jsonObj.customContact && sgContact){
+        const importListRaw = this.deepCloneObj(jsonObj.customContact.list||[]);
+        // 导入到当前联系人
+        const importList = importListRaw.map(card=>({...card, contactId:contactId}));
+        if(importMode === "replaceWhole"){
+          sgContact.list = importList;
+        }else{
+          const merged = [...sgContact.list, ...importList];
+          sgContact.list = this.deduplicateByContent(merged);
+        }
+      }
+
+      // ========== custom‑fun‑global 互动公用 ==========
+      if(jsonObj.customFunGlobal && sgFunG){
+        const importList = this.deepCloneObj(jsonObj.customFunGlobal.list||[]);
+        if(importMode === "replaceWhole"){
+          sgFunG.list = importList;
+        }else{
+          sgFunG.list = this.deduplicateByContent([...sgFunG.list,...importList]);
+        }
+      }
+      // ========== custom‑fun‑contact 互动专属 ==========
+      if(jsonObj.customFunContact && sgFunC){
+        const importListRaw = this.deepCloneObj(jsonObj.customFunContact.list||[]);
+        const importList = importListRaw.map(card=>({...card, contactId:contactId}));
+        if(importMode === "replaceWhole"){
+          sgFunC.list = importList;
+        }else{
+          sgFunC.list = this.deduplicateByContent([...sgFunC.list,...importList]);
+        }
+      }
+
+      // ========== extraSubgroups：寻踪日常、今日情话、TA六类题库 ==========
+      if(Array.isArray(jsonObj.extraSubgroups)){
+        jsonObj.extraSubgroups.forEach(importSg=>{
+          if(!importSg?.subgroupId) return;
+          const localSg = sgList.find(s=>s.subgroupId === importSg.subgroupId);
+          if(!localSg) return;
+          let importCards = this.deepCloneObj(importSg.list||[]);
+          // 属于contact专属的子分组，补contactId
+          const contactScopeIds = ["custom‑trace","custom‑love‑words","custom‑ask‑open","custom‑ask‑choice","custom‑curious","custom‑complain","custom‑check","custom‑invite"];
+          if(contactScopeIds.includes(importSg.subgroupId)){
+            importCards = importCards.map(c=>({...c,contactId:contactId}));
+          }
+          if(importMode === "replaceWhole"){
+            localSg.list = importCards;
+          }else{
+            localSg.list = this.deduplicateByContent([...localSg.list,...importCards]);
+          }
+        });
+      }
+
+      // 保存并刷新界面
+      M.saveToStorage();
+      Toast.show("导入完成");
+      mask.remove();
+      self.render();
+    };
+
+    btnRow.appendChild(cancelBtn);
+    btnRow.appendChild(execBtn);
+    modal.appendChild(btnRow);
+
+    mask.appendChild(modal);
+    document.body.appendChild(mask);
+    mask.onclick = (e)=>{if(e.target===mask) mask.remove();};
+  },
+  //#endregion
 
    showManageGroupsModal() {
     const M = window.AuditCardModule;
@@ -1085,16 +1442,34 @@ btnWrap.appendChild(delBtn);
           }
           tabHtml += `<button data-tab-key="${k}" style="padding:6px 10px;border-radius:99px;border:none;${active};display:flex;align-items:center">${tabNames[k]}${badge}</button>`;
         })
+                })
         tabHtml += `</div>`;
+        //====新增导出导入按钮行====
+        tabHtml += `
+        <div id="card‑export‑import‑bar" style="display:flex;gap:8px;margin‑bottom:12px;justify‑content:flex‑end;">
+          <button data‑action="open‑export‑modal" style="padding:5px 10px;border‑radius:6px;border:1px solid var(--color‑border);background:var(--color‑bg);color:var(--color‑text);font‑size:12px;cursor:pointer;">📤导出自定义字卡</button>
+          <button data‑action="open‑import‑modal" style="padding:5px 10px;border‑radius:6px;border:none;background:var(--color‑main);color:#fff;font‑size:12px;cursor:pointer;">📥导入自定义字卡</button>
+        </div>`;
+        //====结束====
         if(this.activeTab !== "auditReport"){
             tabHtml += `
-            <input id="top-main-search" placeholder="搜索当前分类下所有字卡标题/内容..." value="${this._cardSearch||""}"
-            style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg);color:var(--color-text);font-size:13px;">`;
+            <input id="top‑main‑search" placeholder="搜索当前分类下所有字卡标题/内容..." value="${this._cardSearch||""}"
+            style="width:100%;box‑sizing:border‑box;padding:8px;border:1px solid var(--color‑border);border‑radius:var(--radius‑btn);background:var(--color‑bg);color:var(--color‑text);font‑size:13px;">`;
         }
         tabHtml += `</div>`;
         wrap.innerHTML = tabHtml;
+        //绑定导出导入按钮事件
+        wrap.querySelectorAll('[data‑action]').forEach(btn=>{
+          const act = btn.dataset.action;
+          if(act === "open‑export‑modal"){
+            btn.onclick = ()=>this.openCustomCardExportModal();
+          }else if(act === "open‑import‑modal"){
+            btn.onclick = ()=>this.openCustomCardImportModal();
+          }
+        });
 
-        const topSearch = wrap.querySelector("#top-main-search");
+        const topSearch = wrap.querySelector("#top‑main‑search");
+
         if(topSearch){
             topSearch.oninput = ()=>{
                 this._cardSearch = topSearch.value.trim();
