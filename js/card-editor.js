@@ -1057,14 +1057,22 @@ btnWrap.appendChild(delBtn);
     searchInput.value = this._innerSearchKeyword || "";
     searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;margin-bottom:8px;";
     
-    const handleInnerSearch = () => {
+        const handleInnerSearch = () => {
         this._innerSearchKeyword = searchInput.value;
-        this.render();
-        const newSearch = document.getElementById("inner-tab-search-input");
-        if (newSearch) { newSearch.focus(); newSearch.setSelectionRange(newSearch.value.length, newSearch.value.length); }
+        this.render(); // 触发重绘
+        // 使用 setTimeout 确保 DOM 渲染完成后再恢复焦点，避免输入中断
+        setTimeout(() => {
+            const newSearch = document.getElementById("inner-tab-search-input");
+            if (newSearch) {
+                newSearch.focus();
+                // 将光标移至末尾
+                const len = newSearch.value.length;
+                newSearch.setSelectionRange(len, len);
+            }
+        }, 0);
     };
-    searchInput.oninput = (e) => { if (e && e.isComposing) return; handleInnerSearch(); };
-    searchInput.oncompositionend = handleInnerSearch;
+    // 移除 isComposing 拦截，确保每次输入（包括拼音上屏）都能实时触发搜索渲染
+    searchInput.oninput = handleInnerSearch;
     wrap.appendChild(searchInput);
 
       // 3. 根据当前tabId渲染不同录入控件
@@ -1594,9 +1602,15 @@ scrollbar-width:none;
     <div style="font-size:11px;color:var(--color-text-2);max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
   </div>
   `;
-        }else if(card.mediaType === "image"){
-          // 图片保持原有大尺寸不变，添加 class 用于绑定点击重命名
-          text.innerHTML = `<img src="${card.content}" class="image-card-rename" data-card-id="${card.id}" style="max-width:100%;max-height:220px;object-fit:contain;cursor:pointer;" alt="图片">`;
+           }else if(card.mediaType === "image"){
+          // 图片：增加外框容器，并在图片下方显示名字（类似表情包）
+          const name = card.displayName || card.title || "";
+          text.innerHTML = `
+          <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;" class="image-card-rename" data-card-id="${card.id}">
+            <img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:6px;" alt="图片">
+            <div style="font-size:11px;color:var(--color-text-2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
+          </div>
+          `;
         }else if(card.mediaType === "voice"){
   // 语音：图2样式，条目布局，麦克风+名称+播放按钮，点击名称重命名
   const name = card.displayName || card.title || "";
