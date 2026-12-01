@@ -1887,6 +1887,7 @@ textwrap.innerHTML = `
         scrollWrap.appendChild(stylePanelScroll);
         const kw = (this._cardSearch || "").toLowerCase();
         group.subgroups.forEach(sg=>{
+          const sgCount = this.getSubgroupCardCount(this.activeTab, sg.subgroupId, contactId);
           let sgCardList = M.getSubgroupCards(this.activeTab, sg.subgroupId, contactId);
           if(kw){
             sgCardList = sgCardList.filter(card=>{
@@ -1895,9 +1896,7 @@ textwrap.innerHTML = `
               return t.includes(kw) || c.includes(kw);
             })
           }
-          const sgCount = sgCardList.length;
           if(kw && sgCount <= 0) return;
-
           const cardItem = document.createElement("div");
           const isGroupOff = !!sg.isGroupDisabled;
           cardItem.style.cssText = `
