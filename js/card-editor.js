@@ -74,15 +74,20 @@ export const CardEditorModule = {
 
   // ==========【新增】自定义字卡导出导入工具 ==========
   /** 下载json文件工具 */
-  _downloadJsonFile(data, filename) {
+    _downloadJsonFile(data, filename) {
     const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    a.style.display = "none";
+    a.href = objectUrl;
     a.download = filename;
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(a.href);
+    // 延迟释放blob临时url，避免下载还没读取完成就被销毁
+    setTimeout(() => {
+      URL.revokeObjectURL(objectUrl);
+    }, 800);
   },
 
   /** 弹出导出选择弹窗，4档位：publicChat / privateChat / funGroup / fullAll */
@@ -1068,15 +1073,21 @@ btnWrap.appendChild(delBtn);
     const exportFullJsonBtn = document.createElement("button");
     exportFullJsonBtn.textContent = "导出全部(含分组)";
     exportFullJsonBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
-    exportFullJsonBtn.onclick = ()=>{
+        exportFullJsonBtn.onclick = ()=>{
       // deep拷贝，避免修改内存原对象
       const exportObj = JSON.parse(JSON.stringify(currentGroup));
       const blob = new Blob([JSON.stringify(exportObj,null,2)], {type:"application/json"});
+      const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
+      a.style.display = "none";
+      a.href = objectUrl;
       a.download = `${currentGroup.name}_完整备份.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(a.href);
+      a.remove();
+      setTimeout(()=>{
+        URL.revokeObjectURL(objectUrl);
+      },800);
     };
 
     const manageBtn = document.createElement("button");
