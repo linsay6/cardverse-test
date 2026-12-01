@@ -1034,7 +1034,12 @@ btnWrap.appendChild(delBtn);
     let showCardsAll = [];
     cats.forEach(c => {
         let cCards = c.cards;
-        if (kw) cCards = cCards.filter(card => card.content.toLowerCase().includes(kw));
+        if (kw) cCards = cCards.filter(card => {
+  const searchText = kw.toLowerCase();
+  const nameText = (card.displayName || card.title || "").toLowerCase();
+  const contentText = (card.content || "").toLowerCase();
+  return nameText.includes(searchText) || contentText.includes(searchText);
+});
         showCardsAll.push(...cCards);
     });
     allCheckInput.checked = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
@@ -1335,7 +1340,12 @@ scrollbar-width:none;
         if (cat.expanded) {
           const cardList = document.createElement("div");
           cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""}`;
-          const showCards = kw ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase())) : cat.cards;
+        const showCards = kw ? cat.cards.filter(c => {
+  const searchText = kw.toLowerCase();
+  const nameText = (c.displayName || c.title || "").toLowerCase();
+  const contentText = (c.content || "").toLowerCase();
+  return nameText.includes(searchText) || contentText.includes(searchText);
+}) : cat.cards;
           
           if (showCards.length === 0) {
             cardList.innerHTML = `<div style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
@@ -1361,17 +1371,31 @@ scrollbar-width:none;
                   // 文本 / emoji
                   text.style.cssText += "font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
                   text.textContent = card.content;
-              }else if(card.mediaType === "sticker"){
-                  // 表情包：小尺寸图片 max‑width:80px
-                  text.innerHTML = `<img src="${card.content}" style="max-width:80px;max-height:80px;object-fit:contain;" alt="表情包">`;
-              }else if(card.mediaType === "image"){
-                  // 图片：大尺寸，适合照片细节，撑满可用宽度
-                  text.innerHTML = `<img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;" alt="图片">`;
-              }else if(card.mediaType === "voice"){
-                  // 语音音频播放器，显示编辑过的名字
-                  const name = card.displayName || card.title;
-                  text.innerHTML = `<div style="font-size:12px;margin-bottom:4px;">🎤${name}</div><audio controls preload="none" style="max-width:100%;"><source src="${card.content}">`;
-              }
+             }else if(card.mediaType === "sticker"){
+  // 表情包：网格卡片样式，点击图片打开重命名弹窗
+  const name = card.displayName || card.title || "";
+  text.innerHTML = `
+  <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;" class="sticker-card-rename" data-card-id="${card.id}">
+    <img src="${card.content}" style="width:80px;height:80px;object-fit:contain;border-radius:6px;" alt="表情包">
+    <div style="font-size:11px;color:var(--color-text-2);max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
+  </div>
+  `;
+}else if(card.mediaType === "image"){
+  // 图片保持原有大尺寸不变
+  text.innerHTML = `<img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;" alt="图片">`;
+}else if(card.mediaType === "voice"){
+  // 语音：图2样式，条目布局，麦克风+名称+播放按钮，点击名称重命名
+  const name = card.displayName || card.title || "";
+  text.innerHTML = `
+  <div style="display:flex;align-items:center;gap:10px;width:100%;" class="voice-card-rename" data-card-id="${card.id}">
+    <div style="width:36px;height:36px;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+    </div>
+    <div style="flex:1;font-size:13px;cursor:pointer;">${name}</div>
+    <audio controls preload="none" style="width:120px;"><source src="${card.content}">
+  </div>
+  `;
+}
 
               // 操作按钮组 (发送、编辑、小眼睛、删除)
               const ops = document.createElement("div");
@@ -1392,6 +1416,37 @@ scrollbar-width:none;
 
               ops.appendChild(sendBtn); ops.appendChild(editBtn); ops.appendChild(toggleDisableBtn); ops.appendChild(delBtnCard);
               cardEl.appendChild(ck); cardEl.appendChild(text); cardEl.appendChild(ops);
+              // 表情包/语音点击重命名弹窗（图3 编辑图片名称弹窗）
+const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
+const voiceRenameDom = cardEl.querySelector('.voice-card-rename');
+const openRenameModal = ()=>{
+  const mask = document.createElement("div");
+  mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100005;";
+  const modal = document.createElement("div");
+  modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:85%;max-width:420px;box-shadow:0 4px 12px rgba(0,0,0,0.2);";
+  modal.innerHTML = `
+    <div style="font-weight:bold;font-size:15px;margin-bottom:14px;color:var(--color-text);">编辑名称</div>
+    <input id="rename-input" placeholder="给这张图起个名字，之后可搜索；留空=不参与搜索" value="${card.displayName||''}" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;margin-bottom:16px;">
+    <div style="display:flex;gap:10px;justify-content:flex-end;">
+      <button id="rename-cancel" style="padding:8px 16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);cursor:pointer;">取消</button>
+      <button id="rename-ok" style="padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;cursor:pointer;">确定</button>
+    </div>
+  `;
+  mask.appendChild(modal);
+  document.body.appendChild(mask);
+  mask.onclick = e=>{ if(e.target === mask) mask.remove(); };
+  modal.querySelector('#rename-cancel').onclick = ()=>mask.remove();
+  modal.querySelector('#rename-ok').onclick = ()=>{
+    const newName = modal.querySelector('#rename-input').value.trim();
+    card.displayName = newName;
+    M.saveToStorage();
+    mask.remove();
+    self.render();
+    Toast.show("名称已保存");
+  };
+};
+if(stickerRenameDom) stickerRenameDom.onclick = openRenameModal;
+if(voiceRenameDom) voiceRenameDom.onclick = openRenameModal;
               cardList.appendChild(cardEl);
             });
           }
