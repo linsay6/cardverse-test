@@ -24,7 +24,6 @@ export const CardEditorModule = {
   _innerSelectedCards: new Set(),
   inInnerTabDetail: false, // 控制是否进入具体Tab（图3）
   _innerActiveCategoryId: null, // 当前选中的分类
-  _lastContactId: null, // 记录上一次渲染时的联系人ID，用于识别联系人切换并重置导航状态
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
     { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
@@ -71,11 +70,11 @@ export const CardEditorModule = {
         return total;
     }
     // =====新增：专属字卡 custom‑contact，读取当前联系人 contactInnerMap =====
-        if(tabKey === "custom" && sgId === "custom-contact"){
+    if(tabKey === "custom" && sgId === "custom-contact"){
         const group = M.cardGroups[tabKey];
         const sg = group.subgroups.find(s=>s.subgroupId === sgId);
-        if(!sg || !sg?.contactInnerMap || !contactId) return 0;
-        const perContactData = sg.contactInnerMap?.[contactId];
+        if(!sg || !sg.contactInnerMap || !contactId) return 0;
+        const perContactData = sg.contactInnerMap[contactId];
         if(!perContactData) return 0;
         let total = 0;
         perContactData.forEach(tab=>{
@@ -153,7 +152,7 @@ export const CardEditorModule = {
           });
         }
         // =====新增：专属字卡 custom‑contact：读取当前联系人 contactInnerMap =====
-     else if(sg.subgroupId === "custom-contact" && sg?.contactInnerMap && contactId && sg.contactInnerMap?.[contactId]){
+        else if(sg.subgroupId === "custom-contact" && sg.contactInnerMap && contactId && sg.contactInnerMap[contactId]){
           const perContactData = sg.contactInnerMap[contactId];
           perContactData.forEach(tab => {
             (tab.categories || []).forEach(cat => {
@@ -1077,86 +1076,24 @@ btnWrap.appendChild(delBtn);
   renderCustomContactEditor(wrap, group, M, contactId) {
     const contactSg = group.subgroups.find(sg => sg.subgroupId === 'custom-contact');
     if (!contactSg) return;
-        // 初始化联系人map，如果不存在则创建对象容器
+    // 初始化联系人map，如果不存在则创建对象容器
     if(!contactSg.contactInnerMap) contactSg.contactInnerMap = {};
-
-    // 8个标准专属Tab模板（顺序与公用字卡保持一致）
-    const STANDARD_CONTACT_TABS = [
-      { id:"main", name:"主字卡", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"kaomoji", name:"颜文字", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"emoji", name:"emoji", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"sticker", name:"表情包", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"image", name:"图片", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"pat", name:"拍一拍", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"voice", name:"语音", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"dream", name:"梦角自由造句", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] }
-    ];
-
-        let perContactData = contactSg.contactInnerMap?.[contactId];
-
-    // 8个标准专属Tab模板（顺序与公用字卡保持一致）
-    const STANDARD_CONTACT_TABS = [
-      { id:"main", name:"主字卡", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"kaomoji", name:"颜文字", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"emoji", name:"emoji", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"sticker", name:"表情包", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"image", name:"图片", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"pat", name:"拍一拍", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"voice", name:"语音", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
-      { id:"dream", name:"梦角自由造句", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] }
-    ];
-
-    if(!Array.isArray(perContactData)){
-      // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
-      perContactData = STANDARD_CONTACT_TABS.map(t => JSON.parse(JSON.stringify(t)));
-      contactSg.contactInnerMap[contactId] = perContactData;
-      M.saveToStorage();
-    }else{
-      // 已有数据：按 tab.id 去重，重复的只保留第一条；再补齐缺失的标准Tab；剔除无效项
-      const seenIds = new Set();
-      const dedupedTabs = [];
-      perContactData.forEach(tab => {
-        if(tab && tab.id && !seenIds.has(tab.id)){
-          seenIds.add(tab.id);
-          dedupedTabs.push(tab);
-        }
-      });
-      STANDARD_CONTACT_TABS.forEach(stdTab => {
-        if(!seenIds.has(stdTab.id)){
-          dedupedTabs.push(JSON.parse(JSON.stringify(stdTab)));
-        }
-      });
-      perContactData = dedupedTabs;
-      contactSg.contactInnerMap[contactId] = dedupedTabs;
+    // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
+    if(!contactSg.contactInnerMap[contactId]){
+      contactSg.contactInnerMap[contactId] = [
+        { id:"main", name:"主字卡", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+        { id:"kaomoji", name:"颜文字", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+        { id:"emoji", name:"emoji", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+        { id:"sticker", name:"表情包", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+        { id:"image", name:"图片", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+        { id:"pat", name:"拍一拍", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+        { id:"voice", name:"语音", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+        { id:"dream", name:"梦角自由造句", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+      ];
       M.saveToStorage();
     }
-
     const currentInnerMap = contactSg.contactInnerMap[contactId];
-      // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
-      perContactData = STANDARD_CONTACT_TABS.map(t => JSON.parse(JSON.stringify(t)));
-      contactSg.contactInnerMap[contactId] = perContactData;
-      M.saveToStorage();
-    }else{
-      // 已有数据：按 tab.id 去重，重复的只保留第一条；再补齐缺失的标准Tab；剔除无效项
-      const seenIds = new Set();
-      const dedupedTabs = [];
-      perContactData.forEach(tab => {
-        if(tab && tab.id && !seenIds.has(tab.id)){
-          seenIds.add(tab.id);
-          dedupedTabs.push(tab);
-        }
-      });
-      STANDARD_CONTACT_TABS.forEach(stdTab => {
-        if(!seenIds.has(stdTab.id)){
-          dedupedTabs.push(JSON.parse(JSON.stringify(stdTab)));
-        }
-      });
-      perContactData = dedupedTabs;
-      contactSg.contactInnerMap[contactId] = dedupedTabs;
-      M.saveToStorage();
-    }
 
-    const currentInnerMap = contactSg.contactInnerMap[contactId];
     if (this.inInnerTabDetail) {
         // isContactMode=true：标记是专属页面，标题加【专属】、关闭提交审核
         this.renderInnerTabDetail(wrap, { innerMap: currentInnerMap }, M, true);
@@ -2126,24 +2063,8 @@ ops.appendChild(delBtnCard);
     EventBus.on("my-audit-data-updated", () => this.render());
   },
 
-    render() {
+  render() {
     if (!this.rootEl || !window.AuditCardModule) return;
-
-    // =====新增：检测联系人是否切换，切换则重置全部导航与选中状态，防止残留上一个联系人的专属字卡界面=====
-    const _renderContactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-    if (this._lastContactId !== _renderContactId) {
-      this._lastContactId = _renderContactId;
-      this.activeSubTab = null;
-      this.inSubgroupDetail = false;
-      this.inInnerTabDetail = false;
-      this._currentInnerTabId = "main";
-      this._innerActiveCategoryId = null;
-      this._innerSelectedCards.clear();
-      this._selectedCards.clear();
-      this._innerSearchKeyword = "";
-      this._cardSearch = "";
-    }
-
         this.rootEl.style.display = "flex";
     this.rootEl.style.flexDirection = "column";
     this.rootEl.style.height = "100%";
@@ -2634,8 +2555,8 @@ textwrap.innerHTML = `
         scrollWrap.appendChild(stylePanelScroll);
               const kw = (this._cardSearch || "").trim().toLowerCase();
         group.subgroups.forEach(sg=>{
-       let sgCardList = M.getSubgroupCards(this.activeTab, sg.subgroupId, contactId);
-
+          let sgCardList = M.getSubgroupCards(this.activeTab, sg.subgroupId, contactId);
+          
           // 如果是公用字卡，将所有深层 innerMap 的卡片提取出来参与搜索
           if (sg.subgroupId === "custom-global" && sg.innerMap) {
               sgCardList = [];
@@ -2644,18 +2565,6 @@ textwrap.innerHTML = `
                       tab.categories.forEach(cat => sgCardList.push(...cat.cards));
                   }
               });
-          }
-          // =====新增：专属字卡 custom-contact，将当前联系人 contactInnerMap 深层卡片提取出来参与外层数量统计=====
-          else if (sg.subgroupId === "custom-contact" && sg?.contactInnerMap) {
-              sgCardList = [];
-              const perContactData = contactId ? sg.contactInnerMap?.[contactId] : null;
-              if (perContactData && Array.isArray(perContactData)) {
-                  perContactData.forEach(tab => {
-                      if (tab.categories) {
-                          tab.categories.forEach(cat => sgCardList.push(...(cat.cards || [])));
-                      }
-                  });
-              }
           }
 
           if(kw){
