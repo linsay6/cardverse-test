@@ -1481,23 +1481,26 @@ export const CardEditorModule = {
         if (cat.expanded) {
           const cardList = document.createElement("div");
           cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""}`;
-          const showCards = kw ? baseCards.filter(c => {
+            const showCards = kw ? baseCards.filter(c => {
             const searchText = kw.toLowerCase();
             const nameText = (c.displayName || c.title || "").toLowerCase();
             const contentText = (c.content || "").toLowerCase();
             return nameText.includes(searchText) || contentText.includes(searchText);
           }) : baseCards;
           
+          // 搜索过滤后本分类无匹配，直接跳过渲染整个分类容器，对齐2700行为
           if (kw && showCards.length === 0) {
               return;
           }
           if (showCards.length === 0) {
             cardList.innerHTML = `<div style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
           } else {
+
             showCards.forEach(card => {
               const cardEl = document.createElement("div");
+              cardEl.dataset.cardId = String(card.id);
               cardEl.style.cssText = `padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}display:flex;align-items:center;gap:6px;`;
-              
+
               const ck = document.createElement("input"); ck.type = "checkbox";
               ck.checked = this._innerSelectedCards.has(card.id);
               ck.onchange = () => {
