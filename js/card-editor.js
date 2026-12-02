@@ -1018,14 +1018,7 @@ btnWrap.appendChild(delBtn);
     renderCustomGlobalEditor(wrap, group, M) {
     const globalSg = group.subgroups.find(sg => sg.subgroupId === 'custom-global');
     if (!globalSg || !globalSg.innerMap) return;
-
-    // =========【BUG修复：进入公用字卡强制重置内层页面状态，清除残留脏标记】=========
-    this.inInnerTabDetail = false;
-    this._currentInnerTabId = null;
-    this._innerActiveCategoryId = null;
-    this._innerSelectedCards.clear();
-    // =====================================================================================
-
+    
     // 若在内部详情页，渲染图3
     if (this.inInnerTabDetail) {
         this.renderInnerTabDetail(wrap, globalSg, M);
@@ -2623,9 +2616,16 @@ textwrap.innerHTML = `
             </div>
             <div style="padding:2px 8px;border-radius:99px;background:var(--color-main);color:#fff;font-size:11px">${sgCount}</div>
           `;
-          cardItem.onclick = ()=>{
+           cardItem.onclick = ()=>{
             this.activeSubTab = sg.subgroupId;
             this.inSubgroupDetail = true;
+            // ✅只在【进入公用字卡 / 专属字卡】分组的一瞬间，重置内层tab状态，解决残留脏状态
+            if(sg.subgroupId === "custom-global" || sg.subgroupId === "custom-contact"){
+                this.inInnerTabDetail = false;
+                this._currentInnerTabId = null;
+                this._innerActiveCategoryId = null;
+                this._innerSelectedCards.clear();
+            }
             this.render();
           };
         scrollWrap.appendChild(cardItem);
