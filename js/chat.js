@@ -504,27 +504,25 @@ stickerBtn.onclick = ()=>{
   },
 
   // =========【新增：表情包/语音弹窗完整实现】==========
-      openStickerPopup(){
+  openStickerPopup(){
     const self = this;
     const M = window.AuditCardModule;
     const contactId = self.activeContactId;
     const contactInfo = self.activeContactInfo;
-    // 读取昵称，实时动态更新tab标题
     const dreamNick = contactInfo?.name || "梦角";
     const myNick = contactInfo?.myNick || "我";
 
-    // 弹窗状态
-    let activeStickerTab = "public"; // public公用 / dream梦角专属 / me我的
+    let activeStickerTab = "public";
 
     const mask = document.createElement("div");
-    // ✅修复弹窗：改为屏幕居中，增加padding防止小屏幕裁切
-    mask.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99998;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;`;
+    // 修改mask：固定铺满，子元素靠底部对齐
+    mask.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99998;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;`;
     const panel = document.createElement("div");
+    // 重点修改panel：宽度100%，max-width限制，圆角只在顶部，不再max-height:75vh，改成固定最大高度
     panel.style.cssText = `
-      width:100%;max-width:520px;background:var(--color-bg);border-radius:14px;
-      max-height:75vh;display:flex;flex-direction:column;overflow:hidden;
+      width:100%;max-width:520px;background:var(--color-bg);border-radius:14px 14px 0 0;
+      max-height:65vh;display:flex;flex-direction:column;overflow:hidden;
     `;
-    //头部tab栏
     const tabWrap = document.createElement("div");
     tabWrap.style.cssText = `display:flex;border-bottom:1px solid var(--color-border);flex-shrink:0;`;
     const tabList = [
@@ -557,27 +555,22 @@ stickerBtn.onclick = ()=>{
       contentWrap.innerHTML = "";
       let cardList = [];
       if(activeStickerTab === "public"){
-        //公用表情包：custom‑global innerMap sticker + voice分类
         cardList = M.getPublicMediaCards();
       }else if(activeStickerTab === "dream"){
-        //梦角专属：custom‑fun‑contact
         cardList = M.getContactFunMediaCards(contactId);
       }else if(activeStickerTab === "me"){
-        //我的表情包 custom‑contact
         cardList = M.getMyContactMediaCards(contactId);
       }
       if(cardList.length === 0){
         contentWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);">暂无表情包/语音，请到字卡库上传</div>`;
         return;
       }
-      //网格渲染表情包，语音单独一行
       const gridWrap = document.createElement("div");
       gridWrap.style.cssText = `display:grid;grid-template-columns:repeat(auto-fill,72px);gap:8px;`;
       cardList.forEach(card=>{
         const item = document.createElement("div");
         item.style.cssText = `border:1px solid var(--color-border);border-radius:8px;overflow:hidden;cursor:pointer;background:var(--color-bg);`;
         if(card.mediaType === "sticker" || card.mediaType === "image"){
-          // ✅增加 crossorigin 修复base64图片偶现裂图
           item.innerHTML = `<img src="${card.content}" crossorigin="" style="width:70px;height:70px;object-fit:contain;">`;
           item.onclick = ()=>{
             self.sendMediaCard(card,"bot");
