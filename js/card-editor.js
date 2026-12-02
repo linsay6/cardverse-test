@@ -40,13 +40,14 @@ export const CardEditorModule = {
   getModuleMeta(sgId){
     return this.moduleMeta.find(m=>m.subgroupId === sgId) ?? {type:"A",desc:""};
   },
-    getTabTotalCardCount(tabKey, contactId) {
+     getTabTotalCardCount(tabKey, contactId) {
     const M = window.AuditCardModule;
+    const cid = contactId || window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
     const group = M.cardGroups[tabKey];
     if(!group || !group.subgroups) return 0;
     let total = 0;
     group.subgroups.forEach(sg=>{
-      total += this.getSubgroupCardCount(tabKey, sg.subgroupId, contactId);
+      total += this.getSubgroupCardCount(tabKey, sg.subgroupId, cid);
     })
     return total;
   },
@@ -82,8 +83,10 @@ export const CardEditorModule = {
     }
     return sg.innerMapByContact[contactId];
   },
-    getSubgroupCardCount(tabKey, sgId, contactId) {
+   getSubgroupCardCount(tabKey, sgId, contactId) {
     const M = window.AuditCardModule;
+    // 加上兜底，确保 cid 绝对有值
+    const cid = contactId || window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
     // 公用字卡 custom-global
     if(tabKey === "custom" && sgId === "custom-global"){
         const group = M.cardGroups[tabKey];
@@ -104,7 +107,7 @@ export const CardEditorModule = {
       const group = M.cardGroups[tabKey];
       const sg = group.subgroups.find(s=>s.subgroupId === sgId);
       if(!sg) return 0;
-      const innerMap = contactId ? this._ensureContactInnerMap(sg, contactId) : (sg.innerMap || []);
+      const innerMap = cid ? this._ensureContactInnerMap(sg, cid) : (sg.innerMap || []);
       let total = 0;
       innerMap.forEach(tab=>{
           if(tab.categories){
@@ -116,7 +119,7 @@ export const CardEditorModule = {
       return total;
     }
     // 其他普通 subgroup
-    const list = M.getSubgroupCards(tabKey, sgId, contactId);
+    const list = M.getSubgroupCards(tabKey, sgId, cid);
     return list.length;
 },
   // ========== 搜索相关 ==========
@@ -1035,7 +1038,7 @@ export const CardEditorModule = {
     };
     const title = document.createElement("span");
     title.style.cssText = "font-weight:bold;font-size:15px;color:var(--color-text);";
-    title.textContent = currentGroup.name;
+    title.textContent = (isContactSg ? "【专属】" : "") + currentGroup.name;
     topBar.appendChild(backBtn); topBar.appendChild(title);
     wrap.appendChild(topBar);
     // 搜索框
@@ -1831,14 +1834,23 @@ export const CardEditorModule = {
     mask.onclick = (e) => { if (e.target === mask) { mask.remove(); self.render(); } };
   },
    // 首次启动：把老 innerMap 按 contactId 拆分到 innerMapByContact
-  _migrateContactData() {
+   _migrateContactData() {
     const M = window.AuditCardModule;
     if (!M || !M.cardGroups || !M.cardGroups.custom) return;
     const sg = M.cardGroups.custom.subgroups.find(s => s.subgroupId === "custom-contact");
     if (!sg || sg.innerMapByContact) return;
+    
     const old = sg.innerMap || [];
+    const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    if (!currentCid) return; // 没拿到当前联系人时不执行迁移，避免数据错乱
+
     const contactIds = new Set();
-    old.forEach(tab => (tab.categories || []).forEach(cat => (cat.cards || []).forEach(c => { if (c.contactId) contactIds.add(c.contactId); })));
+    old.forEach(tab => (tab.categories || []).forEach(cat => (cat.cards || []).forEach(c => { 
+       if (c.contactId) contactIds.add(c.contactId); 
+       else contactIds.add(currentCid); // 如果老卡没带 contactId，归给当前联系人防止丢失
+    })));
+    if (contactIds.size === 0) contactIds.add(currentCid);
+
     const map = {};
     contactIds.forEach(cid => {
       map[cid] = old.map(tab => ({
@@ -1849,7 +1861,8 @@ export const CardEditorModule = {
           name: cat.name,
           expanded: cat.expanded !== false,
           isDisabled: !!cat.isDisabled,
-          cards: (cat.cards || []).filter(c => c.contactId === cid).map(c => ({ ...c }))
+          // 过滤卡片：包含该联系人的，或者没有ID的老卡片
+          cards: (cat.cards || []).filter(c => c.contactId === cid || (!c.contactId && cid === currentCid)).map(c => ({ ...c, contactId: cid }))
         }))
       }));
     });
