@@ -206,21 +206,28 @@ const ChatModule = {
     extendBtn.style.padding = "0 4px";
 
     // ============【新增表情包弹窗按钮】============
-    const stickerBtn = document.createElement("button");
-    stickerBtn.id = "chat‑sticker‑btn";
-    stickerBtn.innerText = "😀";
-    stickerBtn.style.border = "none";
-    stickerBtn.style.background = "transparent";
-    stickerBtn.style.fontSize = "20px";
-    stickerBtn.style.cursor = "pointer";
-    stickerBtn.style.padding = "0 4px";
-    stickerBtn.onclick = ()=>{
-        if (!this.activeContactId) {
-            Toast.show("请先选中联系人");
-            return;
-        }
-        this.openStickerPopup();
-    };
+const stickerBtn = document.createElement("button");
+stickerBtn.id = "chat‑sticker‑btn";
+stickerBtn.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <circle cx="12" cy="12" r="10"></circle>
+  <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+  <line x1="9" y1="9" x2="9.01" y2="9"></line>
+  <line x1="15" y1="9" x2="15.01" y2="9"></line>
+</svg>`;
+stickerBtn.style.border = "none";
+stickerBtn.style.background = "transparent";
+stickerBtn.style.cursor = "pointer";
+stickerBtn.style.padding = "0 4px";
+stickerBtn.style.display = "flex";
+stickerBtn.style.alignItems = "center";
+stickerBtn.style.justifyContent = "center";
+stickerBtn.onclick = ()=>{
+    if (!this.activeContactId) {
+        Toast.show("请先选中联系人");
+        return;
+    }
+    this.openStickerPopup();
+};
 
     this.inputEl = document.createElement('input');
     this.inputEl.style.flex = "1";
