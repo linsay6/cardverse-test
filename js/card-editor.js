@@ -1092,24 +1092,37 @@ btnWrap.appendChild(delBtn);
         }
         inputEl.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
         wrap.appendChild(inputEl);
-           }else if(["sticker","image"].includes(tabId)){
+         }else if(["sticker","image"].includes(tabId)){
         // 表情包sticker /图片image：批量图片文件导入
         isMediaTab = true;
         const tipDom = document.createElement("div");
         tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
         tipDom.textContent = tabId === "sticker" ? "批量选择表情包图片，多选导入，表情包小尺寸展示" : "批量选择图片，多选导入，图片将以大尺寸展示适合照片细节";
         wrap.appendChild(tipDom);
-        // 隐藏原生file input，自定义主题色按钮
+        // 隐藏原生file input，自定义主题色按钮 + 文件计数提示
         fileInput = document.createElement("input");
         fileInput.type = "file";
         fileInput.accept = "image/*";
         fileInput.multiple = true;
         fileInput.style.cssText = "display:none;";
+
         const fileBtn = document.createElement("button");
         fileBtn.textContent = "选择文件";
         fileBtn.style.cssText = "padding:6px 12px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;margin-bottom:8px;";
         fileBtn.onclick = ()=> fileInput.click();
+
+        const fileCountTip = document.createElement("div");
+        fileCountTip.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
+        fileCountTip.textContent = "已选择 0 个文件";
+
+        // 文件变更时更新计数
+        fileInput.onchange = () => {
+            const cnt = fileInput.files ? fileInput.files.length : 0;
+            fileCountTip.textContent = `已选择 ${cnt} 个文件`;
+        };
+
         wrap.appendChild(fileBtn);
+        wrap.appendChild(fileCountTip);
         wrap.appendChild(fileInput);
     }else if(tabId === "voice"){
         // voice语音：批量音频导入，支持编辑名字
@@ -1118,17 +1131,30 @@ btnWrap.appendChild(delBtn);
         tipDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
         tipDom.textContent = "批量选择音频文件导入；导入后弹窗编辑每条音频的显示名称";
         wrap.appendChild(tipDom);
-        // 隐藏原生file input，自定义主题色按钮
+        // 隐藏原生file input，自定义主题色按钮 + 文件计数提示
         fileInput = document.createElement("input");
         fileInput.type = "file";
         fileInput.accept = "audio/*";
         fileInput.multiple = true;
         fileInput.style.cssText = "display:none;";
+
         const fileBtn = document.createElement("button");
         fileBtn.textContent = "选择文件";
         fileBtn.style.cssText = "padding:6px 12px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;margin-bottom:8px;";
         fileBtn.onclick = ()=> fileInput.click();
+
+        const fileCountTip = document.createElement("div");
+        fileCountTip.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:8px;";
+        fileCountTip.textContent = "已选择 0 个文件";
+
+        // 文件变更时更新计数
+        fileInput.onchange = () => {
+            const cnt = fileInput.files ? fileInput.files.length : 0;
+            fileCountTip.textContent = `已选择 ${cnt} 个文件`;
+        };
+
         wrap.appendChild(fileBtn);
+        wrap.appendChild(fileCountTip);
         wrap.appendChild(fileInput);
     }
 
