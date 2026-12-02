@@ -948,6 +948,7 @@ export const CardEditorModule = {
     listWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:10px;";
     
           // 先过滤：只保留含有当前联系人卡片的tab
+            // 第一步：先过滤，筛选出【当前联系人存在卡片】的tab
       const visibleTabList = contactSg.innerMap.filter(tab=>{
         let totalCards = 0;
         if (tab.categories) {
@@ -958,13 +959,14 @@ export const CardEditorModule = {
         return totalCards > 0;
       });
 
+      // 过滤后没有任何tab，渲染空状态提示，不会空白
       if(visibleTabList.length === 0){
-        // 当前联系人没有任何专属tab，渲染提示
         const emptyTip = document.createElement("div");
-        emptyTip.style.cssText = "text-align:center;padding:30px 10px;color:var(--color-text-2);font-size:13px;";
-        emptyTip.textContent = "当前联系人暂无专属字卡分类，请新建专属字卡内容";
+        emptyTip.style.cssText = "text-align:center;padding:40px 10px;color:var(--color-text-2);font-size:13px;";
+        emptyTip.textContent = "当前联系人暂无专属字卡分类，请添加专属字卡";
         listWrap.appendChild(emptyTip);
       }else{
+        // 遍历过滤后的安全数组渲染
         visibleTabList.forEach(tab => {
           let totalCards = 0;
           if (tab.categories) {
@@ -996,6 +998,7 @@ export const CardEditorModule = {
           };
           listWrap.appendChild(cardItem);
         });
+      }
       }
     wrap.appendChild(listWrap);
   },
