@@ -116,24 +116,12 @@ system: {
 
                       if(Array.isArray(data?.customSubgroups)){
           this.cardGroups.custom.subgroups = data.customSubgroups;
-                    const globalSg = this.cardGroups.custom.subgroups.find(s => s.subgroupId === 'custom‑global');
+          const globalSg = this.cardGroups.custom.subgroups.find(s => s.subgroupId === 'custom-global');
           if (globalSg && (!globalSg.innerMap || !Array.isArray(globalSg.innerMap))) {
             globalSg.innerMap = this._getDefaultInnerMap();
           } else if (globalSg && globalSg.innerMap) {
             // 兼容旧版 list 升级为 categories
             globalSg.innerMap.forEach(tab => {
-              if (!tab.categories) {
-                tab.categories = [{ id: "default_" + tab.id, name: "默认分类", expanded: true, isDisabled: false, cards: tab.list || [] }];
-                delete tab.list;
-              }
-            });
-          }
-          // ✅【新增】loadFromStorage 同时兼容升级 custom‑contact
-          const contactSg = this.cardGroups.custom.subgroups.find(s => s.subgroupId === 'custom‑contact');
-          if (contactSg && (!contactSg.innerMap || !Array.isArray(contactSg.innerMap))) {
-            contactSg.innerMap = this._getDefaultInnerMap();
-          } else if (contactSg && contactSg.innerMap) {
-            contactSg.innerMap.forEach(tab => {
               if (!tab.categories) {
                 tab.categories = [{ id: "default_" + tab.id, name: "默认分类", expanded: true, isDisabled: false, cards: tab.list || [] }];
                 delete tab.list;
@@ -756,21 +744,10 @@ system: {
      // 兜底遍历，老数据没有isGroupDisabled自动补false
     this.cardGroups.custom.subgroups.forEach(sg=>{
       if(sg.isGroupDisabled === undefined) sg.isGroupDisabled = false;
-    // 👇 兜底初始化 custom‑global 的 innerMap
-      if (sg.subgroupId === 'custom‑global' && (!sg.innerMap || !Array.isArray(sg.innerMap))) {
+      // 👇 兜底初始化 custom-global 的 innerMap
+      if (sg.subgroupId === 'custom-global' && (!sg.innerMap || !Array.isArray(sg.innerMap))) {
         sg.innerMap = this._getDefaultInnerMap();
-      } else if (sg.subgroupId === 'custom‑global' && sg.innerMap) {
-        sg.innerMap.forEach(tab => {
-          if (!tab.categories) {
-            tab.categories = [{ id: "default_" + tab.id, name: "默认分类", expanded: true, isDisabled: false, cards: tab.list || [] }];
-            delete tab.list;
-          }
-        });
-      }
-      // ✅【新增】兜底初始化 custom‑contact【专属字卡】innerMap（8个子tab结构，scope=contact）
-      if (sg.subgroupId === 'custom‑contact' && (!sg.innerMap || !Array.isArray(sg.innerMap))) {
-        sg.innerMap = this._getDefaultInnerMap();
-      } else if (sg.subgroupId === 'custom‑contact' && sg.innerMap) {
+      } else if (sg.subgroupId === 'custom-global' && sg.innerMap) {
         sg.innerMap.forEach(tab => {
           if (!tab.categories) {
             tab.categories = [{ id: "default_" + tab.id, name: "默认分类", expanded: true, isDisabled: false, cards: tab.list || [] }];
