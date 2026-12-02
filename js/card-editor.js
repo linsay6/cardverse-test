@@ -1015,9 +1015,16 @@ btnWrap.appendChild(delBtn);
   },
   // ====== 新增：公用字卡内部 8 个 Tab 及字卡列表 (图一) ======
     // ====== 新增：公用字卡内部 渲染器 ======
-  renderCustomGlobalEditor(wrap, group, M) {
+    renderCustomGlobalEditor(wrap, group, M) {
     const globalSg = group.subgroups.find(sg => sg.subgroupId === 'custom-global');
     if (!globalSg || !globalSg.innerMap) return;
+
+    // =========【修复BUG】进入公用字卡分组，强制重置内层子页面状态 =========
+    this.inInnerTabDetail = false;
+    this._currentInnerTabId = null;
+    this._innerActiveCategoryId = null;
+    this._innerSelectedCards.clear();
+    // =================================================================
 
     // 若在内部详情页，渲染图3
     if (this.inInnerTabDetail) {
@@ -1073,9 +1080,17 @@ btnWrap.appendChild(delBtn);
     wrap.appendChild(listWrap);
   },
   // =========【新增：专属字卡渲染器，平行复刻公用，读取 contactInnerMap，按contactId隔离】==========
-  renderCustomContactEditor(wrap, group, M, contactId) {
+    renderCustomContactEditor(wrap, group, M, contactId) {
     const contactSg = group.subgroups.find(sg => sg.subgroupId === 'custom-contact');
     if (!contactSg) return;
+
+    // =========【修复BUG】进入专属字卡分组，强制重置内层子页面状态，避免切换联系人/首次进入直接渲染内层折叠页面 =========
+    this.inInnerTabDetail = false;
+    this._currentInnerTabId = null;
+    this._innerActiveCategoryId = null;
+    this._innerSelectedCards.clear();
+    // ======================================================================================
+
     // 初始化联系人map，如果不存在则创建对象容器
     if(!contactSg.contactInnerMap) contactSg.contactInnerMap = {};
     // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
@@ -1093,13 +1108,8 @@ btnWrap.appendChild(delBtn);
       M.saveToStorage();
     }
     const currentInnerMap = contactSg.contactInnerMap[contactId];
-
-    if (this.inInnerTabDetail) {
-        // isContactMode=true：标记是专属页面，标题加【专属】、关闭提交审核
-        this.renderInnerTabDetail(wrap, { innerMap: currentInnerMap }, M, true);
-        return;
-    }
-
+    // 现在inInnerTabDetail已经强制置为false，只会渲染外层8个tab卡片列表
+    // 只有用户手动点击卡片才会把inInnerTabDetail置true进入内层
     // 一级列表页：8个tab卡片列表
     const backBtn = document.createElement("button");
     backBtn.textContent = "← 返回分组列表";
