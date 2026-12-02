@@ -486,22 +486,33 @@ system: {
   },
 
   // =========【新增：媒体字卡读取API，给聊天表情包弹窗调用】==========
-  /** 获取公用sticker、voice媒体字卡 custom‑global innerMap */
+   /** 获取公用sticker、voice媒体字卡 custom‑global */
   getPublicMediaCards(){
     const sg = this.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom‑global");
-    if(!sg || !sg.innerMap) return [];
+    if(!sg) return [];
     let out = [];
-    sg.innerMap.forEach(tab=>{
-      if(["sticker","voice"].includes(tab.id) && tab.categories){
-        tab.categories.forEach(cat=>{
-          cat.cards.forEach(card=>{
-            if((card.mediaType === "sticker" || card.mediaType === "voice") && !card.isDisabled){
-              out.push(card);
-            }
+    // 读取innerMap（公用字卡编辑器内部tab：sticker / voice）
+    if(sg.innerMap){
+      sg.innerMap.forEach(tab=>{
+        if(["sticker","voice"].includes(tab.id) && tab.categories){
+          tab.categories.forEach(cat=>{
+            cat.cards.forEach(card=>{
+              if((card.mediaType === "sticker" || card.mediaType === "voice") && !card.isDisabled){
+                out.push(card);
+              }
+            })
           })
-        })
-      }
-    })
+        }
+      })
+    }
+    // ✅兼容兜底：如果有list数组老数据也一并读取
+    if(Array.isArray(sg.list)){
+      sg.list.forEach(card=>{
+        if((card.mediaType === "sticker" || card.mediaType === "voice") && !card.isDisabled){
+          out.push(card);
+        }
+      })
+    }
     return out;
   },
   /** 获取梦角专属互动媒体字卡 custom‑fun‑contact */
@@ -512,7 +523,7 @@ system: {
       return (card.mediaType === "sticker" || card.mediaType === "voice")
         && !card.isDisabled
         && card.contactId === contactId;
-    })
+    });
   },
   /** 获取【我的】联系人专属表情包 custom‑contact */
   getMyContactMediaCards(contactId){
@@ -522,8 +533,9 @@ system: {
       return (card.mediaType === "sticker" || card.mediaType === "voice")
         && !card.isDisabled
         && card.contactId === contactId;
-    })
+    });
   },
+
 
   drawAndSend(groupKey = "auditReport") {
     const card = this.drawRandomCard(groupKey);
