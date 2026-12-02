@@ -479,10 +479,50 @@ system: {
     return list[Math.floor(Math.random() * list.length)];
   },
 
-  sendCardToChat(card) {
+    sendCardToChat(card) {
     if (!window.sendAuditCard) { Toast.show("聊天注入接口未就绪"); return false; }
     window.sendAuditCard(card.content, card.side);
     return true;
+  },
+
+  // =========【新增：媒体字卡读取API，给聊天表情包弹窗调用】==========
+  /** 获取公用sticker、voice媒体字卡 custom‑global innerMap */
+  getPublicMediaCards(){
+    const sg = this.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom‑global");
+    if(!sg || !sg.innerMap) return [];
+    let out = [];
+    sg.innerMap.forEach(tab=>{
+      if(["sticker","voice"].includes(tab.id) && tab.categories){
+        tab.categories.forEach(cat=>{
+          cat.cards.forEach(card=>{
+            if((card.mediaType === "sticker" || card.mediaType === "voice") && !card.isDisabled){
+              out.push(card);
+            }
+          })
+        })
+      }
+    })
+    return out;
+  },
+  /** 获取梦角专属互动媒体字卡 custom‑fun‑contact */
+  getContactFunMediaCards(contactId){
+    const sg = this.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom‑fun‑contact");
+    if(!sg || !Array.isArray(sg.list)) return [];
+    return sg.list.filter(card=>{
+      return (card.mediaType === "sticker" || card.mediaType === "voice")
+        && !card.isDisabled
+        && card.contactId === contactId;
+    })
+  },
+  /** 获取【我的】联系人专属表情包 custom‑contact */
+  getMyContactMediaCards(contactId){
+    const sg = this.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom‑contact");
+    if(!sg || !Array.isArray(sg.list)) return [];
+    return sg.list.filter(card=>{
+      return (card.mediaType === "sticker" || card.mediaType === "voice")
+        && !card.isDisabled
+        && card.contactId === contactId;
+    })
   },
 
   drawAndSend(groupKey = "auditReport") {
