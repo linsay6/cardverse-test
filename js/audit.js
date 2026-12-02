@@ -129,12 +129,6 @@ system: {
             });
           }
         }
-       // =========【修复】兜底初始化 custom‑contact 的 contactInnerMap 对象 =========
-        const contactSg = this.cardGroups.custom.subgroups.find(s => s.subgroupId === "custom-contact");
-        if(contactSg && !contactSg.contactInnerMap){
-            contactSg.contactInnerMap = {};
-        }
-       
         if(Array.isArray(data?.systemSubgroups)){
           this.cardGroups.system.subgroups = data.systemSubgroups;
         }
@@ -492,33 +486,22 @@ system: {
   },
 
   // =========【新增：媒体字卡读取API，给聊天表情包弹窗调用】==========
-   /** 获取公用sticker、voice媒体字卡 custom‑global */
+  /** 获取公用sticker、voice媒体字卡 custom‑global innerMap */
   getPublicMediaCards(){
     const sg = this.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom‑global");
-    if(!sg) return [];
+    if(!sg || !sg.innerMap) return [];
     let out = [];
-    // 读取innerMap（公用字卡编辑器内部tab：sticker / voice）
-    if(sg.innerMap){
-      sg.innerMap.forEach(tab=>{
-        if(["sticker","voice"].includes(tab.id) && tab.categories){
-          tab.categories.forEach(cat=>{
-            cat.cards.forEach(card=>{
-              if((card.mediaType === "sticker" || card.mediaType === "voice") && !card.isDisabled){
-                out.push(card);
-              }
-            })
+    sg.innerMap.forEach(tab=>{
+      if(["sticker","voice"].includes(tab.id) && tab.categories){
+        tab.categories.forEach(cat=>{
+          cat.cards.forEach(card=>{
+            if((card.mediaType === "sticker" || card.mediaType === "voice") && !card.isDisabled){
+              out.push(card);
+            }
           })
-        }
-      })
-    }
-    // ✅兼容兜底：如果有list数组老数据也一并读取
-    if(Array.isArray(sg.list)){
-      sg.list.forEach(card=>{
-        if((card.mediaType === "sticker" || card.mediaType === "voice") && !card.isDisabled){
-          out.push(card);
-        }
-      })
-    }
+        })
+      }
+    })
     return out;
   },
   /** 获取梦角专属互动媒体字卡 custom‑fun‑contact */
@@ -529,7 +512,7 @@ system: {
       return (card.mediaType === "sticker" || card.mediaType === "voice")
         && !card.isDisabled
         && card.contactId === contactId;
-    });
+    })
   },
   /** 获取【我的】联系人专属表情包 custom‑contact */
   getMyContactMediaCards(contactId){
@@ -539,9 +522,8 @@ system: {
       return (card.mediaType === "sticker" || card.mediaType === "voice")
         && !card.isDisabled
         && card.contactId === contactId;
-    });
+    })
   },
-
 
   drawAndSend(groupKey = "auditReport") {
     const card = this.drawRandomCard(groupKey);
@@ -759,10 +741,10 @@ system: {
         { subgroupId:"custom-invite", name:"TA的邀请·我的添加", scope:"global", isGroupDisabled:false, list:[] }
       ];
     }
-         // 兜底遍历，老数据没有isGroupDisabled自动补false
+     // 兜底遍历，老数据没有isGroupDisabled自动补false
     this.cardGroups.custom.subgroups.forEach(sg=>{
       if(sg.isGroupDisabled === undefined) sg.isGroupDisabled = false;
-      // 👇 兜底初始化 custom‑global 的 innerMap
+      // 👇 兜底初始化 custom-global 的 innerMap
       if (sg.subgroupId === 'custom-global' && (!sg.innerMap || !Array.isArray(sg.innerMap))) {
         sg.innerMap = this._getDefaultInnerMap();
       } else if (sg.subgroupId === 'custom-global' && sg.innerMap) {
@@ -773,11 +755,6 @@ system: {
           }
         });
       }
-      // =========【新增兜底：专属字卡 contactInnerMap 对象必须存在】=========
-      if(sg.subgroupId === "custom-contact" && !sg.contactInnerMap){
-          sg.contactInnerMap = {};
-      }
-    });
     });
 
     if(!this.cardGroups.system.subgroups || !Array.isArray(this.cardGroups.system.subgroups)){
