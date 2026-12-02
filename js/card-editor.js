@@ -1026,65 +1026,7 @@ btnWrap.appendChild(delBtn);
     });
     wrap.appendChild(listWrap);
   },
-  // ======【新增：专属字卡 custom‑contact 8个Tab列表渲染（复用公用逻辑，scope=contact）】======
-  renderCustomContactEditor(wrap, group, M) {
-    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-    const contactSg = group.subgroups.find(sg => sg.subgroupId === 'custom‑contact');
-    if (!contactSg || !contactSg.innerMap) return;
-    // 如果标记进入子子详情页，直接服用公用的renderInnerTabDetail
-    if (this.inInnerTabDetail) {
-        this.renderInnerTabDetail(wrap, contactSg, M);
-        return;
-    }
-    // 渲染外层8个tab列表页面（图一）
-    const backBtn = document.createElement("button");
-    backBtn.textContent = "← 返回分组列表";
-    backBtn.style.cssText = "margin‑bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(‑‑color‑main);cursor:pointer;text‑align:left";
-    backBtn.onclick = ()=>{
-      this.inSubgroupDetail = false;
-      this.render();
-    };
-    wrap.appendChild(backBtn);
-    // 提示条：专属字卡仅当前联系人可用
-    const tipDom = document.createElement("div");
-    tipDom.style.cssText = "border:1px dashed var(--color-border);border‑radius:var(--radius‑card);padding:10px;margin‑bottom:10px;color:var(--color‑text‑2);font‑size:12px;";
-    tipDom.innerText = "🔹专属字卡：**仅当前联系人可用**，切换其他联系人不会读取本页字卡，新增字卡会绑定当前联系人ID";
-    wrap.appendChild(tipDom);
 
-    const listWrap = document.createElement("div");
-    listWrap.style.cssText = "display:flex;flex‑direction:column;gap:10px;margin‑top:10px;";
-    contactSg.innerMap.forEach(tab => {
-      const cardItem = document.createElement("div");
-      cardItem.style.cssText = `
-        border:1px solid var(--color-border);border‑radius:var(--radius‑card);
-        padding:14px;display:flex;align‑items:center;justify‑content:space‑between;
-        cursor:pointer;background:var(--color‑bg);
-      `;
-      // 统计该Tab卡片总数
-      let totalCards = 0;
-      if (tab.categories) {
-        tab.categories.forEach(c => totalCards += c.cards.length);
-      }
-      cardItem.innerHTML = `
-        <div>
-          <div style="font‑weight:bold;color:var(--color‑text);font‑size:15px;">【专属】${tab.name}</div>
-        </div>
-        <div style="display:flex;align‑items:center;gap:8px;">
-          <div style="padding:2px 8px;border‑radius:99px;background:var(--color‑main);color:#fff;font‑size:11px">${totalCards}</div>
-          <span style="color:var(--color‑text‑2);">▶</span>
-        </div>
-      `;
-      cardItem.onclick = () => {
-        this._currentInnerTabId = tab.id;
-        this.inInnerTabDetail = true;
-        this._innerActiveCategoryId = tab.categories[0]?.id || null;
-        this._innerSelectedCards.clear();
-        this.render();
-      };
-      listWrap.appendChild(cardItem);
-    });
-    wrap.appendChild(listWrap);
-  },
   // ====== 新增：图3的具体 Tab 详情页 ======
   renderInnerTabDetail(wrap, globalSg, M) {
     const currentGroup = globalSg.innerMap.find(g => g.id === this._currentInnerTabId);
@@ -1238,20 +1180,14 @@ btnWrap.appendChild(delBtn);
             if (lines.length === 0) return Toast.show("请输入内容");
             const mediaType = tabId === "emoji" ? "emoji" : "text";
             lines.forEach(line => {
-                                const newCardObj = {
+                targetCat.cards.push({
                     id: Date.now() + Math.floor(Math.random()*1000),
                     title: line.slice(0,10),
                     content: line,
                     side: "bot",
                     isDisabled: false,
                     mediaType: mediaType
-                };
-                // ✅ 如果当前子分组是 custom‑contact【专属字卡】，追加contactId
-                if(this.activeSubTab === "custom‑contact"){
-                  const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-                  newCardObj.contactId = contactId;
-                }
-                targetCat.cards.push(newCardObj);
+                });
             });
             M.saveToStorage();
             Toast.show(`已添加 ${lines.length} 张字卡`);
@@ -1279,19 +1215,15 @@ btnWrap.appendChild(delBtn);
                         reader.onload = e=>res(e.target.result);
                         reader.readAsDataURL(item.file);
                     });
-                        const newCardObj = {
+                    targetCat.cards.push({
                         id: Date.now()+Math.floor(Math.random()*1000),
-                        title: f.name.slice(0,12),
+                        title: item.showName.slice(0,12),
                         content: base64,
                         side:"bot",
                         isDisabled:false,
-                        mediaType: tabId // sticker / image
-                    };
-                    if(this.activeSubTab === "custom‑contact"){
-                      const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-                      newCardObj.contactId = contactId;
-                    }
-                    targetCat.cards.push(newCardObj);
+                        mediaType:"voice",
+                        displayName: item.showName
+                    });
                 }
                 M.saveToStorage();
                 Toast.show(`导入音频 ${nameList.length} 条`);
@@ -1305,20 +1237,14 @@ btnWrap.appendChild(delBtn);
                         reader.onload = e=>res(e.target.result);
                         reader.readAsDataURL(f);
                     });
-                                        const newCardObj = {
+                    targetCat.cards.push({
                         id: Date.now()+Math.floor(Math.random()*1000),
-                        title: item.showName.slice(0,12),
+                        title: f.name.slice(0,12),
                         content: base64,
                         side:"bot",
                         isDisabled:false,
-                        mediaType:"voice",
-                        displayName: item.showName
-                    };
-                    if(this.activeSubTab === "custom‑contact"){
-                      const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-                      newCardObj.contactId = contactId;
-                    }
-                    targetCat.cards.push(newCardObj);
+                        mediaType: tabId // sticker / image
+                    });
                 }
                 M.saveToStorage();
                 Toast.show(`导入文件 ${fileList.length} 条`);
@@ -2616,12 +2542,9 @@ if(this.activeTab === "custom"){
             }
           })
         }
-                 }else if (this.activeTab === "custom" && this.activeSubTab === "custom‑global") {
-        // 👇 公用字卡：渲染8个Tab子分类图一界面
+            } else if (this.activeTab === "custom" && this.activeSubTab === "custom-global") {
+        // 👇 新增：拦截公用字卡，渲染 8 个 Tab 子分类和图一界面
         this.renderCustomGlobalEditor(wrap, group, M);
-      }else if (this.activeTab === "custom" && this.activeSubTab === "custom‑contact") {
-        // ✅【新增】专属字卡：渲染8个专属子Tab列表图一界面
-        this.renderCustomContactEditor(wrap, group, M);
       }else {
         const activeSg = group.subgroups.find(sg=>sg.subgroupId === this.activeSubTab);
         const sgCardList = M.getSubgroupCards(this.activeTab, this.activeSubTab, contactId);
