@@ -688,6 +688,7 @@ export const CardEditorModule = {
       M.saveToStorage();
       Toast.show("导入完成，页面刷新渲染");
       self.render();
+      this.render();
     };
     btnRow.appendChild(cancelBtn);
     btnRow.appendChild(okBtn);
@@ -1073,12 +1074,17 @@ btnWrap.appendChild(delBtn);
     wrap.appendChild(listWrap);
   },
   // =========【新增：专属字卡渲染器，平行复刻公用，读取 contactInnerMap，按contactId隔离】==========
-  renderCustomContactEditor(wrap, group, M, contactId) {
+   renderCustomContactEditor(wrap, group, M, contactId) {
     const contactSg = group.subgroups.find(sg => sg.subgroupId === 'custom-contact');
     if (!contactSg) return;
     // 初始化联系人map，如果不存在则创建对象容器
     if(!contactSg.contactInnerMap) contactSg.contactInnerMap = {};
-    // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
+    // 强制重置子详情标记，保证进来就是一级8个tab列表，不会残留子页面
+    this.inInnerTabDetail = false;
+    this._innerSelectedCards.clear();
+    this._innerSearchKeyword = "";
+
+    // 当前联系人无数据：初始化一套8个tab默认模板
     if(!contactSg.contactInnerMap[contactId]){
       contactSg.contactInnerMap[contactId] = [
         { id:"main", name:"主字卡", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
@@ -1091,16 +1097,11 @@ btnWrap.appendChild(delBtn);
         { id:"dream", name:"梦角自由造句", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
       ];
       M.saveToStorage();
+      this.render();
     }
     const currentInnerMap = contactSg.contactInnerMap[contactId];
 
-    if (this.inInnerTabDetail) {
-        // isContactMode=true：标记是专属页面，标题加【专属】、关闭提交审核
-        this.renderInnerTabDetail(wrap, { innerMap: currentInnerMap }, M, true);
-        return;
-    }
-
-    // 一级列表页：8个tab卡片列表
+    // 渲染返回按钮
     const backBtn = document.createElement("button");
     backBtn.textContent = "← 返回分组列表";
     backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
@@ -1871,6 +1872,7 @@ ops.appendChild(delBtnCard);
     mask.remove();
     self.render();
     Toast.show("名称已保存");
+    this.render();
   };
 };
               if(stickerRenameDom) stickerRenameDom.onclick = openRenameModal;
@@ -1923,7 +1925,7 @@ ops.appendChild(delBtnCard);
       let count = 0;
       checkboxes.forEach(cb=>{ if(cb.checked) { const c = currentGroup.categories.find(x=>x.id===cb.dataset.catid); if(c){ c.isDisabled = false; count++; } } });
       if(count === 0) return Toast.show("请先勾选分组");
-      M.saveToStorage(); renderGroupList(searchInput.value);
+      M.saveToStorage(); renderGroupList(searchInput.value);this.render();
     };
 
     const batchDisableBtn = document.createElement("button");
@@ -1934,7 +1936,7 @@ ops.appendChild(delBtnCard);
       let count = 0;
       checkboxes.forEach(cb=>{ if(cb.checked) { const c = currentGroup.categories.find(x=>x.id===cb.dataset.catid); if(c){ c.isDisabled = true; count++; } } });
       if(count === 0) return Toast.show("请先勾选分组");
-      M.saveToStorage(); renderGroupList(searchInput.value);
+      M.saveToStorage(); renderGroupList(searchInput.value);this.render();
     };
 
     const batchDelBtn = document.createElement("button");
@@ -1957,7 +1959,7 @@ ops.appendChild(delBtnCard);
       });
       if(skipCount > 0) Toast.show(`成功删除，但有 ${skipCount} 个非空分组被跳过`);
       else Toast.show("已批量删除");
-      M.saveToStorage(); renderGroupList(searchInput.value);
+      M.saveToStorage(); renderGroupList(searchInput.value);this.render();
     };
 
     batchOpWrap.appendChild(batchEnableBtn); batchOpWrap.appendChild(batchDisableBtn); batchOpWrap.appendChild(batchDelBtn);
@@ -1987,22 +1989,22 @@ ops.appendChild(delBtnCard);
         const eyeBtn = document.createElement("button");
         eyeBtn.innerHTML = g.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         eyeBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);display:flex;align-items:center;" + (g.isDisabled ? "color:#999;" : "color:var(--color-main);");
-        eyeBtn.onclick = () => { g.isDisabled = !g.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); };
+        eyeBtn.onclick = () => { g.isDisabled = !g.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); this.render();};
 
         const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        upBtn.onclick = () => { if (idx > 0) { [currentGroup.categories[idx], currentGroup.categories[idx-1]] = [currentGroup.categories[idx-1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
+        upBtn.onclick = () => { if (idx > 0) { [currentGroup.categories[idx], currentGroup.categories[idx-1]] = [currentGroup.categories[idx-1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); this.render();} };
         
         const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        downBtn.onclick = () => { if (idx < currentGroup.categories.length - 1) { [currentGroup.categories[idx], currentGroup.categories[idx+1]] = [currentGroup.categories[idx+1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
+        downBtn.onclick = () => { if (idx < currentGroup.categories.length - 1) { [currentGroup.categories[idx], currentGroup.categories[idx+1]] = [currentGroup.categories[idx+1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value);this.render(); } };
         
         const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;";
-        editBtn.onclick = () => { const n = prompt("输入新的分组名称", g.name); if (n && n.trim()) { g.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
+        editBtn.onclick = () => { const n = prompt("输入新的分组名称", g.name); if (n && n.trim()) { g.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); this.render();} };
         
         const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;";
         delBtn.onclick = () => {
           if (currentGroup.categories.length <= 1) return Toast.show("至少保留一个分组");
           if (g.cards.length > 0) return Toast.show("该分组下存在字卡，无法直接删除");
-          if (confirm(`确定删除空分组「${g.name}」？`)) { currentGroup.categories = currentGroup.categories.filter(item => item.id !== g.id); M.saveToStorage(); renderGroupList(searchInput.value); }
+          if (confirm(`确定删除空分组「${g.name}」？`)) { currentGroup.categories = currentGroup.categories.filter(item => item.id !== g.id); M.saveToStorage(); renderGroupList(searchInput.value);this.render(); }
         };
 
         btnWrap.appendChild(eyeBtn); btnWrap.appendChild(upBtn); btnWrap.appendChild(downBtn); btnWrap.appendChild(editBtn); btnWrap.appendChild(delBtn);
@@ -2031,7 +2033,7 @@ ops.appendChild(delBtnCard);
       if(!name) return Toast.show("请输入分组名称");
       if(currentGroup.categories.some(g => g.name === name)) return Toast.show("名称已存在");
       currentGroup.categories.push({ id: "inner_cat_" + Date.now(), name: name, expanded: true, isDisabled: false, cards: [] });
-      singleAddInput.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
+      singleAddInput.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);this.render();
     };
 
     const batchAddBtn = document.createElement("button"); batchAddBtn.textContent = "批量解析新增"; batchAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
@@ -2040,7 +2042,7 @@ ops.appendChild(delBtnCard);
       if(lines.length ===0) return Toast.show("请输入分组名称");
       let succ = 0;
       lines.forEach(name => { if(!currentGroup.categories.some(g => g.name === name)) { currentGroup.categories.push({ id: "inner_cat_" + Date.now() + Math.random(), name: name, expanded: true, isDisabled: false, cards: [] }); succ++; } });
-      batchTextarea.value = ""; M.saveToStorage(); renderGroupList(searchInput.value); Toast.show(`成功新增 ${succ} 个分组`);
+      batchTextarea.value = ""; M.saveToStorage(); renderGroupList(searchInput.value); Toast.show(`成功新增 ${succ} 个分组`);this.render();
     };
 
     addRowWrap.appendChild(singleAddInput); addRowWrap.appendChild(singleAddBtn); addRowWrap.appendChild(batchAddBtn);
@@ -2051,8 +2053,24 @@ ops.appendChild(delBtnCard);
     document.body.appendChild(mask);
     mask.onclick = (e) => { if (e.target === mask) { mask.remove(); self.render(); } }; // 点击遮罩关闭时也刷新
   },
-
-  init(containerSelector) {
+  /**
+   * 切换联系人时调用，重置子页面状态，清除残留子页面标记，避免串联系人数据
+   * 外部切换联系人之后执行：CardEditorModule.resetEditorPageState(); CardEditorModule.render();
+   */
+  resetEditorPageState(){
+    this.inSubgroupDetail = false;
+    this.inInnerTabDetail = false;
+    this.activeSubTab = null;
+    this._currentInnerTabId = 'main';
+    this._innerSearchKeyword = "";
+    this._innerSelectedCards.clear();
+    this._innerActiveCategoryId = null;
+    this._highlightCardId = null;
+    this._highlightCard = null;
+    this._selectedCards.clear();
+    this._cardSearch = "";
+  },
+    init(containerSelector) {
     this.rootEl = document.querySelector(containerSelector);
     if (!this.rootEl) {
       console.error("字卡编辑容器找不到", containerSelector);
