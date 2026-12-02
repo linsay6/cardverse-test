@@ -947,40 +947,56 @@ export const CardEditorModule = {
     const listWrap = document.createElement("div");
     listWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:10px;";
     
-      contactSg.innerMap.forEach(tab => {
-      let totalCards = 0;
-      if (tab.categories) {
-        tab.categories.forEach(c => {
-          totalCards += c.cards.filter(card => card.contactId === contactId).length;
+          // 先过滤：只保留含有当前联系人卡片的tab
+      const visibleTabList = contactSg.innerMap.filter(tab=>{
+        let totalCards = 0;
+        if (tab.categories) {
+          tab.categories.forEach(c => {
+            totalCards += c.cards.filter(card => card.contactId === contactId).length;
+          });
+        }
+        return totalCards > 0;
+      });
+
+      if(visibleTabList.length === 0){
+        // 当前联系人没有任何专属tab，渲染提示
+        const emptyTip = document.createElement("div");
+        emptyTip.style.cssText = "text-align:center;padding:30px 10px;color:var(--color-text-2);font-size:13px;";
+        emptyTip.textContent = "当前联系人暂无专属字卡分类，请新建专属字卡内容";
+        listWrap.appendChild(emptyTip);
+      }else{
+        visibleTabList.forEach(tab => {
+          let totalCards = 0;
+          if (tab.categories) {
+            tab.categories.forEach(c => {
+              totalCards += c.cards.filter(card => card.contactId === contactId).length;
+            });
+          }
+          const cardItem = document.createElement("div");
+          cardItem.style.cssText = `
+            border:1px solid var(--color-border);border-radius:var(--radius-card);
+            padding:14px;display:flex;align-items:center;justify-content:space-between;
+            cursor:pointer;background:var(--color-bg);
+          `;
+          cardItem.innerHTML = `
+            <div>
+              <div style="font-weight:bold;color:var(--color-text);font-size:15px;">【专属】${tab.name}</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <div style="padding:2px 8px;border-radius:99px;background:var(--color-main);color:#fff;font-size:11px">${totalCards}</div>
+              <span style="color:var(--color-text-2);">▶</span>
+            </div>
+          `;
+          cardItem.onclick = () => {
+            this._currentInnerTabId = tab.id;
+            this.inInnerTabDetail = true;
+            this._innerActiveCategoryId = tab.categories[0]?.id || null;
+            this._innerSelectedCards.clear();
+            this.render();
+          };
+          listWrap.appendChild(cardItem);
         });
       }
-      // ✅视图过滤：当前tab下面没有属于本联系人任何卡片，则不渲染这个tab条目，看不见别人创建的空tab
-      if(totalCards <= 0) return;
-
-      const cardItem = document.createElement("div");
-      cardItem.style.cssText = `
-        border:1px solid var(--color-border);border-radius:var(--radius-card);
-        padding:14px;display:flex;align-items:center;justify-content:space-between;
-        cursor:pointer;background:var(--color-bg);
-      `;
-      cardItem.innerHTML = `
-        <div>
-          <div style="font-weight:bold;color:var(--color-text);font-size:15px;">【专属】${tab.name}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;">
-          <div style="padding:2px 8px;border-radius:99px;background:var(--color-main);color:#fff;font-size:11px">${totalCards}</div>
-          <span style="color:var(--color-text-2);">▶</span>
-        </div>
-      `;
-      cardItem.onclick = () => {
-        this._currentInnerTabId = tab.id;
-        this.inInnerTabDetail = true;
-        this._innerActiveCategoryId = tab.categories[0]?.id || null;
-        this._innerSelectedCards.clear();
-        this.render();
-      };
-      listWrap.appendChild(cardItem);
-    });
     wrap.appendChild(listWrap);
   },
   // ====== 通用 Tab 详情页渲染 ======
