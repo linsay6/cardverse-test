@@ -71,11 +71,11 @@ export const CardEditorModule = {
         return total;
     }
     // =====新增：专属字卡 custom‑contact，读取当前联系人 contactInnerMap =====
-    if(tabKey === "custom" && sgId === "custom-contact"){
+        if(tabKey === "custom" && sgId === "custom-contact"){
         const group = M.cardGroups[tabKey];
         const sg = group.subgroups.find(s=>s.subgroupId === sgId);
-        if(!sg || !sg.contactInnerMap || !contactId) return 0;
-        const perContactData = sg.contactInnerMap[contactId];
+        if(!sg || !sg?.contactInnerMap || !contactId) return 0;
+        const perContactData = sg.contactInnerMap?.[contactId];
         if(!perContactData) return 0;
         let total = 0;
         perContactData.forEach(tab=>{
@@ -153,7 +153,7 @@ export const CardEditorModule = {
           });
         }
         // =====新增：专属字卡 custom‑contact：读取当前联系人 contactInnerMap =====
-        else if(sg.subgroupId === "custom-contact" && sg.contactInnerMap && contactId && sg.contactInnerMap[contactId]){
+     else if(sg.subgroupId === "custom-contact" && sg?.contactInnerMap && contactId && sg.contactInnerMap?.[contactId]){
           const perContactData = sg.contactInnerMap[contactId];
           perContactData.forEach(tab => {
             (tab.categories || []).forEach(cat => {
@@ -1092,9 +1092,46 @@ btnWrap.appendChild(delBtn);
       { id:"dream", name:"梦角自由造句", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] }
     ];
 
-    let perContactData = contactSg.contactInnerMap[contactId];
+        let perContactData = contactSg.contactInnerMap?.[contactId];
 
-    if(!Array.isArray(perContactData) || perContactData.length === 0){
+    // 8个标准专属Tab模板（顺序与公用字卡保持一致）
+    const STANDARD_CONTACT_TABS = [
+      { id:"main", name:"主字卡", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+      { id:"kaomoji", name:"颜文字", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+      { id:"emoji", name:"emoji", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+      { id:"sticker", name:"表情包", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+      { id:"image", name:"图片", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+      { id:"pat", name:"拍一拍", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+      { id:"voice", name:"语音", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
+      { id:"dream", name:"梦角自由造句", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] }
+    ];
+
+    if(!Array.isArray(perContactData)){
+      // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
+      perContactData = STANDARD_CONTACT_TABS.map(t => JSON.parse(JSON.stringify(t)));
+      contactSg.contactInnerMap[contactId] = perContactData;
+      M.saveToStorage();
+    }else{
+      // 已有数据：按 tab.id 去重，重复的只保留第一条；再补齐缺失的标准Tab；剔除无效项
+      const seenIds = new Set();
+      const dedupedTabs = [];
+      perContactData.forEach(tab => {
+        if(tab && tab.id && !seenIds.has(tab.id)){
+          seenIds.add(tab.id);
+          dedupedTabs.push(tab);
+        }
+      });
+      STANDARD_CONTACT_TABS.forEach(stdTab => {
+        if(!seenIds.has(stdTab.id)){
+          dedupedTabs.push(JSON.parse(JSON.stringify(stdTab)));
+        }
+      });
+      perContactData = dedupedTabs;
+      contactSg.contactInnerMap[contactId] = dedupedTabs;
+      M.saveToStorage();
+    }
+
+    const currentInnerMap = contactSg.contactInnerMap[contactId];
       // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
       perContactData = STANDARD_CONTACT_TABS.map(t => JSON.parse(JSON.stringify(t)));
       contactSg.contactInnerMap[contactId] = perContactData;
@@ -2609,9 +2646,9 @@ textwrap.innerHTML = `
               });
           }
           // =====新增：专属字卡 custom-contact，将当前联系人 contactInnerMap 深层卡片提取出来参与外层数量统计=====
-          else if (sg.subgroupId === "custom-contact" && sg.contactInnerMap) {
+          else if (sg.subgroupId === "custom-contact" && sg?.contactInnerMap) {
               sgCardList = [];
-              const perContactData = contactId ? sg.contactInnerMap[contactId] : null;
+              const perContactData = contactId ? sg.contactInnerMap?.[contactId] : null;
               if (perContactData && Array.isArray(perContactData)) {
                   perContactData.forEach(tab => {
                       if (tab.categories) {
