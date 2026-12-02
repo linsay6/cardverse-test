@@ -1092,7 +1092,7 @@ btnWrap.appendChild(delBtn);
         }
         inputEl.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;resize:none;margin-bottom:8px;";
         wrap.appendChild(inputEl);
-        }else if(["sticker","image"].includes(tabId)){
+           }else if(["sticker","image"].includes(tabId)){
         // 表情包sticker /图片image：批量图片文件导入
         isMediaTab = true;
         const tipDom = document.createElement("div");
