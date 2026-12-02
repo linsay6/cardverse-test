@@ -1062,12 +1062,15 @@ btnWrap.appendChild(delBtn);
         </div>
       `;
       cardItem.onclick = () => {
-        this._currentInnerTabId = tab.id;
-        this.inInnerTabDetail = true;
-        this._innerActiveCategoryId = tab.categories[0]?.id || null; // 默认选中第一个分类
-        this._innerSelectedCards.clear();
-        this.render();
-      };
+  this.activeSubTab = sg.subgroupId;
+  this.inSubgroupDetail = true;
+  // 打开专属字卡直接进入8个tab子页面
+  this.inInnerTabDetail = true;
+  this._currentInnerTabId = "main";
+  this._innerActiveCategoryId = "default";
+  this._innerSelectedCards.clear();
+  this.render();
+};
       listWrap.appendChild(cardItem);
     });
     wrap.appendChild(listWrap);
@@ -2052,7 +2055,7 @@ ops.appendChild(delBtnCard);
     mask.onclick = (e) => { if (e.target === mask) { mask.remove(); self.render(); } }; // 点击遮罩关闭时也刷新
   },
 
-  init(containerSelector) {
+    init(containerSelector) {
     this.rootEl = document.querySelector(containerSelector);
     if (!this.rootEl) {
       console.error("字卡编辑容器找不到", containerSelector);
@@ -2061,6 +2064,18 @@ ops.appendChild(delBtnCard);
     this.render();
     EventBus.on("themeChange", () => this.render());
     EventBus.on("my-audit-data-updated", () => this.render());
+    // =====【新增】监听联系人切换事件contact:change，重置专属字卡页面状态，修复切换联系人残留旧页面状态 =====
+    EventBus.on("contact:change", ()=>{
+        // 联系人切换，清空子页面状态，custom‑contact会自动触发上面的强制进入8tab逻辑
+        this.inSubgroupDetail = false;
+        this.inInnerTabDetail = false;
+        this.activeSubTab = null;
+        this._currentInnerTabId = null;
+        this._innerActiveCategoryId = null;
+        this._innerSelectedCards.clear();
+        this._selectedCards.clear();
+        this.render();
+    });
   },
 
   render() {
@@ -2156,11 +2171,15 @@ ops.appendChild(delBtnCard);
     }
 
     const M = window.AuditCardModule;
-
-    if(this.activeTab === "auditReport"){
-      const categories = M.getAuditCategories();
-      const kw = this._cardSearch || "";
-      const selectedCards = this._selectedCards || new Set();
+    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    // =====【修复】专属字卡custom‑contact默认直接进入8个tab子页面，不显示外层分组列表 =====
+    if(this.activeTab === "custom" && this.activeSubTab === "custom-contact"){
+        this.inSubgroupDetail = true;
+        this.inInnerTabDetail = true;
+        this._currentInnerTabId = "main";
+        this._innerActiveCategoryId = "default";
+        this._innerSelectedCards.clear();
+    }
 
       const head = document.createElement("div");
       head.style.cssText = `padding:12px 0;flex-shrink:0;flex-grow:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;background:var(--color-bg);`;
