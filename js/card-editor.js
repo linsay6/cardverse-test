@@ -24,6 +24,9 @@ export const CardEditorModule = {
   _innerSelectedCards: new Set(),
   inInnerTabDetail: false, // 控制是否进入具体Tab（图3）
   _innerActiveCategoryId: null, // 当前选中的分类
+  // ===== 新增：用于检测联系人/分组切换，避免沿用旧子页面状态 =====
+  _lastContactId: null,
+  _lastActiveSubTab: null,
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
     { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
@@ -70,20 +73,36 @@ export const CardEditorModule = {
         return total;
     }
     // =====新增：专属字卡 custom‑contact，读取当前联系人 contactInnerMap =====
-    if(tabKey === "custom" && sgId === "custom-contact"){
+      if(tabKey === "custom" && sgId === "custom-contact"){
         const group = M.cardGroups[tabKey];
         const sg = group.subgroups.find(s=>s.subgroupId === sgId);
-        if(!sg || !sg.contactInnerMap || !contactId) return 0;
-        const perContactData = sg.contactInnerMap[contactId];
-        if(!perContactData) return 0;
+        if(!sg) return 0;
+
+        const cid = String(contactId ?? "");
+        let perContactData = sg.contactInnerMap && sg.contactInnerMap[cid];
+
+        // 兼容数字/字符串键混用
+        if(!perContactData && sg.contactInnerMap && contactId != null){
+            const matchKey = Object.keys(sg.contactInnerMap).find(k => String(k) === cid);
+            if(matchKey != null) perContactData = sg.contactInnerMap[matchKey];
+        }
+
         let total = 0;
-        perContactData.forEach(tab=>{
-            if(tab.categories){
-                tab.categories.forEach(cat=>{
-                    total += cat.cards.length;
-                })
-            }
-        })
+        if(Array.isArray(perContactData)){
+            perContactData.forEach(tab=>{
+                if(tab.categories){
+                    tab.categories.forEach(cat=>{
+                        total += (cat.cards || []).length;
+                    });
+                }
+            });
+        }
+
+        // 兼容旧数据：如果 contactInnerMap 没有，但 list 中按 contactId 存了卡片，也统计
+        if(total === 0 && Array.isArray(sg.list) && contactId != null){
+            total = sg.list.filter(c => String(c.contactId ?? "") === cid).length;
+        }
+
         return total;
     }
     // 其他普通 subgroup 保持原有逻辑不变
@@ -1029,8 +1048,13 @@ btnWrap.appendChild(delBtn);
     const backBtn = document.createElement("button");
     backBtn.textContent = "← 返回分组列表";
     backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-    backBtn.onclick = ()=>{
+        backBtn.onclick = ()=>{
       this.inSubgroupDetail = false;
+      this.inInnerTabDetail = false;
+      this._currentInnerTabId = "main";
+      this._innerActiveCategoryId = null;
+      this._innerSearchKeyword = "";
+      this._innerSelectedCards.clear();
       this.render();
     };
     wrap.appendChild(backBtn);
@@ -1077,9 +1101,11 @@ btnWrap.appendChild(delBtn);
     const contactSg = group.subgroups.find(sg => sg.subgroupId === 'custom-contact');
     if (!contactSg) return;
     // 初始化联系人map，如果不存在则创建对象容器
-    if(!contactSg.contactInnerMap) contactSg.contactInnerMap = {};
+      if(!contactSg.contactInnerMap) contactSg.contactInnerMap = {};
+    const _contactKey = String(contactId ?? "");
+    if(!_contactKey) return;
     // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
-    if(!contactSg.contactInnerMap[contactId]){
+    if(!contactSg.contactInnerMap[_contactKey]){
       contactSg.contactInnerMap[contactId] = [
         { id:"main", name:"主字卡", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
         { id:"kaomoji", name:"颜文字", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
@@ -1092,7 +1118,7 @@ btnWrap.appendChild(delBtn);
       ];
       M.saveToStorage();
     }
-    const currentInnerMap = contactSg.contactInnerMap[contactId];
+        const currentInnerMap = contactSg.contactInnerMap[_contactKey];
 
     if (this.inInnerTabDetail) {
         // isContactMode=true：标记是专属页面，标题加【专属】、关闭提交审核
@@ -1160,8 +1186,10 @@ btnWrap.appendChild(delBtn);
     const backBtn = document.createElement("button");
     backBtn.innerHTML = "← 返回分类列表";
     backBtn.style.cssText = "padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;";
-    backBtn.onclick = () => {
+      backBtn.onclick = () => {
         this.inInnerTabDetail = false;
+        this._innerSearchKeyword = "";
+        this._innerSelectedCards.clear();
         this.render();
     };
     const title = document.createElement("span");
@@ -2063,8 +2091,22 @@ ops.appendChild(delBtnCard);
     EventBus.on("my-audit-data-updated", () => this.render());
   },
 
-  render() {
+    render() {
     if (!this.rootEl || !window.AuditCardModule) return;
+
+    // ===== 新增：联系人切换时，强制退出子子页面，回到该分组的一级列表 =====
+    const _renderContactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    if (String(this._lastContactId ?? "") !== String(_renderContactId ?? "")) {
+      this._lastContactId = _renderContactId;
+      this.inInnerTabDetail = false;
+      this._currentInnerTabId = "main";
+      this._innerActiveCategoryId = null;
+      this._innerSearchKeyword = "";
+      this._innerSelectedCards.clear();
+      this._cardSearch = "";
+      this._selectedCards.clear();
+    }
+
         this.rootEl.style.display = "flex";
     this.rootEl.style.flexDirection = "column";
     this.rootEl.style.height = "100%";
@@ -2610,8 +2652,13 @@ textwrap.innerHTML = `
           `;
           cardItem.onclick = ()=>{
             this.activeSubTab = sg.subgroupId;
-            this.inSubgroupDetail = true;
-            this.render();
+this.inSubgroupDetail = true;
+this.inInnerTabDetail = false;
+this._currentInnerTabId = "main";
+this._innerActiveCategoryId = null;
+this._innerSearchKeyword = "";
+this._innerSelectedCards.clear();
+this.render();
           };
         scrollWrap.appendChild(cardItem);
         })
@@ -2676,10 +2723,15 @@ if(this.activeTab === "custom"){
         const backBtn = document.createElement("button");
         backBtn.textContent = "← 返回分组列表";
         backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-        backBtn.onclick = ()=>{
-          this.inSubgroupDetail = false;
-          this.render();
-        };
+           backBtn.onclick = ()=>{
+      this.inSubgroupDetail = false;
+      this.inInnerTabDetail = false;
+      this._currentInnerTabId = "main";
+      this._innerActiveCategoryId = null;
+      this._innerSearchKeyword = "";
+      this._innerSelectedCards.clear();
+      this.render();
+    };
         wrap.appendChild(backBtn);
 
         if(isSystemGroup){
