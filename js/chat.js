@@ -229,14 +229,32 @@ const ChatModule = {
     inputWrap.style.gap = "8px";
     inputWrap.style.background = this.bgColor;
 
-    const extendBtn = document.createElement("button");
-    extendBtn.id = "chat-extend-btn";
-    extendBtn.innerText = "···";
-    extendBtn.style.border = "none";
-    extendBtn.style.background = "transparent";
-    extendBtn.style.fontSize = "20px";
-    extendBtn.style.cursor = "pointer";
-    extendBtn.style.padding = "0 4px";
+const extendBtn = document.createElement("button");
+extendBtn.id = "chat-extend-btn";
+extendBtn.innerText = "···";
+extendBtn.style.border = "none";
+extendBtn.style.background = "transparent";
+extendBtn.style.fontSize = "20px";
+extendBtn.style.cursor = "pointer";
+extendBtn.style.padding = "0 4px";
+
+// ============【新增表情包弹窗按钮】============
+const stickerBtn = document.createElement("button");
+stickerBtn.id = "chat‑sticker‑btn";
+stickerBtn.innerText = "😀";
+stickerBtn.style.border = "none";
+stickerBtn.style.background = "transparent";
+stickerBtn.style.fontSize = "20px";
+stickerBtn.style.cursor = "pointer";
+stickerBtn.style.padding = "0 4px";
+stickerBtn.onclick = ()=>{
+    if (!this.activeContactId) {
+        Toast.show("请先选中联系人");
+        return;
+    }
+    this.openStickerPopup();
+};
+this.inputEl = document.createElement('input');
 
     this.inputEl = document.createElement('input');
     this.inputEl.style.flex = "1";
@@ -261,6 +279,7 @@ const ChatModule = {
     };
 
     inputWrap.appendChild(extendBtn);
+    inputWrap.appendChild(stickerBtn);
     inputWrap.appendChild(this.inputEl);
     inputWrap.appendChild(sendBtn);
     wrap.appendChild(this.msgListEl);
@@ -361,7 +380,60 @@ const ChatModule = {
         this.msgListEl.appendChild(noticeEl);
         return;
       }
+      // =========【新增：媒体消息：表情包、图片、语音】=========
+      if(msg.mediaType){
+        const d = new Date(msg.time);
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        const timeStr = `${hh}:${mm}`;
+        const msgItem = document.createElement("div");
+        msgItem.style.marginBottom = "14px";
+        msgItem.style.display = "flex";
+        msgItem.style.alignItems = "flex-start";
 
+        let bubbleInner = "";
+        if(msg.mediaType === "sticker" || msg.mediaType === "image"){
+          // 表情包、图片
+          bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:160px;max-height:180px;border-radius:8px;object-fit:contain;">`;
+        }else if(msg.mediaType === "voice"){
+          // 语音条气泡
+          bubbleInner = `
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;min-width:120px;">
+              <audio controls preload="metadata" src="${msg.mediaSrc}" style="height:32px;flex:1;">
+          </div>
+          `;
+        }
+
+        if(msg.role === "user"){
+          msgItem.style.justifyContent = "flex-end";
+          msgItem.innerHTML = `
+            <div style="max-width:70%">
+              <div style="background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
+                ${bubbleInner}
+              </div>
+            </div>
+            <div style="display:flex;flex-direction:column;align-items:center;margin-left:8px">
+              <img src="${myCurrentAvatar}" style="width:34px;height:34px;border-radius:${avatarRadius};background:#eee;object-fit:cover">
+              <div class="time-label" style="margin-top:4px">${timeStr}</div>
+            </div>
+          `;
+        }else{
+          msgItem.style.justifyContent = "flex-start";
+          msgItem.innerHTML = `
+            <div style="display:flex;flex-direction:column;align-items:center;margin-right:8px">
+              <img src="${this.activeContactInfo.avatar || ''}" style="width:34px;height:34px;border-radius:${avatarRadius};background:#eee;object-fit:cover">
+              <div class="time-label" style="margin-top:4px">${timeStr}</div>
+            </div>
+            <div style="max-width:70%">
+              <div style="background:#222;border-radius:12px;color:#fff;">
+                ${bubbleInner}
+              </div>
+            </div>
+          `;
+        }
+        this.msgListEl.appendChild(msgItem);
+        continue; // 跳过下面普通文本消息渲染
+      }
       const d = new Date(msg.time);
       const hh = String(d.getHours()).padStart(2, '0');
       const mm = String(d.getMinutes()).padStart(2, '0');
@@ -464,10 +536,118 @@ const ChatModule = {
     },1200);
   },
 
-  saveHistory() {
+    saveHistory() {
     if(!this.activeContactId) return;
     Store.set(`chat-contact-${this.activeContactId}`, this.messageList);
   },
+
+  // =========【新增：表情包/语音弹窗完整实现】==========
+  openStickerPopup(){
+    const self = this;
+    const M = window.AuditCardModule;
+    const contactId = self.activeContactId;
+    const contactInfo = self.activeContactInfo;
+    // 读取昵称，实时动态更新tab标题
+    const dreamNick = contactInfo?.name || "梦角";
+    const myNick = contactInfo?.myNick || "我";
+
+    // 弹窗状态
+    let activeStickerTab = "public"; // public公用 / dream梦角专属 / me我的
+
+    const mask = document.createElement("div");
+    mask.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99998;display:flex;align-items:flex-end;justify-content:center;`;
+    const panel = document.createElement("div");
+    panel.style.cssText = `
+      width:100%;max-width:520px;background:var(--color-bg);border-radius:14px 14px 0 0;
+      max-height:60vh;display:flex;flex-direction:column;overflow:hidden;
+    `;
+    //头部tab栏
+    const tabWrap = document.createElement("div");
+    tabWrap.style.cssText = `display:flex;border-bottom:1px solid var(--color-border);flex-shrink:0;`;
+    const tabList = [
+      {key:"public",label:"公用表情包"},
+      {key:"dream",label:`${dreamNick}的专属表情包`},
+      {key:"me",label:`${myNick}的表情包`}
+    ];
+    const contentWrap = document.createElement("div");
+    contentWrap.style.cssText = `flex:1;overflow-y:auto;padding:10px;`;
+
+    function renderTabs(){
+      tabWrap.innerHTML = "";
+      tabList.forEach(t=>{
+        const btn = document.createElement("button");
+        btn.textContent = t.label;
+        btn.style.cssText = `
+          flex:1;padding:10px 4px;border:none;background:${activeStickerTab===t.key?"var(--color-main)":"transparent"};
+          color:${activeStickerTab===t.key?"#fff":"var(--color-text)"};font-size:13px;cursor:pointer;
+        `;
+        btn.onclick = ()=>{
+          activeStickerTab = t.key;
+          renderTabs();
+          renderContent();
+        };
+        tabWrap.appendChild(btn);
+      })
+    }
+
+    function renderContent(){
+      contentWrap.innerHTML = "";
+      let cardList = [];
+      if(activeStickerTab === "public"){
+        //公用表情包：custom‑global innerMap sticker + voice分类
+        cardList = M.getPublicMediaCards();
+      }else if(activeStickerTab === "dream"){
+        //梦角专属：custom‑fun‑contact
+        cardList = M.getContactFunMediaCards(contactId);
+      }else if(activeStickerTab === "me"){
+        //我的表情包 custom‑contact
+        cardList = M.getMyContactMediaCards(contactId);
+      }
+      if(cardList.length === 0){
+        contentWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text‑2);">暂无表情包/语音，请到字卡库上传</div>`;
+        return;
+      }
+      //网格渲染表情包，语音单独一行
+      const gridWrap = document.createElement("div");
+      gridWrap.style.cssText = `display:grid;grid-template-columns:repeat(auto‑fill,72px);gap:8px;`;
+      cardList.forEach(card=>{
+        const item = document.createElement("div");
+        item.style.cssText = `border:1px solid var(--color-border);border‑radius:8px;overflow:hidden;cursor:pointer;background:var(--color‑bg);`;
+        if(card.mediaType === "sticker" || card.mediaType === "image"){
+          item.innerHTML = `<img src="${card.content}" style="width:70px;height:70px;object‑fit:contain;">`;
+          item.onclick = ()=>{
+            self.sendMediaCard(card,"bot");
+            mask.remove();
+          }
+        }else if(card.mediaType === "voice"){
+          item.style.gridColumn = `1 / -1`;
+          item.style.padding = "8px";
+          item.innerHTML = `
+            <div style="display:flex;align‑items:center;gap:8px;">
+              <audio controls preload="metadata" src="${card.content}" style="height:30px;flex:1;">
+              <span style="font‑size:12px;color:var(--color‑text‑2);">${card.displayName||card.title||"语音"}</span>
+            </div>
+          `;
+          item.onclick = (e)=>{
+            if(e.target.tagName === "AUDIO") return;
+            self.sendMediaCard(card,"bot");
+            mask.remove();
+          }
+        }
+        gridWrap.appendChild(item);
+      })
+      contentWrap.appendChild(gridWrap);
+    }
+    renderTabs();
+    renderContent();
+    panel.appendChild(tabWrap);
+    panel.appendChild(contentWrap);
+    mask.appendChild(panel);
+    document.body.appendChild(mask);
+    mask.onclick = (e)=>{if(e.target === mask) mask.remove();};
+  },
+
+window.sendAuditCard = function(text, side="bot"){
 
   // 对外统一注入消息接口，供audit、树洞、小屋、塔罗调用
   sendAuditCard(text, side = "bot") {
@@ -485,7 +665,28 @@ const ChatModule = {
     this.renderMessages();
   }
 };
-
+// ==========【新增：发送媒体字卡：图片/表情包/语音】==========
+  /**
+   * @param {Object} card 字卡对象 {mediaType,content,displayName}
+   * @param {string} side me / bot
+   */
+  sendMediaCard(card, side="bot"){
+    if (!this.activeContactId) {
+      Toast.show("请先选择一个联系人");
+      return false;
+    }
+    this.messageList.push({
+      role: side,
+      mediaType: card.mediaType,
+      mediaSrc: card.content,
+      mediaName: card.displayName || card.title || "",
+      time: Date.now(),
+      data_ma_injected: "1"
+    });
+    this.saveHistory();
+    this.renderMessages();
+    return true;
+  },
 // 全局别名，控制台/其他模块可直接调用 window.sendAuditCard
 window.sendAuditCard = function(text, side="bot"){
   if(!window.ChatModule || !window.ChatModule.sendAuditCard){
