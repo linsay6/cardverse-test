@@ -505,104 +505,110 @@ stickerBtn.onclick = ()=>{
 
   // =========【新增：表情包/语音弹窗完整实现】==========
   openStickerPopup(){
-    const self = this;
-    const M = window.AuditCardModule;
-    const contactId = self.activeContactId;
-    const contactInfo = self.activeContactInfo;
-    const dreamNick = contactInfo?.name || "梦角";
-    const myNick = contactInfo?.myNick || "我";
+  const self = this;
+  const M = window.AuditCardModule;
+  const contactId = self.activeContactId;
+  const contactInfo = self.activeContactInfo;
+  const dreamNick = contactInfo?.name || "梦角";
+  const myNick = contactInfo?.myNick || "我";
 
-    let activeStickerTab = "public";
+  let activeStickerTab = "public";
 
-    const mask = document.createElement("div");
-    // 修改mask：固定铺满，子元素靠底部对齐
-    mask.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99998;display:flex;align-items:flex-end;justify-content:center;box-sizing:border-box;`;
-    const panel = document.createElement("div");
-    // 重点修改panel：宽度100%，max-width限制，圆角只在顶部，不再max-height:75vh，改成固定最大高度
-    panel.style.cssText = `
-      width:100%;max-width:520px;background:var(--color-bg);border-radius:14px 14px 0 0;
-      max-height:65vh;display:flex;flex-direction:column;overflow:hidden;
-    `;
-    const tabWrap = document.createElement("div");
-    tabWrap.style.cssText = `display:flex;border-bottom:1px solid var(--color-border);flex-shrink:0;`;
-    const tabList = [
-      {key:"public",label:"公用表情包"},
-      {key:"dream",label:`${dreamNick}的专属表情包`},
-      {key:"me",label:`${myNick}的表情包`}
-    ];
-    const contentWrap = document.createElement("div");
-    contentWrap.style.cssText = `flex:1;overflow-y:auto;padding:10px;`;
+  const mask = document.createElement("div");
+  // absolute 相对于rootEl，不再fixed全屏
+  mask.style.cssText = `
+    position:absolute;left:0;right:0;bottom:0;top:0;
+    background:rgba(0,0,0,0.45);z-index:99;
+    display:flex;align-items:flex-end;justify-content:center;
+    box-sizing:border-box;
+  `;
+  const panel = document.createElement("div");
+  panel.style.cssText = `
+    width:100%;max-width:520px;background:var(--color-bg);
+    border-radius:14px 14px 0 0;max-height:65vh;
+    display:flex;flex-direction:column;overflow:hidden;
+  `;
+  const tabWrap = document.createElement("div");
+  tabWrap.style.cssText = `display:flex;border-bottom:1px solid var(--color-border);flex-shrink:0;`;
+  const tabList = [
+    {key:"public",label:"公用表情包"},
+    {key:"dream",label:`${dreamNick}的专属表情包`},
+    {key:"me",label:`${myNick}的表情包`}
+  ];
+  const contentWrap = document.createElement("div");
+  contentWrap.style.cssText = `flex:1;overflow-y:auto;padding:10px;`;
 
-    function renderTabs(){
-      tabWrap.innerHTML = "";
-      tabList.forEach(t=>{
-        const btn = document.createElement("button");
-        btn.textContent = t.label;
-        btn.style.cssText = `
-          flex:1;padding:10px 4px;border:none;background:${activeStickerTab===t.key?"var(--color-main)":"transparent"};
-          color:${activeStickerTab===t.key?"#fff":"var(--color-text)"};font-size:13px;cursor:pointer;
-        `;
-        btn.onclick = ()=>{
-          activeStickerTab = t.key;
-          renderTabs();
-          renderContent();
-        };
-        tabWrap.appendChild(btn);
-      })
+  function renderTabs(){
+    tabWrap.innerHTML = "";
+    tabList.forEach(t=>{
+      const btn = document.createElement("button");
+      btn.textContent = t.label;
+      btn.style.cssText = `
+        flex:1;padding:10px 4px;border:none;background:${activeStickerTab===t.key?"var(--color-main)":"transparent"};
+        color:${activeStickerTab===t.key?"#fff":"var(--color-text)"};font-size:13px;cursor:pointer;
+      `;
+      btn.onclick = ()=>{
+        activeStickerTab = t.key;
+        renderTabs();
+        renderContent();
+      };
+      tabWrap.appendChild(btn);
+    })
+  }
+
+  function renderContent(){
+    contentWrap.innerHTML = "";
+    let cardList = [];
+    if(activeStickerTab === "public"){
+      cardList = M.getPublicMediaCards();
+    }else if(activeStickerTab === "dream"){
+      cardList = M.getContactFunMediaCards(contactId);
+    }else if(activeStickerTab === "me"){
+      cardList = M.getMyContactMediaCards(contactId);
     }
-
-    function renderContent(){
-      contentWrap.innerHTML = "";
-      let cardList = [];
-      if(activeStickerTab === "public"){
-        cardList = M.getPublicMediaCards();
-      }else if(activeStickerTab === "dream"){
-        cardList = M.getContactFunMediaCards(contactId);
-      }else if(activeStickerTab === "me"){
-        cardList = M.getMyContactMediaCards(contactId);
-      }
-      if(cardList.length === 0){
-        contentWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);">暂无表情包/语音，请到字卡库上传</div>`;
-        return;
-      }
-      const gridWrap = document.createElement("div");
-      gridWrap.style.cssText = `display:grid;grid-template-columns:repeat(auto-fill,72px);gap:8px;`;
-      cardList.forEach(card=>{
-        const item = document.createElement("div");
-        item.style.cssText = `border:1px solid var(--color-border);border-radius:8px;overflow:hidden;cursor:pointer;background:var(--color-bg);`;
-        if(card.mediaType === "sticker" || card.mediaType === "image"){
-          item.innerHTML = `<img src="${card.content}" crossorigin="" style="width:70px;height:70px;object-fit:contain;">`;
-          item.onclick = ()=>{
-            self.sendMediaCard(card,"bot");
-            mask.remove();
-          }
-        }else if(card.mediaType === "voice"){
-          item.style.gridColumn = `1 / -1`;
-          item.style.padding = "8px";
-          item.innerHTML = `
-            <div style="display:flex;align-items:center;gap:8px;">
-              <audio controls preload="metadata" src="${card.content}" style="height:30px;flex:1;">
-              <span style="font-size:12px;color:var(--color-text-2);">${card.displayName||card.title||"语音"}</span>
-            </div>
-          `;
-          item.onclick = (e)=>{
-            if(e.target.tagName === "AUDIO") return;
-            self.sendMediaCard(card,"bot");
-            mask.remove();
-          }
+    if(cardList.length === 0){
+      contentWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);">暂无表情包/语音，请到字卡库上传</div>`;
+      return;
+    }
+    const gridWrap = document.createElement("div");
+    gridWrap.style.cssText = `display:grid;grid-template-columns:repeat(auto-fill,72px);gap:8px;`;
+    cardList.forEach(card=>{
+      const item = document.createElement("div");
+      item.style.cssText = `border:1px solid var(--color-border);border-radius:8px;overflow:hidden;cursor:pointer;background:var(--color-bg);`;
+      if(card.mediaType === "sticker" || card.mediaType === "image"){
+        item.innerHTML = `<img src="${card.content}" crossorigin="" style="width:70px;height:70px;object-fit:contain;">`;
+        item.onclick = ()=>{
+          self.sendMediaCard(card,"bot");
+          mask.remove();
         }
-        gridWrap.appendChild(item);
-      })
-      contentWrap.appendChild(gridWrap);
-    }
-    renderTabs();
-    renderContent();
-    panel.appendChild(tabWrap);
-    panel.appendChild(contentWrap);
-    mask.appendChild(panel);
-    document.body.appendChild(mask);
-    mask.onclick = (e)=>{if(e.target === mask) mask.remove();};
-  },
+      }else if(card.mediaType === "voice"){
+        item.style.gridColumn = `1 / -1`;
+        item.style.padding = "8px";
+        item.innerHTML = `
+          <div style="display:flex;align-items:center;gap:8px;">
+            <audio controls preload="metadata" src="${card.content}" style="height:30px;flex:1;">
+            <span style="font-size:12px;color:var(--color-text-2);">${card.displayName||card.title||"语音"}</span>
+          </div>
+        `;
+        item.onclick = (e)=>{
+          if(e.target.tagName === "AUDIO") return;
+          self.sendMediaCard(card,"bot");
+          mask.remove();
+        }
+      }
+      gridWrap.appendChild(item);
+    })
+    contentWrap.appendChild(gridWrap);
+  }
+  renderTabs();
+  renderContent();
+  panel.appendChild(tabWrap);
+  panel.appendChild(contentWrap);
+  mask.appendChild(panel);
+  // 重点：加到聊天容器rootEl，不是body！和ChatExtendPanel保持一致
+  self.rootEl.appendChild(mask);
+  mask.onclick = (e)=>{if(e.target === mask) mask.remove();};
+},
     
   // ==========【新增：发送媒体字卡：图片/表情包/语音】==========
   /**
