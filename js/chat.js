@@ -281,7 +281,7 @@ const ChatModule = {
     this.renderMessages();
     Toast.show("已更新");
   },
-  renderMessages() {
+    renderMessages() {
     const titleDom = document.getElementById("chat-title");
     const avatarDom = document.getElementById("chat-header-avatar");
     if (titleDom && avatarDom) {
@@ -390,7 +390,7 @@ const ChatModule = {
           `;
         }
         this.msgListEl.appendChild(msgItem);
-        continue; // 跳过下面普通文本消息渲染
+        return; // ✅ forEach内部使用return跳过本次循环，替代非法continue
       }
 
       const d = new Date(msg.time);
