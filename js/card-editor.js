@@ -50,6 +50,38 @@ export const CardEditorModule = {
     })
     return total;
   },
+      // 专属字卡：每个联系人一套独立的 innerMap（兼容旧 innerMap）
+    _ensureContactInnerMap(sg, contactId) {
+    if (!contactId) return sg.innerMap || [];
+    if (!sg.innerMapByContact) sg.innerMapByContact = {};
+    if (!sg.innerMapByContact[contactId]) {
+      // 优先用已有联系人的结构做模板（空卡片）
+      let template = Object.values(sg.innerMapByContact)[0];
+      if (!template) {
+        // 再退化到公用字卡的 tab 结构
+        const globalSg = window.AuditCardModule?.cardGroups?.custom?.subgroups?.find(s => s.subgroupId === "custom-global");
+        if (globalSg && globalSg.innerMap) template = globalSg.innerMap;
+      }
+      if (template) {
+        sg.innerMapByContact[contactId] = template.map(tab => ({
+          id: tab.id,
+          name: tab.name,
+          categories: (tab.categories || []).map(cat => ({
+            id: cat.id,
+            name: cat.name,
+            expanded: cat.expanded !== false,
+            isDisabled: !!cat.isDisabled,
+            cards: []
+          }))
+        }));
+      } else {
+        sg.innerMapByContact[contactId] = [
+          { id: "main", name: "主字卡", categories: [{ id: "inner_cat_" + Date.now(), name: "默认分类", expanded: true, isDisabled: false, cards: [] }] }
+        ];
+      }
+    }
+    return sg.innerMapByContact[contactId];
+  },
     getSubgroupCardCount(tabKey, sgId, contactId) {
     const M = window.AuditCardModule;
     // 公用字卡 custom-global
@@ -67,20 +99,17 @@ export const CardEditorModule = {
         })
         return total;
     }
-    // 专属字卡 custom-contact
+       // 专属字卡 custom-contact
     if(tabKey === "custom" && sgId === "custom-contact"){
       const group = M.cardGroups[tabKey];
       const sg = group.subgroups.find(s=>s.subgroupId === sgId);
-      if(!sg || !sg.innerMap) return 0;
+      if(!sg) return 0;
+      const innerMap = contactId ? this._ensureContactInnerMap(sg, contactId) : (sg.innerMap || []);
       let total = 0;
-      sg.innerMap.forEach(tab=>{
+      innerMap.forEach(tab=>{
           if(tab.categories){
               tab.categories.forEach(cat=>{
-                  if (contactId) {
-                      total += cat.cards.filter(c => c.contactId === contactId).length;
-                  } else {
-                      total += cat.cards.length;
-                  }
+                  total += cat.cards.length;
               })
           }
       })
@@ -144,11 +173,12 @@ export const CardEditorModule = {
             });
           });
         } 
-        // 专属字卡 innerMap
-        else if (sg.subgroupId === "custom-contact" && sg.innerMap) {
-          sg.innerMap.forEach(tab => {
+              // 专属字卡 innerMap
+        else if (sg.subgroupId === "custom-contact") {
+          const innerMap = contactId ? this._ensureContactInnerMap(sg, contactId) : (sg.innerMap || []);
+          innerMap.forEach(tab => {
             (tab.categories || []).forEach(cat => {
-              (cat.cards || []).filter(card => card.contactId === contactId).forEach(card => {
+              (cat.cards || []).forEach(card => {
                 out.push({ card, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · 【专属】" + tab.name });
               });
             });
@@ -357,19 +387,17 @@ export const CardEditorModule = {
       const rawSubgroups = JSON.parse(JSON.stringify(M.cardGroups.custom.subgroups));
       const exportPayload = {};
       const sgGlobal = rawSubgroups.find(s=>s.subgroupId === "custom-global");
-      const sgContact = rawSubgroups.find(s=>s.subgroupId === "custom-contact");
-      const sgContactFiltered = sgContact ? JSON.parse(JSON.stringify(sgContact)) : null;
-      // 专属字卡过滤当前联系人
-      if (sgContactFiltered?.innerMap) {
-        sgContactFiltered.innerMap.forEach(tab => {
-          if (tab.categories) {
-            tab.categories.forEach(cat => {
-              cat.cards = cat.cards.filter(card => card.contactId === contactId);
-            });
-          }
-        });
-      } else if (sgContactFiltered?.list) {
-        sgContactFiltered.list = sgContactFiltered.list.filter(c=>c.contactId === contactId);
+          // 专属字卡：只导出当前联系人的独立 innerMap，不会污染其他联系人
+      const sgContactOriginal = M.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom-contact");
+      let sgContactFiltered = null;
+      if (sgContactOriginal) {
+        const contactInnerMap = contactId ? this._ensureContactInnerMap(sgContactOriginal, contactId) : (sgContactOriginal.innerMap || []);
+        sgContactFiltered = {
+          subgroupId: sgContactOriginal.subgroupId,
+          name: sgContactOriginal.name,
+          innerMap: JSON.parse(JSON.stringify(contactInnerMap)),
+          list: Array.isArray(sgContactOriginal.list) ? JSON.parse(JSON.stringify(sgContactOriginal.list.filter(c => c.contactId === contactId))) : []
+        };
       }
 
       const sgFunGlobal = rawSubgroups.find(s=>s.subgroupId === "custom-fun-global");
@@ -541,28 +569,31 @@ export const CardEditorModule = {
           }
         }
       }
-      // 专属聊天字卡
+           // 专属聊天字卡（写入当前联系人的独立 innerMap，不污染其他联系人）
       if(importData.privateChat){
         const localSg = getSg("custom-contact");
-        if(localSg) {
+        if(localSg && contactId) {
+          const targetInnerMap = this._ensureContactInnerMap(localSg, contactId);
           // 新格式 innerMap
           if (importData.privateChat.innerMap && Array.isArray(importData.privateChat.innerMap)) {
             if (importMode === "replaceAll") {
-              localSg.innerMap = JSON.parse(JSON.stringify(importData.privateChat.innerMap));
-              localSg.innerMap.forEach(tab => {
+              const newInnerMap = JSON.parse(JSON.stringify(importData.privateChat.innerMap));
+              newInnerMap.forEach(tab => {
                 if (tab.categories) {
                   tab.categories.forEach(cat => {
                     cat.cards.forEach(card => card.contactId = contactId);
                   });
                 }
               });
+              // 只替换当前联系人的那套 tab 数组
+              localSg.innerMapByContact[contactId] = newInnerMap;
             } else {
               importData.privateChat.innerMap.forEach(importTab => {
-                const localTab = localSg.innerMap.find(t => t.id === importTab.id);
+                const localTab = targetInnerMap.find(t => t.id === importTab.id);
                 if (!localTab) {
                   const newTab = JSON.parse(JSON.stringify(importTab));
                   newTab.categories.forEach(cat => cat.cards.forEach(card => card.contactId = contactId));
-                  localSg.innerMap.push(newTab);
+                  targetInnerMap.push(newTab);
                 } else {
                   importTab.categories.forEach(importCat => {
                     const localCat = localTab.categories.find(c => c.id === importCat.id);
@@ -585,9 +616,9 @@ export const CardEditorModule = {
               });
             }
           } 
-          // 旧格式 list
+          // 旧格式 list（兼容）
           else if (importData.privateChat.list) {
-            localSg.list = processCardList(localSg.list, importData.privateChat.list ?? [], importMode, contactId);
+            localSg.list = processCardList(localSg.list || [], importData.privateChat.list ?? [], importMode, contactId);
           }
         }
       }
@@ -926,11 +957,13 @@ export const CardEditorModule = {
     wrap.appendChild(listWrap);
   },
   // ====== 专属字卡渲染 ======
-  renderCustomContactEditor(wrap, group, M) {
+   renderCustomContactEditor(wrap, group, M) {
     const contactSg = group.subgroups.find(sg => sg.subgroupId === 'custom-contact');
-    if (!contactSg || !contactSg.innerMap) return;
+    if (!contactSg) return;
     const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-    
+    // 当前联系人独立的 innerMap（每个联系人一套 tab 数组）
+    const innerMap = contactId ? this._ensureContactInnerMap(contactSg, contactId) : (contactSg.innerMap || []);
+
     if (this.inInnerTabDetail) {
         this.renderInnerTabDetail(wrap, contactSg, M, contactId);
         return;
@@ -943,11 +976,11 @@ export const CardEditorModule = {
       this.render();
     };
     wrap.appendChild(backBtn);
-    
+
     const listWrap = document.createElement("div");
     listWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:10px;";
-    
-    contactSg.innerMap.forEach(tab => {
+
+    innerMap.forEach(tab => {
       const cardItem = document.createElement("div");
       cardItem.style.cssText = `
         border:1px solid var(--color-border);border-radius:var(--radius-card);
@@ -957,7 +990,7 @@ export const CardEditorModule = {
       let totalCards = 0;
       if (tab.categories) {
         tab.categories.forEach(c => {
-          totalCards += c.cards.filter(card => card.contactId === contactId).length;
+          totalCards += c.cards.length;
         });
       }
       cardItem.innerHTML = `
@@ -982,7 +1015,12 @@ export const CardEditorModule = {
   },
   // ====== 通用 Tab 详情页渲染 ======
   renderInnerTabDetail(wrap, sg, M, contactId = null) {
-    const currentGroup = sg.innerMap.find(g => g.id === this._currentInnerTabId);
+    const isContactSg = sg.subgroupId === "custom-contact";
+    // 专属字卡：取当前联系人独立的 innerMap；其他模块不变
+    const innerMap = (isContactSg && contactId)
+      ? this._ensureContactInnerMap(sg, contactId)
+      : (sg.innerMap || []);
+    const currentGroup = innerMap.find(g => g.id === this._currentInnerTabId);
     if (!currentGroup || !currentGroup.categories) return;
     const cats = currentGroup.categories;
     // 顶部返回
@@ -1007,7 +1045,9 @@ export const CardEditorModule = {
     searchInput.value = this._innerSearchKeyword || "";
     searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;margin-bottom:8px;";
     
-    const handleInnerSearch = () => {
+        let composing = false;
+    let searchTimer = null;
+    const applyInnerSearch = () => {
         this._innerSearchKeyword = searchInput.value;
         this.render();
         setTimeout(() => {
@@ -1019,7 +1059,20 @@ export const CardEditorModule = {
             }
         }, 0);
     };
-    searchInput.oninput = handleInnerSearch;
+    const handleInnerSearch = () => {
+        // 中文输入法组合中：不重建 DOM，等待 compositionend
+        if (composing) return;
+        this._innerSearchKeyword = searchInput.value; // 先同步值（不重建）
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(applyInnerSearch, 280); // 防抖 280ms 后再重建
+    };
+    searchInput.addEventListener("compositionstart", () => { composing = true; });
+    searchInput.addEventListener("compositionend", () => {
+        composing = false;
+        clearTimeout(searchTimer);
+        applyInnerSearch();
+    });
+    searchInput.addEventListener("input", handleInnerSearch);
     wrap.appendChild(searchInput);
     // 录入控件
     const tabId = currentGroup.id;
@@ -1777,12 +1830,39 @@ export const CardEditorModule = {
     document.body.appendChild(mask);
     mask.onclick = (e) => { if (e.target === mask) { mask.remove(); self.render(); } };
   },
+   // 首次启动：把老 innerMap 按 contactId 拆分到 innerMapByContact
+  _migrateContactData() {
+    const M = window.AuditCardModule;
+    if (!M || !M.cardGroups || !M.cardGroups.custom) return;
+    const sg = M.cardGroups.custom.subgroups.find(s => s.subgroupId === "custom-contact");
+    if (!sg || sg.innerMapByContact) return;
+    const old = sg.innerMap || [];
+    const contactIds = new Set();
+    old.forEach(tab => (tab.categories || []).forEach(cat => (cat.cards || []).forEach(c => { if (c.contactId) contactIds.add(c.contactId); })));
+    const map = {};
+    contactIds.forEach(cid => {
+      map[cid] = old.map(tab => ({
+        id: tab.id,
+        name: tab.name,
+        categories: (tab.categories || []).map(cat => ({
+          id: cat.id,
+          name: cat.name,
+          expanded: cat.expanded !== false,
+          isDisabled: !!cat.isDisabled,
+          cards: (cat.cards || []).filter(c => c.contactId === cid).map(c => ({ ...c }))
+        }))
+      }));
+    });
+    sg.innerMapByContact = map;
+    try { M.saveToStorage(); } catch (e) {}
+  },
   init(containerSelector) {
     this.rootEl = document.querySelector(containerSelector);
     if (!this.rootEl) {
       console.error("字卡编辑容器找不到", containerSelector);
       return;
     }
+    this._migrateContactData();
     this.render();
     EventBus.on("themeChange", () => this.render());
     EventBus.on("my-audit-data-updated", () => this.render());
