@@ -947,56 +947,37 @@ export const CardEditorModule = {
     const listWrap = document.createElement("div");
     listWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:10px;";
     
-          // 先过滤：只保留含有当前联系人卡片的tab
-      const visibleTabList = contactSg.innerMap.filter(tab=>{
-        let totalCards = 0;
-        if (tab.categories) {
-          tab.categories.forEach(c => {
-            totalCards += c.cards.filter(card => card.contactId === contactId).length;
-          });
-        }
-        return totalCards > 0;
-      });
-
-      if(visibleTabList.length === 0){
-        // 当前联系人没有任何专属tab，渲染提示
-        const emptyTip = document.createElement("div");
-        emptyTip.style.cssText = "text-align:center;padding:30px 10px;color:var(--color-text-2);font-size:13px;";
-        emptyTip.textContent = "当前联系人暂无专属字卡分类，请新建专属字卡内容";
-        listWrap.appendChild(emptyTip);
-      }else{
-        visibleTabList.forEach(tab => {
-          let totalCards = 0;
-          if (tab.categories) {
-            tab.categories.forEach(c => {
-              totalCards += c.cards.filter(card => card.contactId === contactId).length;
-            });
-          }
-          const cardItem = document.createElement("div");
-          cardItem.style.cssText = `
-            border:1px solid var(--color-border);border-radius:var(--radius-card);
-            padding:14px;display:flex;align-items:center;justify-content:space-between;
-            cursor:pointer;background:var(--color-bg);
-          `;
-          cardItem.innerHTML = `
-            <div>
-              <div style="font-weight:bold;color:var(--color-text);font-size:15px;">【专属】${tab.name}</div>
-            </div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <div style="padding:2px 8px;border-radius:99px;background:var(--color-main);color:#fff;font-size:11px">${totalCards}</div>
-              <span style="color:var(--color-text-2);">▶</span>
-            </div>
-          `;
-          cardItem.onclick = () => {
-            this._currentInnerTabId = tab.id;
-            this.inInnerTabDetail = true;
-            this._innerActiveCategoryId = tab.categories[0]?.id || null;
-            this._innerSelectedCards.clear();
-            this.render();
-          };
-          listWrap.appendChild(cardItem);
+    contactSg.innerMap.forEach(tab => {
+      const cardItem = document.createElement("div");
+      cardItem.style.cssText = `
+        border:1px solid var(--color-border);border-radius:var(--radius-card);
+        padding:14px;display:flex;align-items:center;justify-content:space-between;
+        cursor:pointer;background:var(--color-bg);
+      `;
+      let totalCards = 0;
+      if (tab.categories) {
+        tab.categories.forEach(c => {
+          totalCards += c.cards.filter(card => card.contactId === contactId).length;
         });
       }
+      cardItem.innerHTML = `
+        <div>
+          <div style="font-weight:bold;color:var(--color-text);font-size:15px;">【专属】${tab.name}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div style="padding:2px 8px;border-radius:99px;background:var(--color-main);color:#fff;font-size:11px">${totalCards}</div>
+          <span style="color:var(--color-text-2);">▶</span>
+        </div>
+      `;
+      cardItem.onclick = () => {
+        this._currentInnerTabId = tab.id;
+        this.inInnerTabDetail = true;
+        this._innerActiveCategoryId = tab.categories[0]?.id || null;
+        this._innerSelectedCards.clear();
+        this.render();
+      };
+      listWrap.appendChild(cardItem);
+    });
     wrap.appendChild(listWrap);
   },
   // ====== 通用 Tab 详情页渲染 ======
@@ -1016,12 +997,7 @@ export const CardEditorModule = {
     };
     const title = document.createElement("span");
     title.style.cssText = "font-weight:bold;font-size:15px;color:var(--color-text);";
-    // sg.subgroupId 传入判断来源是custom‑contact则增加【专属】前缀
-    if(sg.subgroupId === "custom-contact"){
-        title.textContent = `【专属】${currentGroup.name}`;
-    }else{
-        title.textContent = currentGroup.name;
-    }
+    title.textContent = currentGroup.name;
     topBar.appendChild(backBtn); topBar.appendChild(title);
     wrap.appendChild(topBar);
     // 搜索框
@@ -1031,9 +1007,7 @@ export const CardEditorModule = {
     searchInput.value = this._innerSearchKeyword || "";
     searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;margin-bottom:8px;";
     
-        let _isComposing = false;
     const handleInnerSearch = () => {
-        if (_isComposing) return;
         this._innerSearchKeyword = searchInput.value;
         this.render();
         setTimeout(() => {
@@ -1046,22 +1020,6 @@ export const CardEditorModule = {
         }, 0);
     };
     searchInput.oninput = handleInnerSearch;
-    searchInput.oncompositionstart = () => {
-        _isComposing = true;
-    };
-    searchInput.oncompositionend = () => {
-        _isComposing = false;
-        this._innerSearchKeyword = searchInput.value;
-        this.render();
-        setTimeout(() => {
-            const newSearch = document.getElementById("inner-tab-search-input");
-            if (newSearch) {
-                newSearch.focus();
-                const len = newSearch.value.length;
-                newSearch.setSelectionRange(len, len);
-            }
-        },0);
-    };
     wrap.appendChild(searchInput);
     // 录入控件
     const tabId = currentGroup.id;
@@ -1523,26 +1481,23 @@ export const CardEditorModule = {
         if (cat.expanded) {
           const cardList = document.createElement("div");
           cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""}`;
-            const showCards = kw ? baseCards.filter(c => {
+          const showCards = kw ? baseCards.filter(c => {
             const searchText = kw.toLowerCase();
             const nameText = (c.displayName || c.title || "").toLowerCase();
             const contentText = (c.content || "").toLowerCase();
             return nameText.includes(searchText) || contentText.includes(searchText);
           }) : baseCards;
           
-          // 搜索过滤后本分类无匹配，直接跳过渲染整个分类容器，对齐2700行为
           if (kw && showCards.length === 0) {
               return;
           }
           if (showCards.length === 0) {
             cardList.innerHTML = `<div style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
           } else {
-
             showCards.forEach(card => {
               const cardEl = document.createElement("div");
-              cardEl.dataset.cardId = String(card.id);
               cardEl.style.cssText = `padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}display:flex;align-items:center;gap:6px;`;
-
+              
               const ck = document.createElement("input"); ck.type = "checkbox";
               ck.checked = this._innerSelectedCards.has(card.id);
               ck.onchange = () => {
