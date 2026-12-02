@@ -947,19 +947,22 @@ export const CardEditorModule = {
     const listWrap = document.createElement("div");
     listWrap.style.cssText = "display:flex;flex-direction:column;gap:10px;margin-top:10px;";
     
-    contactSg.innerMap.forEach(tab => {
-      const cardItem = document.createElement("div");
-      cardItem.style.cssText = `
-        border:1px solid var(--color-border);border-radius:var(--radius-card);
-        padding:14px;display:flex;align-items:center;justify-content:space-between;
-        cursor:pointer;background:var(--color-bg);
-      `;
+      contactSg.innerMap.forEach(tab => {
       let totalCards = 0;
       if (tab.categories) {
         tab.categories.forEach(c => {
           totalCards += c.cards.filter(card => card.contactId === contactId).length;
         });
       }
+      // ✅视图过滤：当前tab下面没有属于本联系人任何卡片，则不渲染这个tab条目，看不见别人创建的空tab
+      if(totalCards <= 0) return;
+
+      const cardItem = document.createElement("div");
+      cardItem.style.cssText = `
+        border:1px solid var(--color-border);border-radius:var(--radius-card);
+        padding:14px;display:flex;align-items:center;justify-content:space-between;
+        cursor:pointer;background:var(--color-bg);
+      `;
       cardItem.innerHTML = `
         <div>
           <div style="font-weight:bold;color:var(--color-text);font-size:15px;">【专属】${tab.name}</div>
@@ -997,7 +1000,12 @@ export const CardEditorModule = {
     };
     const title = document.createElement("span");
     title.style.cssText = "font-weight:bold;font-size:15px;color:var(--color-text);";
-    title.textContent = currentGroup.name;
+    // sg.subgroupId 传入判断来源是custom‑contact则增加【专属】前缀
+    if(sg.subgroupId === "custom-contact"){
+        title.textContent = `【专属】${currentGroup.name}`;
+    }else{
+        title.textContent = currentGroup.name;
+    }
     topBar.appendChild(backBtn); topBar.appendChild(title);
     wrap.appendChild(topBar);
     // 搜索框
@@ -1007,7 +1015,9 @@ export const CardEditorModule = {
     searchInput.value = this._innerSearchKeyword || "";
     searchInput.style.cssText = "width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;margin-bottom:8px;";
     
+        let _isComposing = false;
     const handleInnerSearch = () => {
+        if (_isComposing) return;
         this._innerSearchKeyword = searchInput.value;
         this.render();
         setTimeout(() => {
@@ -1020,6 +1030,22 @@ export const CardEditorModule = {
         }, 0);
     };
     searchInput.oninput = handleInnerSearch;
+    searchInput.oncompositionstart = () => {
+        _isComposing = true;
+    };
+    searchInput.oncompositionend = () => {
+        _isComposing = false;
+        this._innerSearchKeyword = searchInput.value;
+        this.render();
+        setTimeout(() => {
+            const newSearch = document.getElementById("inner-tab-search-input");
+            if (newSearch) {
+                newSearch.focus();
+                const len = newSearch.value.length;
+                newSearch.setSelectionRange(len, len);
+            }
+        },0);
+    };
     wrap.appendChild(searchInput);
     // 录入控件
     const tabId = currentGroup.id;
