@@ -1073,7 +1073,7 @@ btnWrap.appendChild(delBtn);
     wrap.appendChild(listWrap);
   },
   // =========【新增：专属字卡渲染器，平行复刻公用，读取 contactInnerMap，按contactId隔离】==========
-    renderCustomContactEditor(wrap, group, M, contactId) {
+      renderCustomContactEditor(wrap, group, M, contactId) {
     const contactSg = group.subgroups.find(sg => sg.subgroupId === 'custom-contact');
     if (!contactSg) return;
 
@@ -1082,6 +1082,7 @@ btnWrap.appendChild(delBtn);
     this._currentInnerTabId = null;
     this._innerActiveCategoryId = null;
     this._innerSelectedCards.clear();
+    this._innerSearchKeyword = ""; // 新增：进入专属外层时清空内层搜索词，和公用逻辑对齐
     // =====================================================================================
 
     // 初始化联系人map，如果不存在则创建对象容器
@@ -1148,12 +1149,14 @@ btnWrap.appendChild(delBtn);
         this.inInnerTabDetail = true;
         this._innerActiveCategoryId = tab.categories[0]?.id || null;
         this._innerSelectedCards.clear();
+        this._innerSearchKeyword = ""; // 新增：点进tab详情，清空搜索词，和公用行为一致
         this.render();
       };
       listWrap.appendChild(cardItem);
     });
     wrap.appendChild(listWrap);
   },
+
 
   // ====== 新增：图3的具体 Tab 详情页 ======
   renderInnerTabDetail(wrap, globalSg, M, isContactMode = false) {
@@ -2362,7 +2365,17 @@ batchBar.appendChild(manageGroupBtn);
           const groupCheck = document.createElement("input");
           groupCheck.type = "checkbox";
           groupCheck.dataset.catId = cat.id;
-          const showCardsGroup = kw ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase())) : cat.cards;
+                   const showCardsGroup = kw ? cat.cards.filter(card => {
+            const searchText = kw.toLowerCase();
+            const nameText = (card.displayName || card.title || "").toLowerCase();
+            const contentText = (card.content || "").toLowerCase();
+            return nameText.includes(searchText) || contentText.includes(searchText);
+          }) : cat.cards;
+          // 👇 新增：如果是在搜索状态下，且该分类下没有匹配的字卡，直接隐藏整个分类框（跳过渲染）
+          if (kw && showCardsGroup.length === 0) {
+              return;
+          }
+
           const allSelectedInGroup = showCardsGroup.length>0 && showCardsGroup.every(c=>this._selectedCards.has(c.id));
           const someSelectedInGroup = showCardsGroup.some(c=>this._selectedCards.has(c.id));
           groupCheck.checked = allSelectedInGroup;
