@@ -20,10 +20,13 @@ export const CardEditorModule = {
   _highlightCard: null,
   _selectedCards: new Set(),
    _currentInnerTabId: 'main',
-  _innerSearchKeyword: "",
+   _innerSearchKeyword: "",
   _innerSelectedCards: new Set(),
   inInnerTabDetail: false, // 控制是否进入具体Tab（图3）
   _innerActiveCategoryId: null, // 当前选中的分类
+  // ===== 新增：用于检测联系人/分组切换，避免沿用旧子页面状态 =====
+  _lastContactId: null,
+  _lastActiveSubTab: null,
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
     { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
@@ -73,17 +76,33 @@ export const CardEditorModule = {
     if(tabKey === "custom" && sgId === "custom-contact"){
         const group = M.cardGroups[tabKey];
         const sg = group.subgroups.find(s=>s.subgroupId === sgId);
-        if(!sg || !sg.contactInnerMap || !contactId) return 0;
-        const perContactData = sg.contactInnerMap[contactId];
-        if(!perContactData) return 0;
+        if(!sg) return 0;
+
+        const cid = String(contactId ?? "");
+        let perContactData = sg.contactInnerMap && sg.contactInnerMap[cid];
+
+        // 兼容数字/字符串键混用
+        if(!perContactData && sg.contactInnerMap && contactId != null){
+            const matchKey = Object.keys(sg.contactInnerMap).find(k => String(k) === cid);
+            if(matchKey != null) perContactData = sg.contactInnerMap[matchKey];
+        }
+
         let total = 0;
-        perContactData.forEach(tab=>{
-            if(tab.categories){
-                tab.categories.forEach(cat=>{
-                    total += cat.cards.length;
-                })
-            }
-        })
+        if(Array.isArray(perContactData)){
+            perContactData.forEach(tab=>{
+                if(tab.categories){
+                    tab.categories.forEach(cat=>{
+                        total += (cat.cards || []).length;
+                    });
+                }
+            });
+        }
+
+        // 兼容旧数据：如果 contactInnerMap 没有，但 list 中按 contactId 存了卡片，也统计
+        if(total === 0 && Array.isArray(sg.list) && contactId != null){
+            total = sg.list.filter(c => String(c.contactId ?? "") === cid).length;
+        }
+
         return total;
     }
     // 其他普通 subgroup 保持原有逻辑不变
@@ -686,6 +705,7 @@ export const CardEditorModule = {
       }
 
       M.saveToStorage();
+      EventBus.emit("card-data-changed");
       Toast.show("导入完成，页面刷新渲染");
       self.render();
     };
@@ -1029,8 +1049,13 @@ btnWrap.appendChild(delBtn);
     const backBtn = document.createElement("button");
     backBtn.textContent = "← 返回分组列表";
     backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-    backBtn.onclick = ()=>{
+       backBtn.onclick = ()=>{
       this.inSubgroupDetail = false;
+      this.inInnerTabDetail = false;
+      this._currentInnerTabId = "main";
+      this._innerActiveCategoryId = null;
+      this._innerSearchKeyword = "";
+      this._innerSelectedCards.clear();
       this.render();
     };
     wrap.appendChild(backBtn);
@@ -1077,9 +1102,11 @@ btnWrap.appendChild(delBtn);
     const contactSg = group.subgroups.find(sg => sg.subgroupId === 'custom-contact');
     if (!contactSg) return;
     // 初始化联系人map，如果不存在则创建对象容器
-    if(!contactSg.contactInnerMap) contactSg.contactInnerMap = {};
+        if(!contactSg.contactInnerMap) contactSg.contactInnerMap = {};
+    const _contactKey = String(contactId ?? "");
+    if(!_contactKey) return;
     // 当前联系人无数据：初始化一套与公用完全相同的8个tab默认模板
-    if(!contactSg.contactInnerMap[contactId]){
+    if(!contactSg.contactInnerMap[_contactKey]){
       contactSg.contactInnerMap[contactId] = [
         { id:"main", name:"主字卡", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
         { id:"kaomoji", name:"颜文字", categories: [{id:"default", name:"默认分类", expanded:true, isDisabled:false, cards:[]}] },
@@ -1092,7 +1119,7 @@ btnWrap.appendChild(delBtn);
       ];
       M.saveToStorage();
     }
-    const currentInnerMap = contactSg.contactInnerMap[contactId];
+       const currentInnerMap = contactSg.contactInnerMap[_contactKey];
 
     if (this.inInnerTabDetail) {
         // isContactMode=true：标记是专属页面，标题加【专属】、关闭提交审核
@@ -1104,8 +1131,13 @@ btnWrap.appendChild(delBtn);
     const backBtn = document.createElement("button");
     backBtn.textContent = "← 返回分组列表";
     backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-    backBtn.onclick = ()=>{
+      backBtn.onclick = ()=>{
       this.inSubgroupDetail = false;
+      this.inInnerTabDetail = false;
+      this._currentInnerTabId = "main";
+      this._innerActiveCategoryId = null;
+      this._innerSearchKeyword = "";
+      this._innerSelectedCards.clear();
       this.render();
     };
     wrap.appendChild(backBtn);
@@ -1160,8 +1192,10 @@ btnWrap.appendChild(delBtn);
     const backBtn = document.createElement("button");
     backBtn.innerHTML = "← 返回分类列表";
     backBtn.style.cssText = "padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;";
-    backBtn.onclick = () => {
+       backBtn.onclick = () => {
         this.inInnerTabDetail = false;
+        this._innerSearchKeyword = "";
+        this._innerSelectedCards.clear();
         this.render();
     };
     const title = document.createElement("span");
@@ -1310,6 +1344,7 @@ btnWrap.appendChild(delBtn);
                 });
             });
             M.saveToStorage();
+          EventBus.emit("card-data-changed");
             Toast.show(`已添加 ${lines.length} 张字卡`);
             inputEl.value = "";
             this.render();
@@ -1346,6 +1381,7 @@ btnWrap.appendChild(delBtn);
                     });
                 }
                 M.saveToStorage();
+              EventBus.emit("card-data-changed");
                 Toast.show(`导入音频 ${nameList.length} 条`);
                 fileInput.value = "";
                 this.render();
@@ -1367,6 +1403,7 @@ btnWrap.appendChild(delBtn);
                     });
                 }
                 M.saveToStorage();
+              EventBus.emit("card-data-changed");
                 Toast.show(`导入文件 ${fileList.length} 条`);
                 fileInput.value = "";
                 this.render();
@@ -1439,7 +1476,7 @@ btnWrap.appendChild(delBtn);
         const tCat = cats[selIdx];
         const map = new Set();
         tCat.cards = tCat.cards.filter(c => { if (map.has(c.content)) return false; map.add(c.content); return true; });
-        M.saveToStorage(); Toast.show(`去重完成【${tCat.name}】，剩余 ${tCat.cards.length} 张`); this.render();
+        M.saveToStorage();EventBus.emit("card-data-changed"); Toast.show(`去重完成【${tCat.name}】，剩余 ${tCat.cards.length} 张`); this.render();
     };
 
     const moveWrap = document.createElement("span");
@@ -1469,7 +1506,7 @@ btnWrap.appendChild(delBtn);
         });
         
         this._innerSelectedCards.clear();
-        M.saveToStorage(); Toast.show(`已转移 ${movedCount} 张`); this.render();
+        M.saveToStorage();EventBus.emit("card-data-changed"); Toast.show(`已转移 ${movedCount} 张`); this.render();
     };
     moveWrap.appendChild(moveSel); moveWrap.appendChild(moveBtn);
 
@@ -1484,7 +1521,7 @@ btnWrap.appendChild(delBtn);
             c.cards = c.cards.filter(card => !selArr.includes(card.id));
         });
         this._innerSelectedCards.clear();
-        M.saveToStorage(); Toast.show("已删除"); this.render();
+        M.saveToStorage(); EventBus.emit("card-data-changed");Toast.show("已删除"); this.render();
     };
 
     // ✅JSON导入按钮（移入batchBar工具栏内部）
@@ -1519,6 +1556,7 @@ btnWrap.appendChild(delBtn);
                 }
               });
               M.saveToStorage();
+              EventBus.emit("card-data-changed");
               Toast.show(`导入成功，追加${addCount}张字卡`);
               this.render();
             }
@@ -1556,6 +1594,7 @@ btnWrap.appendChild(delBtn);
                 });
               });
               M.saveToStorage();
+              EventBus.emit("card-data-changed");
               Toast.show(`导入完成：新增${catAdd}个分组，追加${cardAdd}张字卡`);
               this.render();
             }else{
@@ -1868,6 +1907,7 @@ ops.appendChild(delBtnCard);
     const newName = modal.querySelector('#rename-input').value.trim();
     card.displayName = newName;
     M.saveToStorage();
+    EventBus.emit("card-data-changed");
     mask.remove();
     self.render();
     Toast.show("名称已保存");
@@ -2059,12 +2099,29 @@ ops.appendChild(delBtnCard);
       return;
     }
     this.render();
-    EventBus.on("themeChange", () => this.render());
+        EventBus.on("themeChange", () => this.render());
     EventBus.on("my-audit-data-updated", () => this.render());
+    // ===== 新增：字卡数据变化时刷新角标 =====
+    EventBus.on("card-data-changed", () => this.render());
+    EventBus.on("card-count-updated", () => this.render());
   },
 
-  render() {
+   render() {
     if (!this.rootEl || !window.AuditCardModule) return;
+
+    // ===== 新增：联系人切换时，强制退出子子页面，回到该分组的一级列表 =====
+    const _renderContactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    if (String(this._lastContactId ?? "") !== String(_renderContactId ?? "")) {
+      this._lastContactId = _renderContactId;
+      this.inInnerTabDetail = false;
+      this._currentInnerTabId = "main";
+      this._innerActiveCategoryId = null;
+      this._innerSearchKeyword = "";
+      this._innerSelectedCards.clear();
+      this._cardSearch = "";
+      this._selectedCards.clear();
+    }
+
         this.rootEl.style.display = "flex";
     this.rootEl.style.flexDirection = "column";
     this.rootEl.style.height = "100%";
@@ -2610,8 +2667,13 @@ textwrap.innerHTML = `
           `;
           cardItem.onclick = ()=>{
             this.activeSubTab = sg.subgroupId;
-            this.inSubgroupDetail = true;
-            this.render();
+this.inSubgroupDetail = true;
+this.inInnerTabDetail = false;
+this._currentInnerTabId = "main";
+this._innerActiveCategoryId = null;
+this._innerSearchKeyword = "";
+this._innerSelectedCards.clear();
+this.render();
           };
         scrollWrap.appendChild(cardItem);
         })
@@ -2676,10 +2738,15 @@ if(this.activeTab === "custom"){
         const backBtn = document.createElement("button");
         backBtn.textContent = "← 返回分组列表";
         backBtn.style.cssText = "margin-bottom:12px;padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;text-align:left";
-        backBtn.onclick = ()=>{
-          this.inSubgroupDetail = false;
-          this.render();
-        };
+          backBtn.onclick = ()=>{
+      this.inSubgroupDetail = false;
+      this.inInnerTabDetail = false;
+      this._currentInnerTabId = "main";
+      this._innerActiveCategoryId = null;
+      this._innerSearchKeyword = "";
+      this._innerSelectedCards.clear();
+      this.render();
+    };
         wrap.appendChild(backBtn);
 
         if(isSystemGroup){
