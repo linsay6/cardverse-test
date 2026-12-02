@@ -1093,10 +1093,15 @@ btnWrap.appendChild(delBtn);
       M.saveToStorage();
     }
     const currentInnerMap = contactSg.contactInnerMap[contactId];
-
-    if (this.inInnerTabDetail) {
+        if (this.inInnerTabDetail) {
+        // 【修复】使用getter代理，直接指向原始contactInnerMap数组，不创建对象副本，保证编辑修改直接落到原始内存，和公用字卡传参模式对齐
+        const proxySg = {
+            get innerMap() {
+                return contactSg.contactInnerMap[contactId];
+            }
+        };
         // isContactMode=true：标记是专属页面，标题加【专属】、关闭提交审核
-        this.renderInnerTabDetail(wrap, { innerMap: currentInnerMap }, M, true);
+        this.renderInnerTabDetail(wrap, proxySg, M, true);
         return;
     }
 
