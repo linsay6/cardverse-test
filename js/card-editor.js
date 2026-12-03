@@ -1881,6 +1881,28 @@ export const CardEditorModule = {
     this.render();
     EventBus.on("themeChange", () => this.render());
     EventBus.on("my-audit-data-updated", () => this.render());
+
+    // 1. 尝试监听全局常见的联系人切换事件，确保切换时页面自动刷新
+    const contactEvents = ["contactChange", "contact-change", "activeSessionChange", "active-session-change", "sessionChange", "session-change", "switchContact", "switch-contact"];
+    contactEvents.forEach(evt => {
+      EventBus.on(evt, () => {
+        if (!this.inSubgroupDetail) this.render();
+      });
+    });
+
+    // 2. 保底机制：如果框架没有抛出事件，通过轻量轮询监控当前联系人是否变化
+    let lastCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    setInterval(() => {
+      if (document.hidden) return; // 页面在后台时不处理，节省性能
+      const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+      if (currentCid !== lastCid) {
+        lastCid = currentCid;
+        // 只有在外层列表时才自动重绘，防止覆盖用户正在内部二级页面编辑的输入框内容
+        if (!this.inSubgroupDetail) {
+          this.render();
+        }
+      }
+    }, 500);
   },
   render() {
     if (!this.rootEl || !window.AuditCardModule) return;
