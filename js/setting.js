@@ -54,7 +54,6 @@ export const SettingModule = {
     "desktop-layout",
     "activeContactId",
     "app‑settings",
-    "mochi_audit_v2"
   ],
     /** 弹出模式选择确认弹窗 返回Promise resolve返回mode字符串，取消返回null */
   showBackupModeSelect(title, optionList){
