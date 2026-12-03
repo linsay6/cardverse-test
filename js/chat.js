@@ -345,7 +345,7 @@ stickerBtn.onclick = ()=>{
         return;
       }
 
-      // =========【新增：媒体消息：表情包、图片、语音】=========
+           // =========【新增：媒体消息：表情包、图片、语音】=========
       if(msg.mediaType){
         const d = new Date(msg.time);
         const hh = String(d.getHours()).padStart(2, '0');
@@ -357,23 +357,27 @@ stickerBtn.onclick = ()=>{
         msgItem.style.alignItems = "flex-start";
 
         let bubbleInner = "";
-        if(msg.mediaType === "sticker" || msg.mediaType === "image"){
-          // 表情包、图片
-          bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:160px;max-height:180px;border-radius:8px;object-fit:contain;">`;
+        if(msg.mediaType === "sticker"){
+          // 表情包：小尺寸，无圆角
+          bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:120px;max-height:120px;border-radius:0;object-fit:contain;">`;
+        }else if(msg.mediaType === "image"){
+          // 普通图片：大尺寸，无圆角
+          bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:220px;max-height:220px;border-radius:0;object-fit:contain;">`;
         }else if(msg.mediaType === "voice"){
-          // 语音条气泡
+          // 语音条：去掉外层气泡背景，只保留audio控件
           bubbleInner = `
-          <div style="display:flex;align-items:center;gap:8px;padding:6px 8px;min-width:120px;">
-              <audio controls preload="metadata" src="${msg.mediaSrc}" style="height:32px;flex:1;">
+          <div style="display:flex;align-items:center;gap:8px;padding:4px 0;min-width:130px;">
+              <audio controls preload="metadata" src="${msg.mediaSrc}" style="height:34px;flex:1;">
           </div>
           `;
         }
 
         if(msg.role === "user"){
           msgItem.style.justifyContent = "flex-end";
+          // 📌媒体消息：移除外层气泡背景、border‑radius、box‑shadow
           msgItem.innerHTML = `
             <div style="max-width:70%">
-              <div style="background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
+              <div style="background:transparent;border-radius:0;box-shadow:none;">
                 ${bubbleInner}
               </div>
             </div>
@@ -390,7 +394,7 @@ stickerBtn.onclick = ()=>{
               <div class="time-label" style="margin-top:4px">${timeStr}</div>
             </div>
             <div style="max-width:70%">
-              <div style="background:#222;border-radius:12px;color:#fff;">
+              <div style="background:transparent;border-radius:0;box-shadow:none;">
                 ${bubbleInner}
               </div>
             </div>
