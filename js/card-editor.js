@@ -83,7 +83,7 @@ export const CardEditorModule = {
     }
     return sg.innerMapByContact[contactId];
   },
-   getSubgroupCardCount(tabKey, sgId, contactId) {
+      getSubgroupCardCount(tabKey, sgId, contactId) {
     const M = window.AuditCardModule;
     // 加上兜底，确保 cid 绝对有值
     const cid = contactId || window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
@@ -112,7 +112,8 @@ export const CardEditorModule = {
       innerMap.forEach(tab=>{
           if(tab.categories){
               tab.categories.forEach(cat=>{
-                  total += cat.cards.length;
+                  // 增加contactId过滤，只统计当前联系人卡片，修复外层徽章计数0问题
+                  total += cat.cards.filter(card => card.contactId === cid).length;
               })
           }
       })
