@@ -133,11 +133,27 @@ export const SettingModule = {
           // 不含音乐模式：清空音乐相关字段（根据你的业务自行扩展key）
           delete backupData.musicList;
         }
-      }else if(exportMode === "onlyChat"){
-        // =========仅聊天记录模式：只导出联系人列表 + 聊天消息，其余全部舍弃=====
+            }else if(exportMode === "onlyChat"){
+        // =========仅聊天记录模式：只导出联系人列表 + 全部联系人聊天会话，其余全部舍弃=====
         backupData.contactList = Store.get("contactList", null);
-        // 你项目聊天消息存储key，如果你的聊天消息有多个key在这里补充
-        backupData.chatSessions = Store.get("chatSessions", null);
+        // 收集全部聊天会话key：chat-contact‑*
+        backupData._chatContactRecords = {};
+        // 注意：Store是内存优先封装；我们直接读取底层localStorage拿到全部key名称（用于筛选chat‑contact‑前缀）
+        for(const rawKey of Object.keys(localStorage)){
+          if(rawKey.startsWith("chat-contact-")){
+            backupData._chatContactRecords[rawKey] = Store.get(rawKey,null);
+          }
+        }
+      }
+
+      // ✅【重要】full / noMusic模式额外追加所有聊天会话（因为chat‑contact‑*是动态key，不在backupKeys静态列表）
+      if(exportMode === "full" || exportMode === "noMusic"){
+        backupData._chatContactRecords = {};
+        for(const rawKey of Object.keys(localStorage)){
+          if(rawKey.startsWith("chat-contact-")){
+            backupData._chatContactRecords[rawKey] = Store.get(rawKey,null);
+          }
+        }
       }
 
       backupData._backupMeta = {
@@ -200,14 +216,36 @@ export const SettingModule = {
         }
         Toast.show('正在写入数据，请不要关闭页面，鸿蒙手机耐心等待...');
         const keys = Object.keys(data);
-        for (const k of keys) {
-          if (k === '_backupMeta') continue;
-          // 仅聊天模式：只写入指定key，其余跳过
-          if(importMode === "onlyChat"){
-            const allowKeys = ["contactList","chatSessions"];
-            if(!allowKeys.includes(k)) continue;
+                // 区分模式处理导入
+        if(importMode === "onlyChat"){
+          // 仅聊天记录模式：只恢复 contactList + _chatContactRecords 内全部会话
+          for (const k of keys) {
+            if (k === '_backupMeta') continue;
+            if(k === "contactList"){
+              await Store.setAsync(k, data[k]);
+            }
+            // 处理打包好的全部聊天会话
+            else if(k === "_chatContactRecords" && data._chatContactRecords){
+              const chatRec = data._chatContactRecords;
+              for(const chatKey of Object.keys(chatRec)){
+                await Store.setAsync(chatKey, chatRec[chatKey]);
+              }
+            }
+            // 其余所有key：字卡、设置、审核配置全部跳过，不覆盖本机
           }
-          await Store.setAsync(k, data[k]);
+        }else{
+          // full完整备份模式：全部key覆盖写入，包含 _chatContactRecords 拆解开写回聊天记录
+          for (const k of keys) {
+            if (k === '_backupMeta') continue;
+            if(k === "_chatContactRecords" && data._chatContactRecords){
+              const chatRec = data._chatContactRecords;
+              for(const chatKey of Object.keys(chatRec)){
+                await Store.setAsync(chatKey, chatRec[chatKey]);
+              }
+            }else{
+              await Store.setAsync(k, data[k]);
+            }
+          }
         }
         Toast.show('✅ 导入完成，即将刷新页面');
         setTimeout(() => location.reload(), 800);
