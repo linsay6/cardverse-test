@@ -2337,28 +2337,28 @@ textwrap.innerHTML = `
         const stylePanelScroll = document.createElement('style');
         stylePanelScroll.textContent = `.panel-scroll::-webkit-scrollbar { display:none !important; }`;
         scrollWrap.appendChild(stylePanelScroll);
-              const kw = (this._cardSearch || "").trim().toLowerCase();
+                const kw = (this._cardSearch || "").trim().toLowerCase();
         group.subgroups.forEach(sg=>{
-          let sgCardList = M.getSubgroupCards(this.activeTab, sg.subgroupId, contactId);
-          
+          // 1. 获取当前联系人的实际卡片列表（用于搜索过滤）
+          let sgCardList = [];
           if (sg.subgroupId === "custom-global" && sg.innerMap) {
-              sgCardList = [];
               sg.innerMap.forEach(tab => {
                   if (tab.categories) {
                       tab.categories.forEach(cat => sgCardList.push(...cat.cards));
                   }
               });
-          }
-          if (sg.subgroupId === "custom-contact" && sg.innerMap) {
-              sgCardList = [];
-              sg.innerMap.forEach(tab => {
+          } else if (sg.subgroupId === "custom-contact") {
+              const innerMap = contactId ? this._ensureContactInnerMap(sg, contactId) : (sg.innerMap || []);
+              innerMap.forEach(tab => {
                   if (tab.categories) {
-                      tab.categories.forEach(cat => {
-                        cat.cards.filter(card => card.contactId === contactId).forEach(card => sgCardList.push(card));
-                      });
+                      tab.categories.forEach(cat => sgCardList.push(...cat.cards));
                   }
               });
+          } else {
+              sgCardList = M.getSubgroupCards(this.activeTab, sg.subgroupId, contactId) || [];
           }
+          
+          // 2. 执行搜索过滤
           if(kw){
             sgCardList = sgCardList.filter(card=>{
               const t = (card.displayName || card.title || "").toLowerCase();
@@ -2366,7 +2366,9 @@ textwrap.innerHTML = `
               return t.includes(kw) || c.includes(kw);
             })
           }
-          const sgCount = sgCardList.length;
+          
+          // 3. 计算最终数量：有搜索词用过滤后的，没搜索词直接调用我们之前修好的统一统计方法
+          const sgCount = kw ? sgCardList.length : this.getSubgroupCardCount(this.activeTab, sg.subgroupId, contactId);    
           if(kw && sgCount <= 0) return;
           const cardItem = document.createElement("div");
           const isGroupOff = !!sg.isGroupDisabled;
