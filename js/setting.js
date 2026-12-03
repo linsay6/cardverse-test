@@ -2,17 +2,49 @@ import { ThemeManager } from './core/css-theme.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 import { EventBus } from './core/context.js';
+
 export const SettingModule = {
   rootEl: null,
   page: "home",
+  // 全局新设置存储key
+  SETTING_STORE_KEY: "app‑settings",
+  getAppSettings() {
+    return Store.get(this.SETTING_STORE_KEY, {
+      fullscreen: false,
+      groupChatEnable: false,
+      crossContactCheck: false,
+      crossContactCall: false,
+      crossCheckFrequency: "normal", // normal / quiet / quieter / quietest
+      nightDisturb: false,
+      openGoHereFirst: false,
+      openShowContactList: false,
+      defaultOpenContactId: null,
+      darkMode: false,
+      mobileDesktopBeauty: false
+    });
+  },
+  saveAppSettings(obj) {
+    const curr = this.getAppSettings();
+    const newVal = { ...curr, ...obj };
+    Store.set(this.SETTING_STORE_KEY, newVal);
+  },
   searchIndex: [
     { title: "深色模式", page: "general", key: "darkmode" },
     { title: "联系人 / 桌面", page: "general", key: "contactEntry" },
     { title: "清除全部本地数据", page: "general", key: "clearData" },
     { title: "主题配色", page: "chat", key: "themeColor" },
-    { title: "全屏模式", page: "system", key: "fullscreen" },
-    { title: "导出全部数据", page: "system", key: "exportData" },
-    { title: "导入数据", page: "system", key: "importData" },
+    { title: "全屏模式", page: "general", key: "fullscreen" },
+    { title: "导出全部数据", page: "general", key: "exportData" },
+    { title: "导入数据", page: "general", key: "importData" },
+    { title: "开启群聊", page: "general", key: "groupChatEnable" },
+    { title: "联系人跨桌面查岗", page: "general", key: "crossContactCheck" },
+    { title: "联系人跨桌面打电话", page: "general", key: "crossContactCall" },
+    { title: "跨桌面查岗频率", page: "general", key: "crossCheckFrequency" },
+    { title: "夜间免打扰模式", page: "general", key: "nightDisturb" },
+    { title: "打开时先进入此间", page: "general", key: "openGoHereFirst" },
+    { title: "打开时显示联系人列表", page: "general", key: "openShowContactList" },
+    { title: "默认进入的桌面", page: "general", key: "defaultOpenContactId" },
+    { title: "手机桌面美化", page: "general", key: "mobileDesktopBeauty" },
   ],
   // 需要导出/导入的全部存储key，新增存储在这里追加
   backupKeys: [
@@ -20,7 +52,8 @@ export const SettingModule = {
     "app-theme",
     "cardList",
     "desktop-layout",
-    "activeContactId"
+    "activeContactId",
+    "app‑settings"
   ],
   init(containerSelector) {
     this.rootEl = document.querySelector(containerSelector);
@@ -46,12 +79,12 @@ export const SettingModule = {
   saveContactList(list) {
     Store.set("contactList", list);
   },
-    setActiveContact(id) {
+  setActiveContact(id) {
     Store.set("activeContactId", id);
     document.dispatchEvent(new CustomEvent("contact:change", { detail: id }));
     // 更新全局上下文会话ID，并广播session‑changed事件总线
     window.GLOBAL_CONTEXT.activeSessionId = id;
-   EventBus.emit("session-changed", { sessionId: id });
+    EventBus.emit("session-changed", { sessionId: id });
   },
   /** 导出全部数据 */
   async exportAllData() {
@@ -122,6 +155,35 @@ export const SettingModule = {
   },
   render() {
     if (!this.rootEl) return;
+    // 新增：开关样式
+    let switchStyle = document.getElementById("setting-switch-style");
+    if (!switchStyle) {
+      switchStyle = document.createElement("style");
+      switchStyle.id = "setting-switch-style";
+      switchStyle.textContent = `
+.setting-switch {
+  display:flex;align-items:center;cursor:pointer;
+}
+.setting-switch input{display:none;}
+.setting-switch span{
+  width:42px;height:22px;background:var(--color-border);
+  border-radius:999px;display:block;position:relative;
+  transition:0.2s;
+}
+.setting-switch span:after{
+  content:"";position:absolute;
+  width:18px;height:18px;background:#fff;border-radius:50%;
+  top:2px;left:2px;transition:0.2s;
+}
+.setting-switch input:checked+span{
+  background:var(--color-main);
+}
+.setting-switch input:checked+span:after{
+  left:22px;
+}
+      `;
+      document.head.appendChild(switchStyle);
+    }
     this.rootEl.innerHTML = "";
     const wrap = document.createElement('div');
     wrap.style.height = "100%";
@@ -137,22 +199,22 @@ export const SettingModule = {
     setTimeout(() => {
       const searchInput = document.getElementById("setting-search");
       const resultBox = document.getElementById("search-result");
-      if(!searchInput) return;
+      if (!searchInput) return;
       searchInput.oninput = () => {
         const kw = searchInput.value.trim().toLowerCase();
-        if(!kw){
+        if (!kw) {
           resultBox.style.display = "none";
           return;
         }
         const hits = this.searchIndex.filter(item => item.title.toLowerCase().includes(kw));
-        if(hits.length === 0){
+        if (hits.length === 0) {
           resultBox.innerHTML = `<div style="padding:8px;color:var(--color-text-2)">没有找到匹配项</div>`;
-        }else{
-          resultBox.innerHTML = hits.map(hit=>`
+        } else {
+          resultBox.innerHTML = hits.map(hit => `
             <div class="search-item" data-page="${hit.page}" style="padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:4px;cursor:pointer;background:var(--color-bg)">${hit.title}</div>
           `).join("");
-          document.querySelectorAll(".search-item").forEach(el=>{
-            el.onclick = ()=>{
+          document.querySelectorAll(".search-item").forEach(el => {
+            el.onclick = () => {
               this.page = el.dataset.page;
               this.render();
             }
@@ -161,16 +223,16 @@ export const SettingModule = {
         resultBox.style.display = "block";
       }
     }, 0);
-    if(this.page === "home"){
+    if (this.page === "home") {
       const menuList = [
-        { key:"general", label:"通用", desc:"联系人、深色模式、清除数据" },
-        { key:"chat", label:"聊天", desc:"主题配色、气泡美化" },
-        { key:"system", label:"系统", desc:"全屏、导入导出数据" },
-        { key:"tool", label:"工具", desc:"屏幕适配、图片工具" },
-        { key:"diagnose", label:"信息诊断", desc:"日志、自检" },
-        { key:"about", label:"关于", desc:"版本信息" },
+        { key: "general", label: "通用", desc: "联系人、深色模式、清除数据" },
+        { key: "chat", label: "聊天", desc: "主题配色、气泡美化" },
+        { key: "system", label: "系统", desc: "全屏、导入导出数据" },
+        { key: "tool", label: "工具", desc: "屏幕适配、图片工具" },
+        { key: "diagnose", label: "信息诊断", desc: "日志、自检" },
+        { key: "about", label: "关于", desc: "版本信息" },
       ];
-      menuList.forEach(item=>{
+      menuList.forEach(item => {
         const card = document.createElement("div");
         card.style.border = "1px solid var(--color-border)";
         card.style.borderRadius = "var(--radius-card)";
@@ -181,37 +243,176 @@ export const SettingModule = {
           <div style="font-size:16px;font-weight:bold;color:var(--color-text)">${item.label}</div>
           <div style="font-size:13px;color:var(--color-text-2);margin-top:4px">${item.desc}</div>
         `;
-        card.onclick = ()=>{
+        card.onclick = () => {
           this.page = item.key;
           this.render();
         }
         wrap.appendChild(card);
       })
     }
-    else if(this.page === "general"){
+    else if (this.page === "general") {
+      const appSet = this.getAppSettings();
       wrap.innerHTML += `<div style="margin-bottom:12px"><button id="back-home" style="padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg)">← 返回设置主页</button></div>`;
+
+      // 1、全屏模式
       wrap.innerHTML += `
-      <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
-        <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">联系人 / 桌面</div>
-        <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px">管理多个梦角联系人，切换对话桌面</div>
-        <button id="btn-goto-contact-list" style="width:100%;padding:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn);margin-bottom:8px">打开联系人列表</button>
-        <button id="btn-goto-desktop-edit" style="width:100%;padding:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">桌面图标编辑</button>
-      </div>
-      <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
-        <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">外观</div>
-        <div style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">
-          <span>深色模式</span>
-          <span style="color:var(--color-text-2)">待实现</span>
-        </div>
-      </div>
-      <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px">
-        <div style="font-weight:bold;margin-bottom:10px;color:#c92a2a">危险操作</div>
-        <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px">清除本地全部数据，建议先导出备份</div>
-        <button id="btn-clear-all" style="width:100%;padding:8px;background:#c92a2a;color:#fff;border:none;border-radius:var(--radius-btn)">清除全部本地数据</button>
-      </div>
-      `;
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">全屏模式（隐藏手机状态栏）</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-fullscreen" ${appSet.fullscreen ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">
+手机端切到后台（锁屏 / 切去别的应用）会自动退出全屏，这是设备限制、不是 bug，切回来手动再开一次即可。
+开启后尽量隐藏手机顶部状态栏/浏览器栏，让内容占满全屏。<br>
+iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，任何网页都无法隐藏；从主屏幕打开时本开关会让内容顶满屏幕，应用内模拟状态栏（Mochi/时间/电量）下移到系统状态栏正下方、两栏不重叠。
+    </div>
+  </div>
+  `;
+
+      // 2、数据导入导出
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">数据导入 / 导出</div>
+    <div style="font-size:12px;color:var(--color-text-2);margin-bottom:8px">导出点开可选「仅聊天记录」：各桌面联系人 + 群聊，换机只搬聊天</div>
+    <button id="btn-export-all" style="width:100%;padding:8px;margin-bottom:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">导出全部数据</button>
+    <div style="font-size:12px;color:var(--color-text-2);margin-bottom:8px">导入点开可选「仅聊天记录」：只恢复各桌面联系人与群聊，其他数据不动</div>
+    <button id="btn-import" style="width:100%;padding:8px;border:1px solid var(--color-border);background:transparent;color:var(--color-text);border-radius:var(--radius-btn)">导入数据</button>
+  </div>
+  `;
+
+      //3、联系人/桌面原有模块
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">联系人 / 桌面</div>
+    <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px">管理多个梦角联系人，切换对话桌面</div>
+    <button id="btn-goto-contact-list" style="width:100%;padding:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn);margin-bottom:8px">打开联系人列表</button>
+    <button id="btn-goto-desktop-edit" style="width:100%;padding:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">桌面图标编辑</button>
+  </div>
+  `;
+
+      //4、开启群聊
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">开启群聊</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-groupChatEnable" ${appSet.groupChatEnable ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：开启群聊会话功能，支持多角色同时对话。</div>
+  </div>
+  `;
+
+      //5、联系人跨桌面查岗
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">联系人跨桌面查岗</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-crossContactCheck" ${appSet.crossContactCheck ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：不同联系人桌面之间可以互相发起查岗询问。</div>
+  </div>
+  `;
+
+      //6、联系人跨桌面打电话
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">联系人跨桌面打电话</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-crossContactCall" ${appSet.crossContactCall ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：允许跨桌面发起模拟语音通话。</div>
+  </div>
+  `;
+
+      //7、跨桌面查岗频率
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="font-weight:bold;margin-bottom:8px;color:var(--color-text)">跨桌面查岗频率</div>
+    <select id="opt-crossCheckFrequency" style="width:100%;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;box-sizing:border-box;">
+      <option value="normal" ${appSet.crossCheckFrequency === "normal" ? "selected" : ""}>原频率</option>
+      <option value="quiet" ${appSet.crossCheckFrequency === "quiet" ? "selected" : ""}>安静</option>
+      <option value="quieter" ${appSet.crossCheckFrequency === "quieter" ? "selected" : ""}>更安静</option>
+      <option value="quietest" ${appSet.crossCheckFrequency === "quietest" ? "selected" : ""}>最安静</option>
+    </select>
+    <div style="font-size:12px;color:var(--color-text-2);margin-top:6px;line-height:1.4;">功能说明：控制自动触发跨桌面查岗消息的间隔频率。</div>
+  </div>
+  `;
+
+      //8、夜间免打扰模式
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">夜间免打扰模式</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-nightDisturb" ${appSet.nightDisturb ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：开启后 22:00–7:00 自动抑制各类主动消息推送。</div>
+  </div>
+  `;
+
+      //9、打开时先进入此间
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">打开时先进入此间</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-openGoHereFirst" ${appSet.openGoHereFirst ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：每次打开先看此间，返回后再选本次进入哪个桌面。</div>
+  </div>
+  `;
+
+      //10、打开时显示联系人列表
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">打开时显示联系人列表</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-openShowContactList" ${appSet.openShowContactList ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：每次打开软件先列出全部联系人，点一个进入其桌面。</div>
+  </div>
+  `;
+
+      //11、默认进入的桌面
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="font-weight:bold;margin-bottom:8px;color:var(--color-text)">默认进入的桌面</div>
+    <div style="font-size:12px;color:var(--color-text-2);margin-bottom:8px;">开启后每次打开直接进入所选联系人桌面；关闭=不自动进入。</div>
+    <select id="opt-defaultOpenContactId" style="width:100%;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;box-sizing:border-box;">
+      <option value="">--关闭，不自动进入--</option>
+    </select>
+  </div>
+  `;
+
+      //12、深色模式
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">深色模式</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-darkMode" ${appSet.darkMode ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：切换应用深浅色外观主题。</div>
+  </div>
+  `;
+
+      //13、手机桌面美化
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+      <span style="font-weight:bold;color:var(--color-text)">手机桌面美化</span>
+      <label class="setting-switch"><input type="checkbox" id="opt-mobileDesktopBeauty" ${appSet.mobileDesktopBeauty ? "checked" : ""}><span></span></label>
+    </div>
+    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：开启移动端桌面布局美化优化。</div>
+  </div>
+  `;
+
+      //危险操作块
+      wrap.innerHTML += `
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px">
+    <div style="font-weight:bold;margin-bottom:10px;color:#c92a2a">危险操作</div>
+    <div style="font-size:12px;color:var(--color-text-2);margin-bottom:8px;">不可恢复：清空本机全部数据（先「导出数据」备份再清）</div>
+    <button id="btn-clear-all" style="width:100%;padding:8px;background:#c92a2a;color:#fff;border:none;border-radius:var(--radius-btn)">清除全部本地数据</button>
+  </div>
+  `;
     }
-    else if(this.page === "chat"){
+    else if (this.page === "chat") {
       wrap.innerHTML += `<div style="margin-bottom:12px"><button id="back-home" style="padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg)">← 返回设置主页</button></div>`;
       wrap.innerHTML += `
       <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;">
@@ -240,36 +441,28 @@ export const SettingModule = {
       </div>
       `;
     }
-    else if(this.page === "system"){
+    else if (this.page === "system") {
       wrap.innerHTML += `<div style="margin-bottom:12px"><button id="back-home" style="padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg)">← 返回设置主页</button></div>`;
       wrap.innerHTML += `
-      <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
-        <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">全屏模式</div>
-        <div style="font-size:13px;color:var(--color-text-2)">手机切后台锁屏会自动退出全屏</div>
-      </div>
-      <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px">
-        <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">数据导入 / 导出</div>
-        <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px">聊天记录、字卡、配置备份</div>
-        <div style="display:flex;gap:8px;">
-          <button id="btn-export-all" style="flex:1;padding:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">导出全部数据</button>
-          <button id="btn-import" style="flex:1;padding:8px;border:1px solid var(--color-border);background:var(--color-bg);color:var(--color-text);border-radius:var(--radius-btn)">导入数据</button>
-        </div>
-      </div>
-      `;
+  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
+    <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">全屏模式</div>
+    <div style="font-size:13px;color:var(--color-text-2)">手机切后台锁屏会自动退出全屏</div>
+  </div>
+  `;
     }
-    else if(this.page === "tool"){
+    else if (this.page === "tool") {
       wrap.innerHTML += `<div style="margin-bottom:12px"><button id="back-home" style="padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg)">← 返回设置主页</button></div>`;
       wrap.innerHTML += `<div style="padding:20px;color:var(--color-text-2)">工具面板（屏幕适配、图片压缩等，待开发）</div>`;
     }
-    else if(this.page === "diagnose"){
+    else if (this.page === "diagnose") {
       wrap.innerHTML += `<div style="margin-bottom:12px"><button id="back-home" style="padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg)">← 返回设置主页</button></div>`;
       wrap.innerHTML += `<div style="padding:20px;color:var(--color-text-2)">信息诊断、卡顿自检、日志查看，待开发</div>`;
     }
-    else if(this.page === "about"){
+    else if (this.page === "about") {
       wrap.innerHTML += `<div style="margin-bottom:12px"><button id="back-home" style="padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg)">← 返回设置主页</button></div>`;
       wrap.innerHTML += `<div style="padding:20px;color:var(--color-text-2)">关于本项目版本信息</div>`;
     }
-    else if(this.page === "contact"){
+    else if (this.page === "contact") {
       const list = this.getContactList();
       const activeId = Store.get("activeContactId");
       let html = `
@@ -291,10 +484,10 @@ export const SettingModule = {
       <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;">
         <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">联系人列表</div>
       `;
-      if(list.length === 0){
+      if (list.length === 0) {
         html += `<div style="color:var(--color-text-2)">暂无联系人，请添加</div>`;
-      }else{
-        for(const item of list){
+      } else {
+        for (const item of list) {
           html += `
           <div data-cid="${item.id}" style="display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:6px;margin-bottom:6px;${activeId === item.id ? 'background:var(--color-main);color:#fff' : 'background:var(--color-bg)'}">
             <div style="flex:1">
@@ -313,55 +506,56 @@ export const SettingModule = {
       wrap.innerHTML += html;
     }
     this.rootEl.appendChild(wrap);
-    // 返回按钮
+
+    // ========== 原有全部事件绑定（原样保留） ==========
     const backBtn = document.getElementById('back-home');
-    if(backBtn){
-      backBtn.onclick = ()=>{
+    if (backBtn) {
+      backBtn.onclick = () => {
         this.page = "home";
         this.render();
       }
     }
     const backGeneralBtn = document.getElementById("back-general");
-    if(backGeneralBtn){
-      backGeneralBtn.onclick = ()=>{
+    if (backGeneralBtn) {
+      backGeneralBtn.onclick = () => {
         this.page = "general";
         this.render();
       }
     }
     // 桌面编辑按钮
     const btnGotoDesktopEdit = document.getElementById("btn-goto-desktop-edit");
-    if(btnGotoDesktopEdit){
-      btnGotoDesktopEdit.onclick = ()=>{
-        if(!window.TabManager || !window.DesktopModule){
+    if (btnGotoDesktopEdit) {
+      btnGotoDesktopEdit.onclick = () => {
+        if (!window.TabManager || !window.DesktopModule) {
           Toast.show("模块未就绪");
           return;
         }
         // 切到桌面tab
         window.TabManager.switchTab("desktop");
         // 延迟等待tab渲染完成，进入编辑模式
-        setTimeout(()=>{
+        setTimeout(() => {
           window.DesktopModule.enterEditMode();
-        },120);
+        }, 120);
       }
     }
     // 导入导出按钮绑定
     const exportBtn = document.getElementById("btn-export-all");
-    if(exportBtn){
-      exportBtn.onclick = ()=> this.exportAllData();
+    if (exportBtn) {
+      exportBtn.onclick = () => this.exportAllData();
     }
     const importBtn = document.getElementById("btn-import");
-    if(importBtn){
-      importBtn.onclick = ()=> this.importData();
+    if (importBtn) {
+      importBtn.onclick = () => this.importData();
     }
     const gotoContactBtn = document.getElementById('btn-goto-contact-list');
-    if(gotoContactBtn){
-      gotoContactBtn.onclick = ()=>{
+    if (gotoContactBtn) {
+      gotoContactBtn.onclick = () => {
         this.page = "contact";
         this.render();
       }
     }
     const saveThemeBtn = document.getElementById("btn-save-theme");
-    if(saveThemeBtn){
+    if (saveThemeBtn) {
       saveThemeBtn.onclick = () => {
         const newTheme = {
           colorMain: document.getElementById("input-main-color").value,
@@ -375,7 +569,7 @@ export const SettingModule = {
       };
     }
     const resetThemeBtn = document.getElementById("btn-reset-theme");
-     if(resetThemeBtn){
+    if (resetThemeBtn) {
       resetThemeBtn.onclick = () => {
         ThemeManager.update(ThemeManager.defaultTheme);
         Toast.show("已恢复默认配色");
@@ -383,60 +577,161 @@ export const SettingModule = {
       };
     }
     const clearAllBtn = document.getElementById('btn-clear-all');
-    if(clearAllBtn){
-      clearAllBtn.onclick = ()=>{
-        if(confirm("确定要清空全部本地存储？删除后无法恢复，建议先导出备份！")){
+    if (clearAllBtn) {
+      clearAllBtn.onclick = () => {
+        if (confirm("确定要清空全部本地存储？删除后无法恢复，建议先导出备份！")) {
           Store.clearAll();
           Toast.show("已清空全部本地数据，页面即将刷新");
-          setTimeout(()=>location.reload(), 600);
+          setTimeout(() => location.reload(), 600);
         }
       }
     }
+
     const addContactBtn = document.getElementById('btn-add-contact');
-    if(addContactBtn){
-      addContactBtn.onclick = ()=>{
+    if (addContactBtn) {
+      addContactBtn.onclick = () => {
         const nameInput = document.getElementById("c-name");
         const descInput = document.getElementById("c-desc");
         const name = nameInput.value.trim();
-        if(!name){
+        if (!name) {
           Toast.show("名字不能为空");
           return;
         }
         const list = this.getContactList();
         const newItem = {
-  id: Date.now().toString(),
-  name,
-  desc: descInput.value.trim(),
-  avatar: ""
-};
+          id: Date.now().toString(),
+          name,
+          desc: descInput.value.trim(),
+          avatar: ""
+        };
         list.push(newItem);
         this.saveContactList(list);
         Toast.show("添加成功");
         this.render();
       }
     }
-    document.querySelectorAll(".btn-select-c").forEach(btn=>{
-      btn.onclick = (e)=>{
+    document.querySelectorAll(".btn-select-c").forEach(btn => {
+      btn.onclick = (e) => {
         const id = e.target.dataset.id;
         this.setActiveContact(id);
         Toast.show("已切换联系人");
         this.render();
       }
     })
-    document.querySelectorAll(".btn-del-c").forEach(btn=>{
-      btn.onclick = (e)=>{
+    document.querySelectorAll(".btn-del-c").forEach(btn => {
+      btn.onclick = (e) => {
         const id = e.target.dataset.id;
-        if(!confirm("确定删除这个联系人？聊天记录也会跟着丢失")) return;
+        if (!confirm("确定删除这个联系人？聊天记录也会跟着丢失")) return;
         let list = this.getContactList();
-        list = list.filter(x=>x.id !== id);
+        list = list.filter(x => x.id !== id);
         this.saveContactList(list);
         const activeId = Store.get("activeContactId");
-        if(activeId === id){
+        if (activeId === id) {
           Store.remove("activeContactId");
         }
         Toast.show("已删除");
         this.render();
       }
     })
+
+    //==== 新增设置项事件绑定（放在所有原有事件之后） ====
+    const appSet = this.getAppSettings();
+    // 全屏开关
+    const optFullscreen = document.getElementById("opt-fullscreen");
+    if (optFullscreen) {
+      optFullscreen.onchange = async () => {
+        this.saveAppSettings({ fullscreen: optFullscreen.checked });
+        if (optFullscreen.checked) {
+          try {
+            await document.documentElement.requestFullscreen();
+          } catch (e) {
+            Toast.show("当前设备/浏览器不支持全屏");
+          }
+        } else {
+          if (document.fullscreenElement) await document.exitFullscreen();
+        }
+      };
+    }
+    // 群聊
+    const optGroupChatEnable = document.getElementById("opt-groupChatEnable");
+    if (optGroupChatEnable) {
+      optGroupChatEnable.onchange = () => {
+        this.saveAppSettings({ groupChatEnable: optGroupChatEnable.checked });
+      };
+    }
+    //跨桌面查岗
+    const optCrossContactCheck = document.getElementById("opt-crossContactCheck");
+    if (optCrossContactCheck) {
+      optCrossContactCheck.onchange = () => {
+        this.saveAppSettings({ crossContactCheck: optCrossContactCheck.checked });
+      };
+    }
+    //跨桌面打电话
+    const optCrossContactCall = document.getElementById("opt-crossContactCall");
+    if (optCrossContactCall) {
+      optCrossContactCall.onchange = () => {
+        this.saveAppSettings({ crossContactCall: optCrossContactCall.checked });
+      };
+    }
+    //查岗频率下拉
+    const optCrossCheckFrequency = document.getElementById("opt-crossCheckFrequency");
+    if (optCrossCheckFrequency) {
+      optCrossCheckFrequency.onchange = () => {
+        this.saveAppSettings({ crossCheckFrequency: optCrossCheckFrequency.value });
+      };
+    }
+    //夜间免打扰
+    const optNightDisturb = document.getElementById("opt-nightDisturb");
+    if (optNightDisturb) {
+      optNightDisturb.onchange = () => {
+        this.saveAppSettings({ nightDisturb: optNightDisturb.checked });
+      };
+    }
+    //打开先进入此间
+    const optOpenGoHereFirst = document.getElementById("opt-openGoHereFirst");
+    if (optOpenGoHereFirst) {
+      optOpenGoHereFirst.onchange = () => {
+        this.saveAppSettings({ openGoHereFirst: optOpenGoHereFirst.checked });
+      };
+    }
+    //打开显示联系人列表
+    const optOpenShowContactList = document.getElementById("opt-openShowContactList");
+    if (optOpenShowContactList) {
+      optOpenShowContactList.onchange = () => {
+        this.saveAppSettings({ openShowContactList: optOpenShowContactList.checked });
+      };
+    }
+    //默认进入桌面下拉框填充联系人列表
+    const optDefaultOpenContactId = document.getElementById("opt-defaultOpenContactId");
+    if (optDefaultOpenContactId) {
+      const contactList = this.getContactList();
+      optDefaultOpenContactId.innerHTML = `<option value="">--关闭，不自动进入--</option>`;
+      contactList.forEach(c => {
+        const op = document.createElement("option");
+        op.value = c.id;
+        op.textContent = c.name;
+        if (c.id === appSet.defaultOpenContactId) op.selected = true;
+        optDefaultOpenContactId.appendChild(op);
+      });
+      optDefaultOpenContactId.onchange = () => {
+        this.saveAppSettings({ defaultOpenContactId: optDefaultOpenContactId.value || null });
+      };
+    }
+    //深色模式
+    const optDarkMode = document.getElementById("opt-darkMode");
+    if (optDarkMode) {
+      optDarkMode.onchange = () => {
+        this.saveAppSettings({ darkMode: optDarkMode.checked });
+        // 这里需要你自己实现 ThemeManager 深色切换逻辑
+        // ThemeManager.setDark(optDarkMode.checked);
+      };
+    }
+    //手机桌面美化
+    const optMobileDesktopBeauty = document.getElementById("opt-mobileDesktopBeauty");
+    if (optMobileDesktopBeauty) {
+      optMobileDesktopBeauty.onchange = () => {
+        this.saveAppSettings({ mobileDesktopBeauty: optMobileDesktopBeauty.checked });
+      };
+    }
   }
 };
