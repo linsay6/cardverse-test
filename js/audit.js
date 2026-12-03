@@ -540,11 +540,58 @@ system: {
     if (list.length === 0) { Toast.show("该分类暂无可用字卡"); return null; }
     return list[Math.floor(Math.random() * list.length)];
   },
-    sendCardToChat(card) {
-    if (!window.sendAuditCard) { Toast.show("聊天注入接口未就绪"); return false; }
-    window.sendAuditCard(card.content, card.side);
-    return true;
+      sendCardToChat(card) {
+    if (!card) return false;
+    const { mediaType, content, displayName, title, side } = card;
+    let chatMsg = null;
+
+    // 文本 / emoji字卡
+    if (!mediaType || mediaType === "text" || mediaType === "emoji") {
+      chatMsg = {
+        type: "text",
+        text: String(content || ""),
+        side: side
+      };
+    }
+    // 表情包、图片字卡
+    else if (mediaType === "sticker" || mediaType === "image") {
+      chatMsg = {
+        type: "image",
+        img: content,
+        name: displayName || title || "",
+        side: side
+      };
+    }
+    // 语音字卡
+    else if (mediaType === "voice") {
+      chatMsg = {
+        type: "audio",
+        voice: content,
+        name: displayName || title || "",
+        side: side
+      };
+    }
+
+    if (!chatMsg) return false;
+
+    // 判断聊天模块是否支持结构化消息对象入参
+    if (window.sendAuditCard && typeof window.sendAuditCard === "function") {
+      // 优先传入完整结构化消息对象
+      try {
+        window.sendAuditCard(chatMsg);
+        return true;
+      } catch (e) {
+        // 降级兼容旧逻辑：如果不支持对象，回退为纯文本发送
+        console.warn("[sendCardToChat]结构化消息调用失败，降级文本模式", e);
+        window.sendAuditCard(content, side);
+        return true;
+      }
+    } else {
+      Toast.show("聊天注入接口未就绪");
+      return false;
+    }
   },
+
   // =========【媒体字卡读取API】==========
   getPublicMediaCards(){
     const sg = this.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom‑global");
