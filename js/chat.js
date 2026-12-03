@@ -345,12 +345,13 @@ stickerBtn.onclick = ()=>{
         return;
       }
 
-           // =========【新增：媒体消息：表情包、图片、语音】=========
+      // =========【新增：媒体消息：表情包、图片、语音】=========
       if(msg.mediaType){
         const d = new Date(msg.time);
         const hh = String(d.getHours()).padStart(2, '0');
         const mm = String(d.getMinutes()).padStart(2, '0');
-        const timeStr = `${hh}:${mm}`;
+        const ss = String(d.getSeconds()).padStart(2, '0');
+        const timeStr = `${hh}:${mm}:${ss}`;
         const msgItem = document.createElement("div");
         msgItem.style.marginBottom = "14px";
         msgItem.style.display = "flex";
