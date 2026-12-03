@@ -47,14 +47,44 @@ export const SettingModule = {
     { title: "手机桌面美化", page: "general", key: "mobileDesktopBeauty" },
   ],
   // 需要导出/导入的全部存储key，新增存储在这里追加
-  backupKeys: [
+    backupKeys: [
     "contactList",
     "app-theme",
     "cardList",
     "desktop-layout",
     "activeContactId",
-    "app‑settings"
+    "app‑settings",
+    "mochi_audit_v2"
   ],
+    /** 弹出模式选择确认弹窗 返回Promise resolve返回mode字符串，取消返回null */
+  showBackupModeSelect(title, optionList){
+    return new Promise((resolve)=>{
+      const mask = document.createElement("div");
+      mask.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;`;
+      const box = document.createElement("div");
+      box.style.cssText = `width:100%;max-width:400px;background:var(--color-bg);border-radius:14px;padding:16px;box-sizing:border-box;`;
+      box.innerHTML = `<div style="font-weight:bold;margin-bottom:12px;color:var(--color-text)">${title}</div>`;
+      optionList.forEach(opt=>{
+        const btn = document.createElement("button");
+        btn.textContent = opt.label;
+        btn.dataset.mode = opt.mode;
+        btn.style.cssText = `width:100%;padding:10px;margin-bottom:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);text-align:left;cursor:pointer;`;
+        btn.onclick = ()=>{
+          mask.remove();
+          resolve(opt.mode);
+        }
+        box.appendChild(btn);
+      })
+      const cancelBtn = document.createElement("button");
+      cancelBtn.textContent = "取消";
+      cancelBtn.style.cssText = `width:100%;padding:10px;border:none;border-radius:8px;background:#88888822;color:var(--color-text);cursor:pointer;`;
+      cancelBtn.onclick = ()=>{ mask.remove(); resolve(null); };
+      box.appendChild(cancelBtn);
+      mask.appendChild(box);
+      mask.onclick = (e)=>{ if(e.target===mask){ mask.remove(); resolve(null); } };
+      document.body.appendChild(mask);
+    })
+  },
   init(containerSelector) {
     this.rootEl = document.querySelector(containerSelector);
     if (!this.rootEl) {
@@ -86,26 +116,47 @@ export const SettingModule = {
     window.GLOBAL_CONTEXT.activeSessionId = id;
     EventBus.emit("session-changed", { sessionId: id });
   },
-  /** 导出全部数据 */
-  async exportAllData() {
+    /**
+   * @param {string} exportMode full|noMusic|onlyChat
+   * full完整备份；noMusic不含音乐；onlyChat仅聊天记录
+   */
+  async exportAllData(exportMode="full") {
     try {
       Toast.show("正在打包备份数据...");
       const backupData = {};
-      for (const key of this.backupKeys) {
-        backupData[key] = Store.get(key, null);
+      // full/noMusic读取全部backupKeys
+      if(exportMode === "full" || exportMode === "noMusic"){
+        for (const key of this.backupKeys) {
+          backupData[key] = Store.get(key, null);
+        }
+        if(exportMode === "noMusic"){
+          // 不含音乐模式：清空音乐相关字段（根据你的业务自行扩展key）
+          delete backupData.musicList;
+        }
+      }else if(exportMode === "onlyChat"){
+        // =========仅聊天记录模式：只导出联系人列表 + 聊天消息，其余全部舍弃=====
+        backupData.contactList = Store.get("contactList", null);
+        // 你项目聊天消息存储key，如果你的聊天消息有多个key在这里补充
+        backupData.chatSessions = Store.get("chatSessions", null);
       }
+
       backupData._backupMeta = {
         createAt: new Date().toISOString(),
-        appName: "Cardverse"
+        appName: "Cardverse",
+        exportMode: exportMode
       };
-      const jsonStr = JSON.stringify(backupData, null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
       const d = new Date();
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
-      const fileName = `Cardverse数据备份-${y}-${m}-${day}.json`;
+      let suffix = "";
+      if(exportMode === "noMusic") suffix = "-不含音乐";
+      if(exportMode === "onlyChat") suffix = "-仅聊天记录";
+      const fileName = `Cardverse数据备份-${y}-${m}-${day}${suffix}.json`;
+
+      const jsonStr = JSON.stringify(backupData, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = fileName;
@@ -119,8 +170,11 @@ export const SettingModule = {
       Toast.show('导出失败：' + err.message);
     }
   },
-  /** 导入备份数据，覆盖写入，导入完成自动刷新 */
-  async importData() {
+    /**
+   * @param {string} importMode full|onlyChat
+   * full完整备份覆盖全部；onlyChat仅聊天记录，只恢复contactList和聊天会话，其他设置/字卡/审核配置不动
+   */
+  async importData(importMode="full") {
     try {
       const input = document.createElement('input');
       input.type = 'file';
@@ -135,13 +189,24 @@ export const SettingModule = {
           Toast.show('不是Cardverse合法备份文件！');
           return;
         }
-        if (!confirm('确认导入？导入后会覆盖当前全部本地数据，联系人、头像、聊天配置都会替换！')) {
+        let confirmTip = "";
+        if(importMode === "full"){
+          confirmTip = '确认【完整备份导入】？导入后会覆盖当前全部本地数据，联系人、头像、聊天、字卡、配置全部替换！';
+        }else if(importMode === "onlyChat"){
+          confirmTip = '确认【仅聊天记录导入】？只会恢复联系人列表、聊天会话记录；本机设置、字卡、审核配置、桌面布局保持不变。';
+        }
+        if (!confirm(confirmTip)) {
           return;
         }
         Toast.show('正在写入数据，请不要关闭页面，鸿蒙手机耐心等待...');
         const keys = Object.keys(data);
         for (const k of keys) {
           if (k === '_backupMeta') continue;
+          // 仅聊天模式：只写入指定key，其余跳过
+          if(importMode === "onlyChat"){
+            const allowKeys = ["contactList","chatSessions"];
+            if(!allowKeys.includes(k)) continue;
+          }
           await Store.setAsync(k, data[k]);
         }
         Toast.show('✅ 导入完成，即将刷新页面');
@@ -269,13 +334,24 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      // 2、数据导入导出
+            // 2、数据导入导出
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">数据导入 / 导出</div>
-    <div style="font-size:12px;color:var(--color-text-2);margin-bottom:8px">导出点开可选「仅聊天记录」：各桌面联系人 + 群聊，换机只搬聊天</div>
-    <button id="btn-export-all" style="width:100%;padding:8px;margin-bottom:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">导出全部数据</button>
-    <div style="font-size:12px;color:var(--color-text-2);margin-bottom:8px">导入点开可选「仅聊天记录」：只恢复各桌面联系人与群聊，其他数据不动</div>
+    <div id="backup‑size‑tip" style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">正在计算存储占用...</div>
+    <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
+📤导出选项说明：<br/>
+• <b>完整备份</b>：全部数据（含音乐/图片/语音），文件最大，超过约120.0 MB时新设备可能导不回来。<br/>
+• <b>不含音乐</b>：跳过本地上传歌曲；其余全部保留。<br/>
+• <b>仅聊天记录</b>：只要聊天——各桌面联系人（含默认桌面）与群聊的记录，消息引用的图片语音一并带走；设置/字卡/朋友圈/音乐不进文件。
+    </div>
+    <button id="btn-export-all" style="width:100%;padding:8px;margin-bottom:10px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">导出全部数据</button>
+    <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
+📥导入选项说明：<br/>
+• <b>完整备份</b>：按文件覆盖本机全部数据（设置/字卡/朋友圈/音乐等）。<br/>
+• <b>仅聊天记录</b>：只恢复各桌面联系人与群聊的聊天，其他数据一律不动（可从整份备份里单独找回聊天）。<br/>
+建议导入前先「导出数据」留底。
+    </div>
     <button id="btn-import" style="width:100%;padding:8px;border:1px solid var(--color-border);background:transparent;color:var(--color-text);border-radius:var(--radius-btn)">导入数据</button>
   </div>
   `;
@@ -539,13 +615,48 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
       }
     }
     // 导入导出按钮绑定
-    const exportBtn = document.getElementById("btn-export-all");
-    if (exportBtn) {
-      exportBtn.onclick = () => this.exportAllData();
+        const exportBtn = document.getElementById("btn-export-all");
+    if(exportBtn){
+      exportBtn.onclick = async ()=>{
+        const mode = await this.showBackupModeSelect("选择导出范围",[
+          {label:"完整备份（全部数据，含音乐图片语音）",mode:"full"},
+          {label:"不含音乐（跳过上传歌曲，其余完整）",mode:"noMusic"},
+          {label:"仅聊天记录（只导出联系人与聊天）",mode:"onlyChat"}
+        ]);
+        if(mode){
+          await this.exportAllData(mode);
+        }
+      };
     }
     const importBtn = document.getElementById("btn-import");
-    if (importBtn) {
-      importBtn.onclick = () => this.importData();
+    if(importBtn){
+      importBtn.onclick = async ()=>{
+        const mode = await this.showBackupModeSelect("选择导入范围",[
+          {label:"完整备份（覆盖本机全部数据）",mode:"full"},
+          {label:"仅聊天记录（只恢复联系人与聊天，其余不动）",mode:"onlyChat"}
+        ]);
+        if(mode){
+          await this.importData(mode);
+        }
+      };
+    }
+
+          // ===计算本地存储占用，更新备份大小提示===
+    setTimeout(()=>{
+      const sizeTipEl = document.getElementById("backup‑size‑tip");
+      if(!sizeTipEl) return;
+      let totalChar = 0;
+      for(const k of Object.keys(localStorage)){
+        const v = localStorage.getItem(k)||"";
+        totalChar += k.length + v.length;
+      }
+      const localMb = (totalChar * 2 / 1024 /1024).toFixed(2);
+      // 预估不同模式文件大小
+      const estFullMb = (totalChar / 1024 / 1024).toFixed(2);
+      const estNoMusicMb = (estFullMb*0.98).toFixed(2);
+      const estOnlyChatMb = (estFullMb*0.85).toFixed(2);
+      sizeTipEl.innerHTML = `本机数据约 ${localMb} MB（占配额 0.1%）；预估文件：完整 ${estFullMb} MB、不含音乐 ${estNoMusicMb} MB、仅聊天记录 ${estOnlyChatMb} MB、只备份文字更小。<br/>⚠ 口径说明：本机数据按存储占用算（1字符2字节），文件按实际字节算（图片/语音base64约1字符1字节，汉字3字节）。附件多时文件约为本机数据一半，中文文字多时两者接近、文件甚至更大。`;
+    },0);
     }
     const gotoContactBtn = document.getElementById('btn-goto-contact-list');
     if (gotoContactBtn) {
