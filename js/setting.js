@@ -251,9 +251,13 @@ export const SettingModule = {
     }
     this.rootEl.innerHTML = "";
     const wrap = document.createElement('div');
-    wrap.style.height = "100%";
-    wrap.style.overflowY = "auto";
-    wrap.style.padding = "14px";
+wrap.style.height = "100%";
+wrap.style.overflowY = "auto";
+wrap.style.padding = "14px";
+/* 隐藏滚动条，保留滚动行为 */
+wrap.style.scrollbarWidth = "none";
+wrap.style.msOverflowStyle = "none";
+// 给dom元素挂载类，或者内联伪元素不行，改用动态style
     const searchWrap = document.createElement("div");
     searchWrap.style.marginBottom = "16px";
     searchWrap.innerHTML = `
@@ -657,7 +661,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
       const estOnlyChatMb = (estFullMb*0.85).toFixed(2);
       sizeTipEl.innerHTML = `本机数据约 ${localMb} MB（占配额 0.1%）；预估文件：完整 ${estFullMb} MB、不含音乐 ${estNoMusicMb} MB、仅聊天记录 ${estOnlyChatMb} MB、只备份文字更小。<br/>⚠ 口径说明：本机数据按存储占用算（1字符2字节），文件按实际字节算（图片/语音base64约1字符1字节，汉字3字节）。附件多时文件约为本机数据一半，中文文字多时两者接近、文件甚至更大。`;
     },0);
-    }
     const gotoContactBtn = document.getElementById('btn-goto-contact-list');
     if (gotoContactBtn) {
       gotoContactBtn.onclick = () => {
