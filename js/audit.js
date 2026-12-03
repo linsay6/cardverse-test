@@ -540,57 +540,33 @@ system: {
     if (list.length === 0) { Toast.show("该分类暂无可用字卡"); return null; }
     return list[Math.floor(Math.random() * list.length)];
   },
-      sendCardToChat(card) {
+     sendCardToChat(card) {
     if (!card) return false;
     const { mediaType, content, displayName, title, side } = card;
-    let chatMsg = null;
 
-    // 文本 / emoji字卡
+    // 文本 / emoji 走 sendAuditCard
     if (!mediaType || mediaType === "text" || mediaType === "emoji") {
-      chatMsg = {
-        type: "text",
-        text: String(content || ""),
-        side: side
-      };
+        if (window.sendAuditCard) {
+            window.sendAuditCard(String(content || ""), side);
+            return true;
+        } else {
+            Toast.show("聊天注入接口未就绪");
+            return false;
+        }
     }
-    // 表情包、图片字卡
-    else if (mediaType === "sticker" || mediaType === "image") {
-      chatMsg = {
-        type: "image",
-        img: content,
-        name: displayName || title || "",
-        side: side
-      };
-    }
-    // 语音字卡
-    else if (mediaType === "voice") {
-      chatMsg = {
-        type: "audio",
-        voice: content,
-        name: displayName || title || "",
-        side: side
-      };
+    // image / sticker / voice 媒体卡片，走 sendMediaCard
+    else if (mediaType === "sticker" || mediaType === "image" || mediaType === "voice") {
+        if (window.ChatModule && typeof window.ChatModule.sendMediaCard === "function") {
+            window.ChatModule.sendMediaCard(card, side ?? "user");
+            return true;
+        } else {
+            Toast.show("聊天媒体发送接口未就绪");
+            return false;
+        }
     }
 
-    if (!chatMsg) return false;
-
-    // 判断聊天模块是否支持结构化消息对象入参
-    if (window.sendAuditCard && typeof window.sendAuditCard === "function") {
-      // 优先传入完整结构化消息对象
-      try {
-        window.sendAuditCard(chatMsg);
-        return true;
-      } catch (e) {
-        // 降级兼容旧逻辑：如果不支持对象，回退为纯文本发送
-        console.warn("[sendCardToChat]结构化消息调用失败，降级文本模式", e);
-        window.sendAuditCard(content, side);
-        return true;
-      }
-    } else {
-      Toast.show("聊天注入接口未就绪");
-      return false;
-    }
-  },
+    return false;
+}
 
   // =========【媒体字卡读取API】==========
   getPublicMediaCards(){
