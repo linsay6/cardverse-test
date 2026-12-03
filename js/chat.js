@@ -344,71 +344,134 @@ stickerBtn.onclick = ()=>{
         this.msgListEl.appendChild(noticeEl);
         return;
       }
+    
+// =========【新增：媒体消息：表情包、图片、语音】=========
+if(msg.mediaType){
+  const d = new Date(msg.time);
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mm = String(d.getMinutes()).padStart(2, '0');
+  const ss = String(d.getSeconds()).padStart(2, '0');
+  const timeStr = `${hh}:${mm}:${ss}`;
+  const msgItem = document.createElement("div");
+  msgItem.style.marginBottom = "14px";
+  msgItem.style.display = "flex";
+  msgItem.style.alignItems = "flex-start";
 
-           // =========【新增：媒体消息：表情包、图片、语音】=========
-      if(msg.mediaType){
-        const d = new Date(msg.time);
-        const hh = String(d.getHours()).padStart(2, '0');
-        const mm = String(d.getMinutes()).padStart(2, '0');
-        const ss = String(d.getSeconds()).padStart(2, '0');
-        const timeStr = `${hh}:${mm}:${ss}`;
-        const msgItem = document.createElement("div");
-        msgItem.style.marginBottom = "14px";
-        msgItem.style.display = "flex";
-        msgItem.style.alignItems = "flex-start";
+  let bubbleInner = "";
 
-        let bubbleInner = "";
+  if(msg.mediaType === "sticker"){
+    // 表情包：小尺寸，图片本身带圆角，无外层气泡
+    bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:120px;max-height:120px;border-radius:12px;object-fit:contain;">`;
+  }else if(msg.mediaType === "image"){
+    // 普通图片：大尺寸，图片本身带圆角，无外层气泡
+    bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:220px;max-height:220px;border-radius:12px;object-fit:contain;">`;
+  }else if(msg.mediaType === "voice"){
+    // 自定义语音UI，SVG按钮 + 进度条，放在气泡内
+    const bubbleBg = msg.role === "user" ? "#fff" : "#222";
+    const bubbleTextColor = msg.role === "user" ? "#222" : "#fff";
+    const shadowCss = msg.role === "user" ? "box-shadow:0 1px 3px rgba(0,0,0,0.08);" : "";
+    bubbleInner = `
+    <div class="voice-bubble-wrap" data-audio-src="${msg.mediaSrc}" style="background:${bubbleBg};color:${bubbleTextColor};padding:8px 12px;border-radius:12px;${shadowCss};display:flex;align-items:center;gap:10px;min-width:160px;">
+      <button class="voice-play-btn" style="background:transparent;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;">
+        <svg class="icon-play" width="24" height="24" viewBox="0 0 24 24" fill="${bubbleTextColor}">
+          <path d="M8 5v14l11-7z"/>
+        </svg>
+        <svg class="icon-pause" width="24" height="24" viewBox="0 0 24 24" fill="${bubbleTextColor}" style="display:none;">
+          <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>
+        </svg>
+      </button>
+      <span class="voice-time" style="font-size:14px;white-space:nowrap;">0:00 / 0:00</span>
+      <div class="voice-progress" style="flex:1;height:6px;background:rgba(128,128,128,0.3);border-radius:3px;cursor:pointer;position:relative;">
+        <div class="voice-progress-inner" style="width:0%;height:100%;background:${bubbleTextColor};border-radius:3px;"></div>
+      </div>
+    </div>
+    `;
+  }
 
-        if(msg.mediaType === "sticker"){
-          // 表情包：小尺寸，图片本身带圆角，无外层气泡
-          bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:120px;max-height:120px;border-radius:12px;object-fit:contain;">`;
-        }else if(msg.mediaType === "image"){
-          // 普通图片：大尺寸，图片本身带圆角，无外层气泡
-          bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:220px;max-height:220px;border-radius:12px;object-fit:contain;">`;
-        }else if(msg.mediaType === "voice"){
-          // 语音：套气泡容器，区分自己/对方，和文字气泡样式统一
-          if(msg.role === "user"){
-            bubbleInner = `
-              <div style="background:#fff;color:#222;padding:8px 12px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
-                <audio controls preload="metadata" src="${msg.mediaSrc}" style="height:34px;min-width:140px;flex:1;">
-              </div>
-            `;
-          }else{
-            bubbleInner = `
-              <div style="background:#222;color:#fff;padding:8px 12px;border-radius:12px;">
-                <audio controls preload="metadata" src="${msg.mediaSrc}" style="height:34px;min-width:140px;flex:1;">
-              </div>
-            `;
-          }
-        }
+  if(msg.role === "user"){
+    msgItem.style.justifyContent = "flex-end";
+    msgItem.innerHTML = `
+      <div style="max-width:70%">
+        ${bubbleInner}
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;margin-left:8px">
+        <img src="${myCurrentAvatar}" style="width:34px;height:34px;border-radius:${avatarRadius};background:#eee;object-fit:cover">
+        <div class="time-label" style="margin-top:4px">${timeStr}</div>
+      </div>
+    `;
+  }else{
+    msgItem.style.justifyContent = "flex-start";
+    msgItem.innerHTML = `
+      <div style="display:flex;flex-direction:column;align-items:center;margin-right:8px">
+        <img src="${this.activeContactInfo.avatar || ''}" style="width:34px;height:34px;border-radius:${avatarRadius};background:#eee;object-fit:cover">
+        <div class="time-label" style="margin-top:4px">${timeStr}</div>
+      </div>
+      <div style="max-width:70%">
+        ${bubbleInner}
+      </div>
+    `;
+  }
 
-        if(msg.role === "user"){
-          msgItem.style.justifyContent = "flex-end";
-          msgItem.innerHTML = `
-            <div style="max-width:70%">
-              ${bubbleInner}
-            </div>
-            <div style="display:flex;flex-direction:column;align-items:center;margin-left:8px">
-              <img src="${myCurrentAvatar}" style="width:34px;height:34px;border-radius:${avatarRadius};background:#eee;object-fit:cover">
-              <div class="time-label" style="margin-top:4px">${timeStr}</div>
-            </div>
-          `;
-        }else{
-          msgItem.style.justifyContent = "flex-start";
-          msgItem.innerHTML = `
-            <div style="display:flex;flex-direction:column;align-items:center;margin-right:8px">
-              <img src="${this.activeContactInfo.avatar || ''}" style="width:34px;height:34px;border-radius:${avatarRadius};background:#eee;object-fit:cover">
-              <div class="time-label" style="margin-top:4px">${timeStr}</div>
-            </div>
-            <div style="max-width:70%">
-              ${bubbleInner}
-            </div>
-          `;
-        }
+  this.msgListEl.appendChild(msgItem);
 
-        this.msgListEl.appendChild(msgItem);
-        return;
+  // 给这条语音绑定音频播放逻辑
+  if(msg.mediaType === "voice"){
+    const wrap = msgItem.querySelector(".voice-bubble-wrap");
+    const playBtn = wrap.querySelector(".voice-play-btn");
+    const iconPlay = wrap.querySelector(".icon-play");
+    const iconPause = wrap.querySelector(".icon-pause");
+    const timeDom = wrap.querySelector(".voice-time");
+    const progressWrap = wrap.querySelector(".voice-progress");
+    const progressInner = wrap.querySelector(".voice-progress-inner");
+    const audio = new Audio(msg.mediaSrc);
+    let isPlaying = false;
+
+    // 格式化秒数为 0:00
+    const formatTime = (s) => {
+      const m = Math.floor(s / 60);
+      const sec = Math.floor(s % 60);
+      return `${m}:${String(sec).padStart(2,'0')}`;
+    };
+
+    audio.addEventListener("loadedmetadata", ()=>{
+      timeDom.textContent = `0:00 / ${formatTime(audio.duration)}`;
+    })
+    audio.addEventListener("timeupdate", ()=>{
+      const pct = audio.currentTime / audio.duration * 100;
+      progressInner.style.width = pct + "%";
+      timeDom.textContent = `${formatTime(audio.currentTime)} / ${formatTime(audio.duration)}`;
+    })
+    audio.addEventListener("ended", ()=>{
+      isPlaying = false;
+      iconPlay.style.display = "block";
+      iconPause.style.display = "none";
+      progressInner.style.width = "0%";
+    })
+
+    // 播放暂停切换
+    playBtn.onclick = ()=>{
+      if(isPlaying){
+        audio.pause();
+        isPlaying = false;
+        iconPlay.style.display = "block";
+        iconPause.style.display = "none";
+      }else{
+        audio.play();
+        isPlaying = true;
+        iconPlay.style.display = "none";
+        iconPause.style.display = "block";
       }
+    }
+    // 点击进度条跳转
+    progressWrap.onclick = (e)=>{
+      const rect = progressWrap.getBoundingClientRect();
+      const clickX = e.clientX - rect.left;
+      const rate = clickX / rect.width;
+      audio.currentTime = rate * audio.duration;
+    }
+  }
+  return;
+}
 
       const d = new Date(msg.time);
       const hh = String(d.getHours()).padStart(2, '0');
