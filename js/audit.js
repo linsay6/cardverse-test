@@ -540,7 +540,7 @@ system: {
     if (list.length === 0) { Toast.show("该分类暂无可用字卡"); return null; }
     return list[Math.floor(Math.random() * list.length)];
   },
-     sendCardToChat(card) {
+    sendCardToChat(card) {
     if (!card) return false;
     const { mediaType, content, displayName, title, side } = card;
 
@@ -566,11 +566,10 @@ system: {
     }
 
     return false;
-}
-
+  }, // ✅ 重点：这里补上逗号
   // =========【媒体字卡读取API】==========
   getPublicMediaCards(){
-    const sg = this.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom‑global");
+  const sg = this.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom‑global");
     if(!sg || !sg.innerMap) return [];
     let out = [];
     sg.innerMap.forEach(tab=>{
