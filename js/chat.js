@@ -345,7 +345,7 @@ stickerBtn.onclick = ()=>{
         return;
       }
 
-      // =========【新增：媒体消息：表情包、图片、语音】=========
+           // =========【新增：媒体消息：表情包、图片、语音】=========
       if(msg.mediaType){
         const d = new Date(msg.time);
         const hh = String(d.getHours()).padStart(2, '0');
@@ -360,27 +360,33 @@ stickerBtn.onclick = ()=>{
         let bubbleInner = "";
 
         if(msg.mediaType === "sticker"){
-          // 表情包：小尺寸，图片本身带圆角
+          // 表情包：小尺寸，图片本身带圆角，无外层气泡
           bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:120px;max-height:120px;border-radius:12px;object-fit:contain;">`;
         }else if(msg.mediaType === "image"){
-          // 普通图片：大尺寸，图片本身带圆角
+          // 普通图片：大尺寸，图片本身带圆角，无外层气泡
           bubbleInner = `<img src="${msg.mediaSrc}" style="max-width:220px;max-height:220px;border-radius:12px;object-fit:contain;">`;
         }else if(msg.mediaType === "voice"){
-          // 语音条：无气泡外框，只保留原生audio控件
-          bubbleInner = `
-            <div style="display:flex;align-items:center;gap:8px;padding:4px 0;min-width:130px;">
-              <audio controls preload="metadata" src="${msg.mediaSrc}" style="height:34px;flex:1;">
-            </div>
-          `;
+          // 语音：套气泡容器，区分自己/对方，和文字气泡样式统一
+          if(msg.role === "user"){
+            bubbleInner = `
+              <div style="background:#fff;color:#222;padding:8px 12px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,0.08);">
+                <audio controls preload="metadata" src="${msg.mediaSrc}" style="height:34px;min-width:140px;flex:1;">
+              </div>
+            `;
+          }else{
+            bubbleInner = `
+              <div style="background:#222;color:#fff;padding:8px 12px;border-radius:12px;">
+                <audio controls preload="metadata" src="${msg.mediaSrc}" style="height:34px;min-width:140px;flex:1;">
+              </div>
+            `;
+          }
         }
 
         if(msg.role === "user"){
           msgItem.style.justifyContent = "flex-end";
           msgItem.innerHTML = `
             <div style="max-width:70%">
-              <div style="background:transparent;border-radius:0;box-shadow:none;padding:0;">
-                ${bubbleInner}
-              </div>
+              ${bubbleInner}
             </div>
             <div style="display:flex;flex-direction:column;align-items:center;margin-left:8px">
               <img src="${myCurrentAvatar}" style="width:34px;height:34px;border-radius:${avatarRadius};background:#eee;object-fit:cover">
@@ -395,9 +401,7 @@ stickerBtn.onclick = ()=>{
               <div class="time-label" style="margin-top:4px">${timeStr}</div>
             </div>
             <div style="max-width:70%">
-              <div style="background:transparent;border-radius:0;box-shadow:none;padding:0;">
-                ${bubbleInner}
-              </div>
+              ${bubbleInner}
             </div>
           `;
         }
