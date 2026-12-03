@@ -83,7 +83,7 @@ export const CardEditorModule = {
     }
     return sg.innerMapByContact[contactId];
   },
-      getSubgroupCardCount(tabKey, sgId, contactId) {
+    getSubgroupCardCount(tabKey, sgId, contactId) {
     const M = window.AuditCardModule;
     // 加上兜底，确保 cid 绝对有值
     const cid = contactId || window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
@@ -107,13 +107,14 @@ export const CardEditorModule = {
       const group = M.cardGroups[tabKey];
       const sg = group.subgroups.find(s=>s.subgroupId === sgId);
       if(!sg) return 0;
+      // innerMap 已经是当前联系人独立的 tab 数组，里面的卡片都属于该联系人，直接统计数量即可
       const innerMap = cid ? this._ensureContactInnerMap(sg, cid) : (sg.innerMap || []);
       let total = 0;
       innerMap.forEach(tab=>{
           if(tab.categories){
               tab.categories.forEach(cat=>{
-                  // 增加contactId过滤，只统计当前联系人卡片，修复外层徽章计数0问题
-                  total += cat.cards.filter(card => card.contactId === cid).length;
+                  // 移除了多余的 contactId 过滤，使角标数量与内部列表完全一致
+                  total += cat.cards.length;
               })
           }
       })
@@ -122,7 +123,7 @@ export const CardEditorModule = {
     // 其他普通 subgroup
     const list = M.getSubgroupCards(tabKey, sgId, cid);
     return list.length;
-},
+  },
   // ========== 搜索相关 ==========
   _searchEsc(s) {
     return String(s == null ? "" : s)
