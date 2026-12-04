@@ -1,6 +1,8 @@
 import { Toast } from './core/toast.js';
 import { EventBus } from './core/context.js';
 import { Store } from './core/store.js';
+import { saveMediaBlob, removeMedia, dataUrlToBlob } from './core/media-idb.js';
+
 const AuditCardModule = {
         cardGroups: {
         custom: {
@@ -80,6 +82,30 @@ system: {
   lastActiveSendTs: 0,
     emotionWords: ["喜欢", "爱", "想你", "开心"],
   hasImportOriginPresetCards: false,
+
+  // ========== 媒体辅助：判断是否为mediaId ==========
+  _isMediaId(ref){
+    return typeof ref === "string" && ref.startsWith("m_");
+  },
+  // 异步迁移单张卡片content：老data:image base64转mediaId
+  async _migrateCardMedia(card){
+    if(!card) return card;
+    const val = card.content;
+    if(card.mediaType && typeof val === "string" && val.startsWith("data:image/")){
+      const blob = dataUrlToBlob(val);
+      const mid = await saveMediaBlob(blob);
+      card.content = mid;
+    }
+    return card;
+  },
+  // 删除卡片时清理媒体资源
+  async _destroyCardMedia(card){
+    if(!card) return;
+    if(card.mediaType && this._isMediaId(card.content)){
+      await removeMedia(card.content);
+    }
+  },
+
   // ========== 工具方法 ==========
   getContactNick() {
     return window.ChatModule?.activeContactInfo?.name || this.auditConfig.dreamEngine.dreamNick || "梦角";
@@ -112,7 +138,6 @@ system: {
         if (raw) data = JSON.parse(raw);
       } catch (e) { console.warn("audit读取旧localStorage失败", e); }
     }
-
     if (data) {
       try {
         this.cardGroups.custom.list = data?.customCards ?? [];
@@ -126,7 +151,6 @@ system: {
             const savedMap = data.customSubgroups.find(x=>x.subgroupId === "custom-contact")?.innerMapByContact;
             contactSg.innerMapByContact = savedMap ?? null;
           }
-
           // 处理公用字卡 custom-global
           const globalSg = this.cardGroups.custom.subgroups.find(s => s.subgroupId === 'custom-global');
           if (globalSg && (!globalSg.innerMap || !Array.isArray(globalSg.innerMap))) {
@@ -187,7 +211,6 @@ system: {
       if(contactSgIdx > -1){
         customSubgroupsCopy[contactSgIdx].innerMapByContact = this.cardGroups.custom.subgroups[contactSgIdx].innerMapByContact ?? null;
       }
-
       const payload = {
         customCards: this.cardGroups.custom.list,
         customSubgroups: customSubgroupsCopy,
@@ -198,7 +221,6 @@ system: {
         auditConfig: this.auditConfig,
         hasImportOriginPresetCards: this.hasImportOriginPresetCards
       };
-
       // 写入 IndexedDB（内存缓存同步更新，后台异步落盘）
       await Store.setAsync("mochi_audit_v2", payload);
       EventBus.emit("my-audit-data-updated", { pendingCount: this.pendingApply.length });
@@ -207,7 +229,6 @@ system: {
       Toast.show("字卡保存失败：" + (err.message || "未知错误"));
     }
   },
-
   debounceSave(){
     if(this._saveDebounceTimer){
       clearTimeout(this._saveDebounceTimer);
@@ -261,6 +282,10 @@ system: {
     }
     const cat = this.getAuditCategoryById(catId);
     if (!cat) return false;
+    // 迁移卡片前销毁媒体资源
+    for(const card of cat.cards){
+      this._destroyCardMedia(card);
+    }
     if (cat.cards.length > 0) {
       if (!targetCatId) {
         Toast.show("该分类下存在字卡，请选择目标分类迁移卡片");
@@ -285,11 +310,13 @@ system: {
     if (!cat) return null;
     const card = {
       id: Date.now() + Math.floor(Math.random() * 1000),
-      title: cardData.title || cardData.content.slice(0, 10),
+      title: cardData.title || cardData.content?.slice(0, 10) || "",
       content: cardData.content,
       side: cardData.side || "bot",
       isDisabled: !!cardData.isDisabled,
-      disabledBy: cardData.disabledBy || null
+      disabledBy: cardData.disabledBy || null,
+      mediaType: cardData.mediaType || null,
+      displayName: cardData.displayName || ""
     };
     cat.cards.push(card);
     this.debounceSave();
@@ -300,17 +327,25 @@ system: {
     if (!cat) return;
     const card = cat.cards.find(c => c.id === cardId);
     if (!card) return;
+    // 如果更新媒体内容，销毁旧媒体
+    if(patch.content && card.mediaType && this._isMediaId(card.content)){
+      this._destroyCardMedia(card);
+    }
     Object.assign(card, patch);
     this.debounceSave();
   },
-  deleteCard(catId, cardId) {
+  async deleteCard(catId, cardId) {
     const cat = this.getAuditCategoryById(catId);
     if (!cat) return;
     const idx = cat.cards.findIndex(c => c.id === cardId);
-    if (idx > -1) cat.cards.splice(idx, 1);
+    if (idx > -1) {
+      const card = cat.cards[idx];
+      await this._destroyCardMedia(card);
+      cat.cards.splice(idx, 1);
+    }
     this.debounceSave();
   },
-  moveCard(cardId, fromCatId, toCatId) {
+  async moveCard(cardId, fromCatId, toCatId) {
     const from = this.getAuditCategoryById(fromCatId);
     const to = this.getAuditCategoryById(toCatId);
     if (!from || !to || fromCatId === toCatId) return;
@@ -455,11 +490,13 @@ system: {
     if(!sg) return null;
         const newCard = {
       id: Date.now() + Math.floor(Math.random()*1000),
-      title: cardItem.title || cardItem.content.slice(0,10),
+      title: cardItem.title || cardItem.content?.slice(0,10) || "",
       content: cardItem.content,
       side: cardItem.side ?? "bot",
       isDisabled: !!cardItem.isDisabled,
       disabledBy: cardItem.disabledBy || null,
+      mediaType: cardItem.mediaType || null,
+      displayName: cardItem.displayName || "",
       ...((sg.scope === "contact") ? {contactId} : {})
     };
     sg.list.push(newCard);
@@ -467,13 +504,17 @@ system: {
     return newCard;
   },
   // 删除子分组内卡片
-  deleteCardFromSubgroup(groupKey, subgroupId, cardId){
+  async deleteCardFromSubgroup(groupKey, subgroupId, cardId){
     const g = this.cardGroups[groupKey];
     if(!g || !g.subgroups) return;
     const sg = g.subgroups.find(s=>s.subgroupId === subgroupId);
     if(!sg) return;
         const idx = sg.list.findIndex(c=>c.id === cardId);
-    if(idx > -1) sg.list.splice(idx,1);
+    if(idx > -1) {
+      const card = sg.list[idx];
+      await this._destroyCardMedia(card);
+      sg.list.splice(idx,1);
+    }
     this.debounceSave();
   },
  // 设置子分组整组启用/禁用
@@ -500,7 +541,7 @@ system: {
    // 自定义字卡导出
     exportCustomCardJson(currentContactId){
     const g = this.cardGroups.custom;
-    const out = { subgroups:[], _meta:{exportAt:new Date().toISOString(), contactId:currentContactId}};
+    const out = { subgroups:[], _meta:{exportAt:new Date().toISOString(), contactId:currentContactId, note:"媒体content为mediaId，换设备导入图片丢失"} };
     g.subgroups.forEach(sg=>{
       let items;
       if(sg.scope === "global"){
@@ -526,46 +567,48 @@ system: {
     })
     return out;
   },
-  // 导入自定义字卡json
-  importCustomCardJson(jsonObj, targetContactId){
+  // 导入自定义字卡json【异步，处理老base64媒体自动迁移】
+  async importCustomCardJson(jsonObj, targetContactId){
     const g = this.cardGroups.custom;
     if(!jsonObj || !Array.isArray(jsonObj.subgroups)) return false;
-    jsonObj.subgroups.forEach(importSg=>{
+    for(const importSg of jsonObj.subgroups){
       const localSg = g.subgroups.find(s=>s.subgroupId === importSg.subgroupId);
-      if(!localSg) return;
+      if(!localSg) continue;
       // 处理 list
-      importSg.list.forEach(card=>{
+      for(const rawCard of importSg.list){
+        await this._migrateCardMedia(rawCard);
         const newId = Date.now()+Math.random()*1000;
-        const newCard = {...card, id:newId};
+        const newCard = {...rawCard, id:newId};
         if(localSg.scope === "contact"){
           newCard.contactId = targetContactId;
         }
         localSg.list.push(newCard);
-      });
+      }
       // 处理 innerMap
       if (importSg.list?.innerMap && Array.isArray(importSg.list.innerMap)) {
         if (!localSg.innerMap) localSg.innerMap = this._getDefaultInnerMap();
-        importSg.list.innerMap.forEach(importTab => {
+        for(const importTab of importSg.list.innerMap){
           const localTab = localSg.innerMap.find(t => t.id === importTab.id);
           if (!localTab) {
             localSg.innerMap.push(JSON.parse(JSON.stringify(importTab)));
           } else {
-            importTab.categories.forEach(importCat => {
+            for(const importCat of importTab.categories){
               const localCat = localTab.categories.find(c => c.id === importCat.id);
               if (!localCat) {
                 localTab.categories.push(JSON.parse(JSON.stringify(importCat)));
               } else {
-                importCat.cards.forEach(card => {
-                  const newCard = {...card, id: Date.now()+Math.random()*1000};
+                for(const rawCard of importCat.cards){
+                  await this._migrateCardMedia(rawCard);
+                  const newCard = {...rawCard, id: Date.now()+Math.random()*1000};
                   if (localSg.scope === "contact") newCard.contactId = targetContactId;
                   localCat.cards.push(newCard);
-                });
+                }
               }
-            });
+            }
           }
-        });
+        }
       }
-    })
+    }
     this.debounceSave();
     return true;
   },
@@ -829,7 +872,7 @@ system: {
       this.engineRunning = false;
     }
   },
-      init() {
+      async init() {
     this.loadFromStorage();
     // =====运行时兜底=====
         if(!this.cardGroups.custom.subgroups || !Array.isArray(this.cardGroups.custom.subgroups)){
@@ -908,7 +951,7 @@ system: {
       this.cardGroups.system.subgroups = this.cardGroups.system.subgroups.filter(sg=> !sg.subgroupId.startsWith("sys‑import‑"));
       this.cardGroups.system.subgroups = this.cardGroups.system.subgroups.concat(importSgs);
       this.hasImportOriginPresetCards = true;
-      this.saveToStorage();
+      await this.saveToStorage();
     }
     console.log("AuditCardModule 数据层初始化完成");
     this.restartEngineTimer();
