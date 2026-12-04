@@ -673,14 +673,27 @@ if(msg.mediaType){
     })
     contentWrap.appendChild(gridWrap);
   }
-  renderTabs();
+    renderTabs();
   renderContent();
+
+  // 监听媒体字卡更新事件，弹窗打开时自动刷新列表
+  const onMediaCardUpdated = () => {
+    renderContent();
+  };
+  EventBus.on("mediaCardUpdated", onMediaCardUpdated);
+
   panel.appendChild(tabWrap);
   panel.appendChild(contentWrap);
   mask.appendChild(panel);
-  // 重点：加到聊天容器rootEl，不是body！和ChatExtendPanel保持一致
   self.rootEl.appendChild(mask);
-  mask.onclick = (e)=>{if(e.target === mask) mask.remove();};
+
+  mask.onclick = (e)=>{
+    if(e.target === mask){
+      // 弹窗销毁，解绑事件，防止内存泄漏
+      EventBus.events.mediaCardUpdated = EventBus.events.mediaCardUpdated?.filter(cb => cb !== onMediaCardUpdated);
+      mask.remove();
+    }
+  };
 },
     
   // ==========【新增：发送媒体字卡：图片/表情包/语音】==========
