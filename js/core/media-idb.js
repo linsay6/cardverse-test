@@ -140,3 +140,55 @@ export async function cleanExpiredMedia(keepMs = 7*24*3600*1000){
         }
     })
 }
+
+/**
+ * 【增强补丁】遍历全部媒体，返回 {mediaId:base64DataUrl}
+ */
+export async function exportAllMediaToBase64Map() {
+  const db = await initMediaDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_MEDIA, "readonly");
+    const store = tx.objectStore(STORE_MEDIA);
+    const cursorReq = store.openCursor();
+    const map = {};
+    cursorReq.onsuccess = (e) => {
+      const cursor = e.target.result;
+      if (cursor) {
+        const { mediaId, blob } = cursor.value;
+        const reader = new FileReader();
+        reader.onload = () => {
+          map[mediaId] = reader.result;
+          cursor.continue();
+        };
+        reader.onerror = () => cursor.continue();
+        reader.readAsDataURL(blob);
+      } else {
+        resolve(map);
+      }
+    };
+    cursorReq.onerror = () => reject(new Error("读取媒体库失败"));
+  });
+}
+
+/**
+ *【增强补丁】导入mediaId‑base64映射，批量写入IndexedDB
+ * @param {Object} mediaMap key:mediaId, value:dataUrl(base64)
+ */
+export async function importMediaBase64Map(mediaMap) {
+  const db = await initMediaDB();
+  const entries = Object.entries(mediaMap);
+  for (const [mediaId, dataUrl] of entries) {
+    try {
+      const blob = dataUrlToBlob(dataUrl);
+      const tx = db.transaction(STORE_MEDIA, "readwrite");
+      const store = tx.objectStore(STORE_MEDIA);
+      await new Promise((res) => {
+        const req = store.put({ mediaId, blob, createAt: Date.now() });
+        req.onsuccess = res;
+        req.onerror = res;
+      });
+    } catch (err) {
+      console.warn("导入媒体跳过", mediaId, err);
+    }
+  }
+}
