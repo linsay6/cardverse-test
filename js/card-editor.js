@@ -680,19 +680,21 @@ for (const item of incomingList) {
           if (importData.privateChat.innerMap && Array.isArray(importData.privateChat.innerMap)) {
             if (importMode === "replaceAll") {
               const newInnerMap = JSON.parse(JSON.stringify(importData.privateChat.innerMap));
-              newInnerMap.forEach(tab => {
-  if (tab.categories) {
-    tab.categories.forEach(cat => {
-      for (const card of cat.cards) {
-        card.contactId = contactId;
-        if (["image", "sticker", "voice"].includes(card.mediaType)) {
+              for (const tab of newInnerMap) {
+  if (!tab.categories) continue;
+  for (const cat of tab.categories) {
+    for (const card of cat.cards) {
+      card.contactId = contactId;
+      if (["image", "sticker", "voice"].includes(card.mediaType)) {
+        try {
           await preProcessMediaCard(card);
+        } catch (err) {
+          console.warn("单张卡片预处理失败跳过", err);
         }
       }
-    });
+    }
   }
-});
-
+}
               // 只替换当前联系人的那套 tab 数组
               localSg.innerMapByContact[contactId] = newInnerMap;
             } else {
