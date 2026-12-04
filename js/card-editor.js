@@ -713,17 +713,20 @@ for (const item of incomingList) {
                       localTab.categories.push(newCat);
                     } else {
                       const existContent = new Set(localCat.cards.map(c => c.content));
-                      importCat.cards.forEach(card => {
-                        if (!existContent.has(card.content)) {
-                          let newCard = JSON.parse(JSON.stringify(card));
-newCard.contactId = contactId;
-if (["image", "sticker", "voice"].includes(newCard.mediaType)) {
-  newCard = await preProcessMediaCard(newCard);
+                      for (const card of importCat.cards) {
+  if (!existContent.has(card.content)) {
+    let newCard = JSON.parse(JSON.stringify(card));
+    newCard.contactId = contactId;
+    if (["image", "sticker", "voice"].includes(newCard.mediaType)) {
+      try {
+        newCard = await preProcessMediaCard(newCard);
+      } catch (err) {
+        console.warn("单张卡片预处理失败跳过", err);
+      }
+    }
+    localCat.cards.push(newCard);
+  }
 }
-localCat.cards.push(newCard);
-
-                        }
-                      });
                     }
                   });
                 }
