@@ -1,19 +1,20 @@
 import { Store } from './core/store.js';
 import { Toast } from './core/toast.js';
 import { EventBus } from './core/context.js';
+import { saveMediaBlob,getMediaBlob,blobToObjectUrl,dataUrlToBlob,removeMedia } from './core/media-idb.js';
 
 /**
- * 图片压缩工具：输出最大边长180px，降低base64体积，缓解鸿蒙IDB延迟落盘
+ * 图片压缩工具：输出最大边长180px，返回mediaId（Blob存入独立IndexedDB媒体库）
  * @param {File} file
  * @param {number} maxSize
- * @returns {Promise<string>}
+ * @returns {Promise<string>} mediaId
  */
 async function compressImage(file, maxSize = 180) {
   return new Promise((resolve) => {
     const img = new Image();
     const url = URL.createObjectURL(file);
     img.src = url;
-    img.onload = () => {
+    img.onload = async () => {
       URL.revokeObjectURL(url);
       let w = img.width;
       let h = img.height;
@@ -33,8 +34,10 @@ async function compressImage(file, maxSize = 180) {
       canvas.height = h;
       const ctx = canvas.getContext("2d");
       ctx.drawImage(img, 0, 0, w, h);
-      const b64 = canvas.toDataURL("image/png", 0.82);
-      resolve(b64);
+      canvas.toBlob(async (blob)=>{
+          const mediaId = await saveMediaBlob(blob);
+          resolve(mediaId);
+      },"image/png",0.82);
     };
   })
 }
@@ -50,7 +53,6 @@ export const ModalAvatarNick = {
   subTab: "ta",
   globalRotateTimer: null,
   _clickThrottle: false,
-
   startBackgroundRotate() {
     if (this.globalRotateTimer) return;
     this.globalRotateTimer = setInterval(() => {
@@ -150,6 +152,25 @@ export const ModalAvatarNick = {
     this.maskDom.style.alignItems = "center";
     this.maskDom.style.justifyContent = "center";
     parentDom.appendChild(this.maskDom);
+
+    // =========老base64头像迁移逻辑=========
+    const migrateAvatarPool = async (arr) => {
+      for(let i=0;i<arr.length;i++){
+          const val = arr[i];
+          if(typeof val === "string" && val.startsWith("data:image/")){
+              const blob = dataUrlToBlob(val);
+              const mid = await saveMediaBlob(blob);
+              arr[i] = mid;
+          }
+      }
+    };
+    (async ()=>{
+        await migrateAvatarPool(this.contactInfo.taAvatarPool||[]);
+        await migrateAvatarPool(this.contactInfo.myAvatarPool||[]);
+        await this.saveContact();
+        this.render();
+    })();
+
     this.render();
   },
   close() {
@@ -186,61 +207,35 @@ export const ModalAvatarNick = {
     const isMeSend = applyObj.from === "me";
     let titleText = "";
     let descText = "";
-    let previewHtml = "";
-    const taNick = this.contactInfo?.name || "TA";
-    const myNick = "我";
-    if (isMeSend) {
-      if (applyObj.targetType === "taAvatar") {
-        titleText = `${myNick} 的换头像邀请`;
-        descText = `你邀请${taNick}更换头像`;
-        previewHtml = `<div style="margin:10px 0;text-align:center"><img src="${applyObj.newVal}" style="width:80px;height:80px;border-radius:8px;object-fit:cover"></div>`;
-      } else if (applyObj.targetType === "taNick") {
-        titleText = `${myNick} 的换昵称邀请`;
-        descText = `你邀请${taNick}更换昵称`;
-        previewHtml = `<div style="margin:10px 0;text-align:center;font-size:16px;color:#333">目标昵称：${applyObj.newVal}</div>`;
-      } else if (applyObj.targetType === "myAvatar") {
-        titleText = `${myNick} 的换头像邀请`;
-        descText = `你申请变更自己的头像`;
-        previewHtml = `<div style="margin:10px 0;text-align:center"><img src="${applyObj.newVal}" style="width:80px;height:80px;border-radius:8px;object-fit:cover"></div>`;
-      } else if (applyObj.targetType === "myNick") {
-        titleText = `${myNick} 的换昵称邀请`;
-        descText = `你申请变更自己的昵称`;
-        previewHtml = `<div style="margin:10px 0;text-align:center;font-size:16px;color:#333">目标昵称：${applyObj.newVal}</div>`;
-      }
-    } else {
-      if (applyObj.targetType === "myAvatar") {
-        titleText = `${taNick} 的换头像邀请`;
-        descText = `${taNick} 邀请你换上这个头像`;
-        previewHtml = `<div style="margin:10px 0;text-align:center"><img src="${applyObj.newVal}" style="width:80px;height:80px;border-radius:8px;object-fit:cover"></div>`;
-      } else if (applyObj.targetType === "myNick") {
-        titleText = `${taNick} 的换昵称邀请`;
-        descText = `${taNick} 邀请你换上这个昵称`;
-        previewHtml = `<div style="margin:10px 0;text-align:center;font-size:16px;color:#333">目标昵称：${applyObj.newVal}</div>`;
-      } else if (applyObj.targetType === "taAvatar") {
-        titleText = `${taNick} 的换头像邀请`;
-        descText = `${taNick}申请变更自己头像`;
-        previewHtml = `<div style="margin:10px 0;text-align:center"><img src="${applyObj.newVal}" style="width:80px;height:80px;border-radius:8px;object-fit:cover"></div>`;
-      } else if (applyObj.targetType === "taNick") {
-        titleText = `${taNick} 的换昵称邀请`;
-        descText = `${taNick}申请变更自己昵称为：${applyObj.newVal}`;
-        previewHtml = `<div style="margin:10px 0;text-align:center;font-size:16px;color:#333">目标昵称：${applyObj.newVal}</div>`;
-      }
-    }
-    const btnHtml = isMeSend ? "" : `
+    titleText = isMeSend ? "我的换头像邀请" : "TA的换头像邀请";
+    descText = isMeSend ? "你邀请TA更换头像" : "TA邀请你换上这个头像";
+
+    modal.innerHTML = `
+      <div style="font-weight:bold;font-size:16px;margin-bottom:12px">${titleText}</div>
+      <div style="font-size:14px;color:#444;margin-bottom:12px">${descText}</div>
+      <div style="margin:10px 0;text-align:center"><img id="preview-img" style="width:80px;height:80px;border-radius:8px;object-fit:cover"></div>
+      <div id="count-text" style="font-size:13px;color:#777;margin-bottom:16px">等待判断，剩余 ${count} 秒</div>
+      ${!isMeSend ? `
       <div style="display:flex;gap:10px;margin-top:10px">
         <button id="apply-reject" style="flex:1;padding:9px;border:1px solid #ccc;background:#fff;border-radius:8px">拒绝</button>
         <button id="apply-accept" style="flex:1;padding:9px;background:${this.primaryColor};color:#fff;border:none;border-radius:8px">同意</button>
       </div>
-    `;
-    modal.innerHTML = `
-      <div style="font-weight:bold;font-size:16px;margin-bottom:12px">${titleText}</div>
-      <div style="font-size:14px;color:#444;margin-bottom:12px">${descText}</div>
-      ${previewHtml}
-      <div id="count-text" style="font-size:13px;color:#777;margin-bottom:16px">等待判断，剩余 ${count} 秒</div>
-      ${btnHtml}
+      ` : ""}
     `;
     mask.appendChild(modal);
     document.body.appendChild(mask);
+
+    // 异步加载预览图片mediaId
+    (async ()=>{
+        const previewImg = modal.querySelector("#preview-img");
+        const blob = await getMediaBlob(applyObj.newVal);
+        if(blob){
+            const objUrl = blobToObjectUrl(blob);
+            previewImg.src = objUrl;
+            previewImg.dataset.objUrl = objUrl;
+        }
+    })();
+
     const countText = modal.querySelector("#count-text");
     let timer = setInterval(() => {
       count--;
@@ -250,11 +245,17 @@ export const ModalAvatarNick = {
         const autoResult = Math.random() > 0.5 ? "accept" : "reject";
         countText.textContent = autoResult === "accept" ? "自动判定：已同意申请" : "自动判定：拒绝申请";
         this.doApplyResult(applyObj, autoResult);
-        setTimeout(() => mask.remove(), 1200);
+        setTimeout(() => {
+            const previewImg = modal.querySelector("#preview-img");
+            if(previewImg?.dataset?.objUrl) URL.revokeObjectURL(previewImg.dataset.objUrl);
+            mask.remove();
+        }, 1200);
       }
     }, 1000);
     const clean = () => {
       clearInterval(timer);
+      const previewImg = modal.querySelector("#preview-img");
+      if(previewImg?.dataset?.objUrl) URL.revokeObjectURL(previewImg.dataset.objUrl);
       mask.remove();
     };
     if (!isMeSend) {
@@ -307,7 +308,7 @@ export const ModalAvatarNick = {
           logText = applyObj.from === "ta" ? `我拒绝了TA的换头像邀请` : `我取消了换头像申请`;
           break;
         case "myNick":
-          logText = applyObj.from === "ta" ? `我拒绝了TA的换昵称邀请，我的昵称保持不变` : `我取消了换昵称申请`;
+          logText = applyObj.from === "ta" ? `我拒绝了TA的换昵称申请，我的昵称保持不变` : `我取消了换昵称申请`;
           break;
       }
     }
@@ -370,7 +371,14 @@ export const ModalAvatarNick = {
       tabBtn.style.fontSize = "14px";
       if (this.mainTab === t) {
         tabBtn.style.fontWeight = "bold";
-        tabBtn.style.borderBottom = "2px solid #222";
+        const botLine = document.createElement("div");
+        botLine.style.position = "absolute";
+        botLine.style.bottom = "0";
+        botLine.style.left = "0";
+        botLine.style.width = "100%";
+        botLine.style.height = "2px";
+        botLine.style.background = "#222";
+        tabBtn.appendChild(botLine);
       }
       tabBtn.onclick = () => {
         this.mainTab = t;
@@ -571,6 +579,10 @@ export const ModalAvatarNick = {
       clearBtn.style.background = "#f7f7f7";
       clearBtn.onclick = async () => {
         if (confirm("确定清空当前池子全部内容？")) {
+            // 删除所有媒体
+            for(const mid of this.contactInfo[poolKey]){
+                await removeMedia(mid);
+            }
           this.contactInfo[poolKey] = [];
           await this.saveContact();
           Toast.show("已清空");
@@ -581,17 +593,16 @@ export const ModalAvatarNick = {
       btnRow.appendChild(clearBtn);
       poolArea.appendChild(fileInput);
       poolArea.appendChild(btnRow);
-      // 【改动】批量上传使用压缩函数
+      // 批量上传使用压缩函数
       fileInput.onchange = async (ev) => {
         const files = Array.from(ev.target.files);
         for (const f of files) {
-          const b64 = await compressImage(f, 180);
-          if (!this.contactInfo[poolKey].includes(b64)) {
-            this.contactInfo[poolKey].push(b64);
+          const mediaId = await compressImage(f, 180);
+          if (!this.contactInfo[poolKey].includes(mediaId)) {
+            this.contactInfo[poolKey].push(mediaId);
           }
         }
         await this.saveContact();
-        // 让出主线程空闲，缓解鸿蒙IDB延迟
         await new Promise(r => setTimeout(r, 550));
         Toast.show(`添加${files.length}张图片`);
         this.render();
@@ -607,16 +618,41 @@ export const ModalAvatarNick = {
         itemDiv.style.borderRadius = "8px";
         itemDiv.style.overflow = "hidden";
         itemDiv.style.border = "1px solid #ddd";
-        itemDiv.innerHTML = `
-          <img src="${src}" style="width:100%;height:100%;object-fit:cover">
-          <button data-del-idx="${idx}" style="position:absolute;top:2px;right:2px;width:18px;height:18px;background:rgba(0,0,0,0.6);color:#fff;border:none;border-radius:50%;font-size:10px">×</button>
-        `;
+
+        const img = document.createElement("img");
+        img.style.width="100%";
+        img.style.height="100%";
+        img.style.objectFit="cover";
+        (async ()=>{
+            const blob = await getMediaBlob(src);
+            if(blob){
+                const objUrl = blobToObjectUrl(blob);
+                img.src = objUrl;
+                img.dataset.objUrl = objUrl;
+            }else{
+                img.alt="图片加载失败";
+            }
+        })();
+
+        const delBtn = document.createElement("button");
+        delBtn.dataset.delIdx = String(idx);
+        delBtn.style.position="absolute";
+        delBtn.style.top="2px";
+        delBtn.style.right="2px";
+        delBtn.style.width="18px";
+        delBtn.style.height="18px";
+        delBtn.style.background="rgba(0,0,0.6)";
+        delBtn.style.color="#fff";
+        delBtn.style.border="none";
+        delBtn.style.borderRadius="50%";
+        delBtn.style.fontSize="10px";
+        delBtn.textContent="×";
+
         itemDiv.onclick = async (e) => {
           if (e.target.tagName === "BUTTON") return;
           if (this._clickThrottle) return;
           this._clickThrottle = true;
           setTimeout(() => { this._clickThrottle = false; }, 400);
-
           if (this.subTab === "mine") {
             this.contactInfo.myAvatar = src;
             const logText = `我更换了自己的头像`;
@@ -631,6 +667,9 @@ export const ModalAvatarNick = {
             this.openApplyCountdownModal(applyObj);
           }
         };
+
+        itemDiv.appendChild(img);
+        itemDiv.appendChild(delBtn);
         gridWrap.appendChild(itemDiv);
       })
       poolArea.appendChild(gridWrap);
@@ -645,6 +684,7 @@ export const ModalAvatarNick = {
       nickInput.style.padding = "9px";
       nickInput.style.border = "1px solid #ddd";
       nickInput.style.borderRadius = "8px";
+      nickInput.style.background = "#f7f7f7";
       nickInput.placeholder = "可粘贴多条，换行分隔不同昵称";
       const btnLine = document.createElement("div");
       btnLine.style.display = "flex";
@@ -746,6 +786,10 @@ export const ModalAvatarNick = {
       btn.onclick = async (e) => {
         e.stopPropagation();
         const idx = Number(btn.dataset.delIdx);
+        const mediaId = poolArr[idx];
+        if(this.mainTab === "avatar"){
+            await removeMedia(mediaId);
+        }
         this.contactInfo[poolKey].splice(idx, 1);
         await this.saveContact();
         await new Promise(r => setTimeout(r, 550));
@@ -761,7 +805,6 @@ export const ModalAvatarNick = {
           if (this._clickThrottle) return;
           this._clickThrottle = true;
           setTimeout(() => { this._clickThrottle = false; }, 400);
-
           this.contactInfo.myNick = val;
           if (this.chatModuleRef?.pushSystemNotice) this.chatModuleRef.pushSystemNotice(`我更换了自己的昵称为：${val}`);
           await this.saveContact();
@@ -784,3 +827,4 @@ export const ModalAvatarNick = {
     }
   }
 };
+window.ModalAvatarNick = ModalAvatarNick;
