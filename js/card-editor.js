@@ -397,10 +397,11 @@ export const CardEditorModule = {
       let sgContactFiltered = null;
       if (sgContactOriginal) {
         const contactInnerMap = contactId ? this._ensureContactInnerMap(sgContactOriginal, contactId) : (sgContactOriginal.innerMap || []);
-        sgContactFiltered = {
+                sgContactFiltered = {
           subgroupId: sgContactOriginal.subgroupId,
           name: sgContactOriginal.name,
           innerMap: JSON.parse(JSON.stringify(contactInnerMap)),
+          innerMapByContact: sgContactOriginal.innerMapByContact ? JSON.parse(JSON.stringify(sgContactOriginal.innerMapByContact)) : null,
           list: Array.isArray(sgContactOriginal.list) ? JSON.parse(JSON.stringify(sgContactOriginal.list.filter(c => c.contactId === contactId))) : []
         };
       }
@@ -625,6 +626,14 @@ export const CardEditorModule = {
           else if (importData.privateChat.list) {
             localSg.list = processCardList(localSg.list || [], importData.privateChat.list ?? [], importMode, contactId);
           }
+        }
+      }
+            // 导入恢复全量联系人 innerMapByContact
+      if(importData.privateChat?.innerMapByContact){
+        const localSg = getSg("custom-contact");
+        if(localSg && contactId){
+          if(!localSg.innerMapByContact) localSg.innerMapByContact = {};
+          Object.assign(localSg.innerMapByContact, JSON.parse(JSON.stringify(importData.privateChat.innerMapByContact)));
         }
       }
       // 互动功能公用
@@ -1840,7 +1849,9 @@ export const CardEditorModule = {
     const M = window.AuditCardModule;
     if (!M || !M.cardGroups || !M.cardGroups.custom) return;
     const sg = M.cardGroups.custom.subgroups.find(s => s.subgroupId === "custom-contact");
-    if (!sg || sg.innerMapByContact) return;
+     if (!sg) return;
+    // 已有完整 innerMapByContact 则跳过，不覆盖数据
+    if(sg.innerMapByContact && Object.keys(sg.innerMapByContact).length>0) return;
     
     const old = sg.innerMap || [];
     const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
@@ -1895,8 +1906,10 @@ export const CardEditorModule = {
     setInterval(() => {
       if (document.hidden) return; // 页面在后台时不处理，节省性能
       const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-      if (currentCid !== lastCid) {
+            if (currentCid !== lastCid) {
         lastCid = currentCid;
+        // 切换联系人时校验恢复专属字卡结构
+        this._migrateContactData();
         // 只有在外层列表时才自动重绘，防止覆盖用户正在内部二级页面编辑的输入框内容
         if (!this.inSubgroupDetail) {
           this.render();
