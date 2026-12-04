@@ -134,9 +134,16 @@ const AuditPanelModule = {
     if(this.updateBadge){
        this.updateBadge.call(this);
     }
-    // 读取配置，0是合法值，仅null/undefined用默认
+        // 读取配置，0是合法值，仅null/undefined用默认
     let currentX = (cfg.posX === null || cfg.posX === undefined) ? 50 : cfg.posX;
     let currentY = (cfg.posY === null || cfg.posY === undefined) ? 80 : cfg.posY;
+    // 【修复：初始位置做视口边界限制，防止旧大屏坐标在手机端跑出屏幕外】
+    const vw = document.documentElement.clientWidth;
+    const vh = document.documentElement.clientHeight;
+    const size = ball.offsetWidth || cfg.size;
+    currentX = Math.max(0, Math.min(vw - size, currentX));
+    currentY = Math.max(0, Math.min(vh - size, currentY));
+
     wrapper.style.left = `${currentX}px`;
     wrapper.style.top = `${currentY}px`;
     let rafId = null;
