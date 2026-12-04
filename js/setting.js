@@ -246,11 +246,8 @@ export const SettingModule = {
             }
           }
         }
-       Toast.show('✅ 导入完成，正在等待存储写入，请稍候…');
-        // 触发联系人信息变更事件，通知各模块更新内存数据
-        EventBus.emit("contactInfoChange");
-        // 移动端/鸿蒙设备 IndexDB写入慢，延长等待时间，避免写入未完成页面刷新中断存储
-        setTimeout(() => location.reload(), 1500);
+        Toast.show('✅ 导入完成，即将刷新页面');
+        setTimeout(() => location.reload(), 800);
       };
       input.click();
     } catch (err) {
