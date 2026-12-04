@@ -625,12 +625,17 @@ export const CardEditorModule = {
       }
       const subgroups = M.cardGroups.custom.subgroups;
       const getSg = (sid)=> subgroups.find(s=>s.subgroupId === sid);
-      const processCardList = (localList, incomingList, mode, targetContactId)=>{
+      const processCardList = async (localList, incomingList, mode, targetContactId)=>{
         if(mode === "replaceAll"){
-          return incomingList.map(item=>{
-            if(item.scope === "contact") item.contactId = targetContactId;
-            return item;
-          });
+    const result = [];
+    for(const item of incomingList){
+        if(item.scope === "contact") item.contactId = targetContactId;
+        if (["image", "sticker", "voice"].includes(item.mediaType)) {
+            await preProcessMediaCard(item);
+        }
+        result.push(item);
+    }
+    return result;
         }else{
           const existSet = new Set(localList.map(c=>c.content));
           const addItems = [];
@@ -648,16 +653,24 @@ for (const item of incomingList) {
       };
       // 公用聊天字卡
       if(importData.publicChat){
-        const localSg = getSg("custom-global");
-        if(localSg) {
-          if(importMode === "replaceAll"){
-            localSg.innerMap = JSON.parse(JSON.stringify(importData.publicChat.innerMap));
-          }else{
-            Toast.show("公用字卡innerMap分类结构采用整段覆盖（追加模式下，分类结构直接使用导入文件）");
-            localSg.innerMap = JSON.parse(JSON.stringify(importData.publicChat.innerMap));
+  const localSg = getSg("custom-global");
+  if(localSg) {
+    const rawImportMap = JSON.parse(JSON.stringify(importData.publicChat.innerMap));
+    // 遍历全部tab‑category‑card，做媒体预处理
+    for(const tab of rawImportMap){
+      if(!tab.categories) continue;
+      for(const cat of tab.categories){
+        for(const card of cat.cards){
+          if(["image","sticker","voice"].includes(card.mediaType)){
+            await preProcessMediaCard(card);
           }
         }
       }
+    }
+    localSg.innerMap = rawImportMap;
+  }
+}
+
            // 专属聊天字卡（写入当前联系人的独立 innerMap，不污染其他联系人）
       if(importData.privateChat){
         const localSg = getSg("custom-contact");
@@ -717,7 +730,7 @@ localCat.cards.push(newCard);
           } 
           // 旧格式 list（兼容）
           else if (importData.privateChat.list) {
-            localSg.list = processCardList(localSg.list || [], importData.privateChat.list ?? [], importMode, contactId);
+            localSg.list = await processCardList(localSg.list || [], importData.privateChat.list ?? [], importMode, contactId);
           }
         }
       }
@@ -732,52 +745,52 @@ localCat.cards.push(newCard);
       // 互动功能公用
       if(importData.funGlobal){
         const localSg = getSg("custom-fun-global");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.funGlobal.list ?? [], importMode, null);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.funGlobal.list ?? [], importMode, null);
       }
       // 互动功能专属
       if(importData.funContact){
         const localSg = getSg("custom-fun-contact");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.funContact.list ?? [], importMode, contactId);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.funContact.list ?? [], importMode, contactId);
       }
       // 寻踪日常
       if(importData.trace){
         const localSg = getSg("custom-trace");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.trace.list ?? [], importMode, null);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.trace.list ?? [], importMode, null);
       }
       //今日情话
       if(importData.loveWords){
         const localSg = getSg("custom-love-words");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.loveWords.list ?? [], importMode, null);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.loveWords.list ?? [], importMode, null);
       }
       //TA询问
       if(importData.askOpen){
         const localSg = getSg("custom-ask-open");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.askOpen.list ?? [], importMode, null);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.askOpen.list ?? [], importMode, null);
       }
       //TA小问题
       if(importData.askChoice){
         const localSg = getSg("custom-ask-choice");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.askChoice.list ?? [], importMode, null);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.askChoice.list ?? [], importMode, null);
       }
       //TA好奇
       if(importData.curious){
         const localSg = getSg("custom-curious");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.curious.list ?? [], importMode, null);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.curious.list ?? [], importMode, null);
       }
       //TA吐槽
       if(importData.complain){
         const localSg = getSg("custom-complain");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.complain.list ?? [], importMode, null);
-      }
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.complain.list ?? [], importMode, null);
+        
       //TA查岗
       if(importData.check){
         const localSg = getSg("custom-check");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.check.list ?? [], importMode, null);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.check.list ?? [], importMode, null);
       }
       //TA邀请
       if(importData.invite){
         const localSg = getSg("custom-invite");
-        if(localSg) localSg.list = processCardList(localSg.list, importData.invite.list ?? [], importMode, null);
+        if(localSg) localSg.list = await processCardList(localSg.list, importData.invite.list ?? [], importMode, null);
       }
       // 审核报告字卡
       if(importData.auditReportCategories && Array.isArray(importData.auditReportCategories)){
@@ -1273,21 +1286,21 @@ localCat.cards.push(newCard);
             const lines = inputEl.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
             if (lines.length === 0) return Toast.show("请输入内容");
             const mediaType = tabId === "emoji" ? "emoji" : "text";
-            lines.forEach(line => {
-                let newCard = {
-    id: Date.now()+Math.random()*1000,
-    title: item.title??item.content.slice(0,10),
-    content: item.content,
-    side: item.side??"bot",
-    isDisabled: !!item.isDisabled,
-    mediaType: item.mediaType
-};
-if (contactId) newCard.contactId = contactId;
-if(["image","sticker","voice"].includes(newCard.mediaType)){
-    newCard = await preProcessMediaCard(newCard);
+            for (const line of lines) {
+    let newCard = {
+        id: Date.now()+Math.random()*1000,
+        title: line.slice(0,10),
+        content: line,
+        side: "bot",
+        isDisabled: false,
+        mediaType: mediaType // mediaType变量外面已经定义 text / emoji
+    };
+    if (contactId) newCard.contactId = contactId;
+    if(["image","sticker","voice"].includes(newCard.mediaType)){
+        newCard = await preProcessMediaCard(newCard);
+    }
+    targetCat.cards.push(newCard);
 }
-targetCat.cards.push(newCard);
-            });
             M.saveToStorage();
             Toast.show(`已添加 ${lines.length} 张字卡`);
             inputEl.value = "";
