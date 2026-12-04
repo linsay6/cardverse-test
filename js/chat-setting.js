@@ -1,6 +1,42 @@
 import { Store } from './core/store.js';
 import { Toast } from './core/toast.js';
 import { EventBus } from './core/context.js';
+import { saveMediaBlob,getMediaBlob,blobToObjectUrl } from './core/media-idb.js';
+
+// 复用已有的压缩函数，复制到此模块
+async function compressImage(file, maxSize = 180) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.src = url;
+    img.onload = async () => {
+      URL.revokeObjectURL(url);
+      let w = img.width;
+      let h = img.height;
+      if (w > maxSize || h > maxSize) {
+        if (w > h) {
+          const scale = maxSize / w;
+          w = maxSize;
+          h = Math.floor(h * scale);
+        } else {
+          const scale = maxSize / h;
+          h = maxSize;
+          w = Math.floor(w * scale);
+        }
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob(async (blob)=>{
+          const mediaId = await saveMediaBlob(blob);
+          resolve(mediaId);
+      },"image/png",0.82);
+    };
+  })
+}
+
 export const ChatSettingSubModule = {
   parentContainer: null,
   contactId: null,
@@ -40,7 +76,7 @@ export const ChatSettingSubModule = {
     modal.style.borderRadius = "14px";
     modal.style.overflow = "hidden";
     modal.innerHTML = `<div style="padding:16px 16px 8px;font-weight:bold;font-size:16px;color:var(--color-text)">${title}</div>`;
-    optionList.forEach(opt => {
+    optionList.forEach(opt=>{
       const itemDiv = document.createElement("div");
       itemDiv.style.padding = "14px 16px";
       itemDiv.style.cursor = "pointer";
@@ -58,7 +94,7 @@ export const ChatSettingSubModule = {
     mask.appendChild(modal);
     document.body.appendChild(mask);
     mask.onclick = (e) => {
-      if(e.target === mask) mask.remove();
+      if (e.target === mask) mask.remove();
     };
   },
   render() {
@@ -103,9 +139,9 @@ export const ChatSettingSubModule = {
     this.tab1List.forEach(tName => {
       const tabEl = document.createElement("div");
       tabEl.innerText = tName;
-      tabEl.style.padding = "12px 14px";
       tabEl.style.flex = "1";
       tabEl.style.textAlign = "center";
+      tabEl.style.padding = "12px 14px";
       tabEl.style.fontSize = "15px";
       tabEl.style.position = "relative";
       tabEl.style.cursor = "pointer";
@@ -135,9 +171,9 @@ export const ChatSettingSubModule = {
       this.tab2List.forEach(tName => {
         const tabEl2 = document.createElement("div");
         tabEl2.innerText = tName;
-        tabEl2.style.padding = "10px 12px";
         tabEl2.style.flex = "1";
         tabEl2.style.textAlign = "center";
+        tabEl2.style.padding = "10px 12px";
         tabEl2.style.fontSize = "14px";
         tabEl2.style.position = "relative";
         tabEl2.style.cursor = "pointer";
@@ -180,7 +216,13 @@ export const ChatSettingSubModule = {
       </style>
       <div class="setting-row" id="row-avatar-shape">
         <span class="row-label">头像形状</span>
-        <span class="row-value">${chatTheme.avatarShape === "circle" ? "圆形" : "方形"} ></span>
+        <span class="row-value">${
+          {
+            avatarBottom:"头像下方",
+            bubbleOuter:"气泡外侧悬浮",
+            hide:"隐藏时间"
+          }[chatTheme.timePos]||"头像下方"
+        } ></span>
       </div>
       <div class="setting-row" id="row-time-pos">
         <span class="row-label">消息时间位置</span>
@@ -264,7 +306,6 @@ export const ChatSettingSubModule = {
     wrap.appendChild(contentWrap);
     this.parentContainer.appendChild(wrap);
     document.getElementById("csub-back").onclick = () => {
-      // 关闭面板时注销主题监听，防止内存泄漏
       if(typeof this._themeChangeOff === "function"){
         this._themeChangeOff();
       }
@@ -272,46 +313,9 @@ export const ChatSettingSubModule = {
         this.callbackBack();
       }
     };
-    const rowAvatarShape = document.getElementById("row-avatar-shape");
-    if(rowAvatarShape){
-      rowAvatarShape.onclick = ()=>{
-        this.openRadioModal("选择头像形状",
-          [
-            {label:"圆形",value:"circle"},
-            {label:"方形",value:"square"}
-          ],
-          chatTheme.avatarShape,
-          (val)=>{
-            chatTheme.avatarShape = val;
-            Store.set("chatTheme", chatTheme);
-            EventBus.emit("chatThemeChange");
-            this.render();
-          }
-        )
-      }
-    }
-    const rowTimePos = document.getElementById("row-time-pos");
-    if(rowTimePos){
-      rowTimePos.onclick = ()=>{
-        this.openRadioModal("选择消息时间位置",
-          [
-            {label:"头像下方",value:"avatarBottom"},
-            {label:"气泡外侧悬浮",value:"bubbleOuter"},
-            {label:"隐藏时间",value:"hide"}
-          ],
-          chatTheme.timePos,
-          (val)=>{
-            chatTheme.timePos = val;
-            Store.set("chatTheme", chatTheme);
-            EventBus.emit("chatThemeChange");
-            this.render();
-          }
-        )
-      }
-    }
     const btnClearChatLog = document.getElementById("btn-clear-chat-log");
-    if(btnClearChatLog){
-      btnClearChatLog.onclick = ()=>{
+    if (btnClearChatLog) {
+      btnClearChatLog.onclick = () => {
         if(!confirm("确定清空当前联系人全部聊天记录？不可恢复！")) return;
         Store.set(`chat-contact-${this.contactId}`,[]);
         EventBus.emit("chatLogClear", this.contactId);
@@ -326,7 +330,7 @@ export const ChatSettingSubModule = {
         if(newName === null) return;
         const trimName = newName.trim();
         if(!trimName){
-          Toast.show("昵称不能为空");
+          Toast.show("名字不能为空");
           return;
         }
         const list = Store.get("contactList",[]);
@@ -336,7 +340,6 @@ export const ChatSettingSubModule = {
           Store.set("contactList", list);
           this.contactInfo = list[idx];
           EventBus.emit("contactInfoChange", this.contactId);
-          // 昵称变更，不传头像图片
           if(window.ChatModule && window.ChatModule.activeContactId === this.contactId){
             window.ChatModule.pushSystemNotice(`我更换了TA的昵称为：${trimName}`);
           }
@@ -349,42 +352,38 @@ export const ChatSettingSubModule = {
     const fileInput = document.getElementById("avatar-file");
     if(rowContactAvatar && fileInput){
       rowContactAvatar.onclick = ()=> fileInput.click();
-      fileInput.onchange = (ev)=>{
+      fileInput.onchange = async (ev)=>{
         const file = ev.target.files[0];
         if(!file) return;
-        const reader = new FileReader();
-        reader.onload = (res)=>{
-          const base64Img = res.target.result;
-          const list = Store.get("contactList",[]);
-          const idx = list.findIndex(x=>x.id === this.contactId);
-          if(idx !== -1){
-            list[idx].avatar = base64Img;
-            Store.set("contactList", list);
-            this.contactInfo = list[idx];
-            EventBus.emit("contactInfoChange", this.contactId);
-            // 更换TA头像，带上新头像base64
-            if(window.ChatModule && window.ChatModule.activeContactId === this.contactId){
-              window.ChatModule.pushSystemNotice("我更换了TA的头像", base64Img);
-            }
-            Toast.show("联系人头像已更新，全部界面同步刷新");
-            this.render();
+        const mediaId = await compressImage(file,180);
+        const list = Store.get("contactList",[]);
+        const idx = list.findIndex(x=>x.id === this.contactId);
+        if(idx !== -1){
+          list[idx].avatar = mediaId;
+          Store.set("contactList", list);
+          this.contactInfo = list[idx];
+          EventBus.emit("contactInfoChange", this.contactId);
+          if(window.ChatModule && window.ChatModule.activeContactId === this.contactId){
+            window.ChatModule.pushSystemNotice("我更换了TA的头像", mediaId);
           }
+          Toast.show("联系人头像已更新，全部界面同步刷新");
+          this.render();
         }
-        reader.readAsDataURL(file);
       }
     }
     const rowClearContactAvatar = document.getElementById("row-clear-contact-avatar");
     if(rowClearContactAvatar){
-      rowClearContactAvatar.onclick = ()=>{
+      rowClearContactAvatar.onclick = async ()=>{
         if(!confirm("确认清空联系人头像？")) return;
         const list = Store.get("contactList",[]);
         const idx = list.findIndex(x=>x.id === this.contactId);
         if(idx !== -1){
+            const oldMid = list[idx].avatar;
+            if(oldMid) await import('./core/media-idb.js').then(m=>m.removeMedia(oldMid));
           delete list[idx].avatar;
           Store.set("contactList", list);
           this.contactInfo = list[idx];
           EventBus.emit("contactInfoChange", this.contactId);
-          // 清空头像：图片传null，气泡只保留文字，不显示图
           if(window.ChatModule && window.ChatModule.activeContactId === this.contactId){
             window.ChatModule.pushSystemNotice("我清空了TA的头像");
           }
@@ -393,7 +392,6 @@ export const ChatSettingSubModule = {
         }
       }
     }
-    // ==========【新增：我的昵称、我的头像、清空我的头像事件绑定】==========
     const rowMyNick = document.getElementById("row-my-nick");
     if(rowMyNick){
       rowMyNick.onclick = ()=>{
@@ -412,7 +410,6 @@ export const ChatSettingSubModule = {
           Store.set("contactList", list);
           this.contactInfo = list[idx];
           EventBus.emit("contactInfoChange", this.contactId);
-          // 修改自己昵称，不带图片
           if(window.ChatModule && window.ChatModule.activeContactId === this.contactId){
             window.ChatModule.pushSystemNotice(`我更换了自己的昵称为：${trimName}`);
           }
@@ -425,42 +422,38 @@ export const ChatSettingSubModule = {
     const myAvatarFileInput = document.getElementById("my-avatar-file");
     if(rowMyAvatar && myAvatarFileInput){
       rowMyAvatar.onclick = ()=> myAvatarFileInput.click();
-      myAvatarFileInput.onchange = (ev)=>{
+      myAvatarFileInput.onchange = async (ev)=>{
         const file = ev.target.files[0];
         if(!file) return;
-        const reader = new FileReader();
-        reader.onload = (res)=>{
-          const base64Img = res.target.result;
-          const list = Store.get("contactList",[]);
-          const idx = list.findIndex(x=>x.id === this.contactId);
-          if(idx !== -1){
-            list[idx].myAvatar = base64Img;
-            Store.set("contactList", list);
-            this.contactInfo = list[idx];
-            EventBus.emit("contactInfoChange", this.contactId);
-            // 修改自己头像，带上图片
-            if(window.ChatModule && window.ChatModule.activeContactId === this.contactId){
-              window.ChatModule.pushSystemNotice("我更换了自己的头像", base64Img);
-            }
-            Toast.show("我的头像已更新，全部界面同步刷新");
-            this.render();
+        const mediaId = await compressImage(file,180);
+        const list = Store.get("contactList",[]);
+        const idx = list.findIndex(x=>x.id === this.contactId);
+        if(idx !== -1){
+          list[idx].myAvatar = mediaId;
+          Store.set("contactList", list);
+          this.contactInfo = list[idx];
+          EventBus.emit("contactInfoChange", this.contactId);
+          if(window.ChatModule && window.ChatModule.activeContactId === this.contactId){
+            window.ChatModule.pushSystemNotice("我更换了自己的头像", mediaId);
           }
+          Toast.show("我的头像已更新，全部界面同步刷新");
+          this.render();
         }
-        reader.readAsDataURL(file);
       }
     }
     const rowClearMyAvatar = document.getElementById("row-clear-my-avatar");
     if(rowClearMyAvatar){
-      rowClearMyAvatar.onclick = ()=>{
+      rowClearMyAvatar.onclick = async ()=>{
         if(!confirm("确认清空【我的头像】？")) return;
         const list = Store.get("contactList",[]);
         const idx = list.findIndex(x=>x.id === this.contactId);
         if(idx !== -1){
+            const oldMid = list[idx].myAvatar;
+            if(oldMid) await import('./core/media-idb.js').then(m=>m.removeMedia(oldMid));
           delete list[idx].myAvatar;
           Store.set("contactList", list);
           this.contactInfo = list[idx];
           EventBus.emit("contactInfoChange", this.contactId);
-          // 清空自己头像，不带图片
           if(window.ChatModule && window.ChatModule.activeContactId === this.contactId){
             window.ChatModule.pushSystemNotice("我清空了自己的头像");
           }
