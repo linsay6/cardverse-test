@@ -633,10 +633,16 @@ export const CardEditorModule = {
           });
         }else{
           const existSet = new Set(localList.map(c=>c.content));
-          const addItems = incomingList.filter(card=>!existSet.has(card.content)).map(item=>{
-            if(item.scope === "contact") item.contactId = targetContactId;
-            return item;
-          });
+          const addItems = [];
+for (const item of incomingList) {
+  if (existSet.has(item.content)) continue;
+  if (item.scope === "contact") item.contactId = targetContactId;
+  if (["image", "sticker", "voice"].includes(item.mediaType)) {
+    await preProcessMediaCard(item);
+  }
+  addItems.push(item);
+}
+
           return [...localList, ...addItems];
         }
       };
@@ -662,12 +668,18 @@ export const CardEditorModule = {
             if (importMode === "replaceAll") {
               const newInnerMap = JSON.parse(JSON.stringify(importData.privateChat.innerMap));
               newInnerMap.forEach(tab => {
-                if (tab.categories) {
-                  tab.categories.forEach(cat => {
-                    cat.cards.forEach(card => card.contactId = contactId);
-                  });
-                }
-              });
+  if (tab.categories) {
+    tab.categories.forEach(cat => {
+      for (const card of cat.cards) {
+        card.contactId = contactId;
+        if (["image", "sticker", "voice"].includes(card.mediaType)) {
+          await preProcessMediaCard(card);
+        }
+      }
+    });
+  }
+});
+
               // 只替换当前联系人的那套 tab 数组
               localSg.innerMapByContact[contactId] = newInnerMap;
             } else {
@@ -688,9 +700,13 @@ export const CardEditorModule = {
                       const existContent = new Set(localCat.cards.map(c => c.content));
                       importCat.cards.forEach(card => {
                         if (!existContent.has(card.content)) {
-                          const newCard = JSON.parse(JSON.stringify(card));
-                          newCard.contactId = contactId;
-                          localCat.cards.push(newCard);
+                          let newCard = JSON.parse(JSON.stringify(card));
+newCard.contactId = contactId;
+if (["image", "sticker", "voice"].includes(newCard.mediaType)) {
+  newCard = await preProcessMediaCard(newCard);
+}
+localCat.cards.push(newCard);
+
                         }
                       });
                     }
@@ -776,7 +792,13 @@ export const CardEditorModule = {
             }else{
               const existContentSet = new Set(existLocalCat.cards.map(c=>c.content));
               const newCards = importCat.cards.filter(card=>!existContentSet.has(card.content));
-              existLocalCat.cards.push(...JSON.parse(JSON.stringify(newCards)));
+              for (const c of newCards) {
+  if (["image", "sticker", "voice"].includes(c.mediaType)) {
+    await preProcessMediaCard(c);
+  }
+  existLocalCat.cards.push(c);
+}
+
               existLocalCat.expanded = importCat.expanded;
               existLocalCat.isDisabled = importCat.isDisabled;
             }
@@ -1436,83 +1458,90 @@ targetCat.cards.push(newCard);
     const importJsonBtn = document.createElement("button");
     importJsonBtn.textContent = "JSON导入";
     importJsonBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
-    importJsonBtn.onclick = async ()=>{
-        const fileInp = document.createElement("input");
-        fileInp.type="file";
-        fileInp.accept=".json";
-        fileInp.onchange=async (ev)=>{
-          const f = ev.target.files[0];
-          if(!f) return;
-          try{
-            const text = await f.text();
-            const importData = JSON.parse(text);
-            const targetCat = cats.find(c => c.id === catSelect1.value);
-            if(!targetCat) return Toast.show("未选中目标分类");
-            if(Array.isArray(importData) && importData.length>0 && importData[0].content){
-              let addCount = 0;
-              importData.forEach(item=>{
-                if(item.content){
-                  const newCard = {
-                    id: Date.now()+Math.random()*1000,
-                    title: item.title??item.content.slice(0,10),
-                    content: item.content,
-                    side: item.side??"bot",
-                    isDisabled: !!item.isDisabled
-                  };
-                  if (contactId) newCard.contactId = contactId;
-                  targetCat.cards.push(newCard);
-                  addCount++;
-                }
-              });
-              M.saveToStorage();
-              Toast.show(`导入成功，追加${addCount}张字卡`);
-              this.render();
-            }
-            else if(Array.isArray(importData) && importData.length>0 && importData[0].cards){
-              let catAdd = 0;
-              let cardAdd = 0;
-              importData.forEach(importCat=>{
-                if(!importCat.name || !Array.isArray(importCat.cards)) return;
-                let existCat = cats.find(c=>c.name === importCat.name);
-                if(!existCat){
-                  existCat = {
-                    id:"inner_cat_"+Date.now()+Math.random(),
-                    name:importCat.name,
-                    expanded:true,
-                    isDisabled:!!importCat.isDisabled,
-                    cards:[]
-                  };
-                  cats.push(existCat);
-                  catAdd++;
-                }
-                importCat.cards.forEach(card=>{
-                  if(card.content){
-                    const newCard = {
-                      id: Date.now()+Math.random()*1000,
-                      title: card.title??card.content.slice(0,10),
-                      content: card.content,
-                      side: card.side??"bot",
-                      isDisabled:!!card.isDisabled
-                    };
-                    if (contactId) newCard.contactId = contactId;
-                    existCat.cards.push(newCard);
-                    cardAdd++;
-                  }
-                });
-              });
-              M.saveToStorage();
-              Toast.show(`导入完成：新增${catAdd}个分组，追加${cardAdd}张字卡`);
-              this.render();
-            }else{
-              Toast.show("JSON格式不识别，请确认文件格式");
-            }
-          }catch(e){
-            console.error(e);
-            Toast.show("JSON文件解析失败");
+   importJsonBtn.onclick = async ()=>{
+  const fileInp = document.createElement("input");
+  fileInp.type="file";
+  fileInp.accept=".json";
+  fileInp.onchange = async (ev)=>{
+    const f = ev.target.files[0];
+    if(!f) return;
+    try{
+      const text = await f.text();
+      const importData = JSON.parse(text);
+      const targetCat = cats.find(c => c.id === catSelect1.value);
+      if(!targetCat) return Toast.show("未选中目标分类");
+
+      if(Array.isArray(importData) && importData.length>0 && importData[0].content){
+        let addCount = 0;
+        for (const item of importData) {
+          if (!item.content) continue;
+          let newCard = {
+            id: Date.now()+Math.random()*1000,
+            title: item.title??item.content.slice(0,10),
+            content: item.content,
+            side: item.side??"bot",
+            isDisabled: !!item.isDisabled,
+            mediaType: item.mediaType
+          };
+          if (contactId) newCard.contactId = contactId;
+          if (["image", "sticker", "voice"].includes(newCard.mediaType)) {
+            newCard = await preProcessMediaCard(newCard);
           }
-        };
-        fileInp.click();
-    };
+          targetCat.cards.push(newCard);
+          addCount++;
+        }
+        M.saveToStorage();
+        Toast.show(`导入成功，追加${addCount}张字卡`);
+        this.render();
+      }
+      else if(Array.isArray(importData) && importData.length>0 && importData[0].cards){
+        let catAdd = 0;
+        let cardAdd = 0;
+        for (const importCat of importData) {
+          if(!importCat.name || !Array.isArray(importCat.cards)) continue;
+          let existCat = cats.find(c=>c.name === importCat.name);
+          if(!existCat){
+            existCat = {
+              id:"inner_cat_"+Date.now()+Math.random(),
+              name:importCat.name,
+              expanded:true,
+              isDisabled:!!importCat.isDisabled,
+              cards:[]
+            };
+            cats.push(existCat);
+            catAdd++;
+          }
+          for (const card of importCat.cards) {
+            if (!card.content) continue;
+            let newCard = {
+              id: Date.now()+Math.random()*1000,
+              title: card.title??card.content.slice(0,10),
+              content: card.content,
+              side: card.side??"bot",
+              isDisabled:!!card.isDisabled,
+              mediaType: card.mediaType
+            };
+            if (contactId) newCard.contactId = contactId;
+            if (["image", "sticker", "voice"].includes(newCard.mediaType)) {
+              newCard = await preProcessMediaCard(newCard);
+            }
+            existCat.cards.push(newCard);
+            cardAdd++;
+          }
+        }
+        M.saveToStorage();
+        Toast.show(`导入完成：新增${catAdd}个分组，追加${cardAdd}张字卡`);
+        this.render();
+      }else{
+        Toast.show("JSON格式不识别，请确认文件格式");
+      }
+    }catch(e){
+      console.error(e);
+      Toast.show("JSON文件解析失败");
+    }
+  };
+  fileInp.click();
+};
     const exportFullJsonBtn = document.createElement("button");
     exportFullJsonBtn.textContent = "导出全部(含分组)";
     exportFullJsonBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
