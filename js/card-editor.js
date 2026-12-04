@@ -1,6 +1,83 @@
 import { EventBus } from './core/context.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
+
+/**
+ * 图片base64压缩工具，用于表情包/图片字卡
+ * @param {string} base64Src 原始data:image base64
+ * @param {number} maxPx 最大宽高像素
+ * @param {number} quality webp质量 0‑1
+ * @returns {Promise<string>} 压缩完成base64
+ */
+async function compressCardImageBase64(base64Src, maxPx = 1200, quality = 0.75) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.src = base64Src;
+    img.onload = () => {
+      let w = img.naturalWidth;
+      let h = img.naturalHeight;
+      // 等比缩放，不放大小图
+      const scale = Math.min(1, maxPx / w, maxPx / h);
+      if(scale < 1) {
+        w = Math.round(w * scale);
+        h = Math.round(h * scale);
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      // webp支持透明，不需要填充白色背景
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          resolve(base64Src);
+          return;
+        }
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          resolve(reader.result);
+        };
+        reader.readAsDataURL(blob);
+      }, "image/webp", quality);
+    };
+    img.onerror = () => {
+      // 解析失败直接返回原图，不阻断流程
+      resolve(base64Src);
+    };
+  });
+}
+
+/**
+ * 媒体字卡预处理：图片自动压缩；音频做时长提示限制
+ * @param {Object} cardItem 待添加卡片对象 {mediaType, content}
+ * @returns {Promise<Object>} 处理后cardItem
+ */
+async function preProcessMediaCard(cardItem) {
+  if (!cardItem || !cardItem.mediaType) return cardItem;
+  const mt = cardItem.mediaType;
+  // 图片、表情包执行压缩
+  if(["image","sticker"].includes(mt)){
+    const raw = cardItem.content;
+    if(raw && raw.startsWith("data:image")){
+      const compressed = await compressCardImageBase64(raw, 1200, 0.75);
+      cardItem.content = compressed;
+    }
+  }
+  // 语音：不做浏览器重编码（避免引入wasm依赖），只做时长提醒
+  if(mt === "voice"){
+    const raw = cardItem.content;
+    if(raw && raw.startsWith("data:audio")){
+      // 粗略估算base64大小
+      const approxBytes = Math.round((raw.length - raw.split(",")[0].length -1) * 0.75);
+      const approxSec = approxBytes / 16000;
+      if(approxSec > 45){
+        Toast.show("⚠语音建议不要超过45秒，过长会导致保存/导出卡顿");
+      }
+    }
+  }
+  return cardItem;
+}
+
 const SVG_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 const SVG_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path><path d="m15 6 4 4"></path></svg>`;
 const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
@@ -1175,16 +1252,19 @@ export const CardEditorModule = {
             if (lines.length === 0) return Toast.show("请输入内容");
             const mediaType = tabId === "emoji" ? "emoji" : "text";
             lines.forEach(line => {
-                const newCard = {
-                    id: Date.now() + Math.floor(Math.random()*1000),
-                    title: line.slice(0,10),
-                    content: line,
-                    side: "bot",
-                    isDisabled: false,
-                    mediaType: mediaType
-                };
-                if (contactId) newCard.contactId = contactId;
-                targetCat.cards.push(newCard);
+                let newCard = {
+    id: Date.now()+Math.random()*1000,
+    title: item.title??item.content.slice(0,10),
+    content: item.content,
+    side: item.side??"bot",
+    isDisabled: !!item.isDisabled,
+    mediaType: item.mediaType
+};
+if (contactId) newCard.contactId = contactId;
+if(["image","sticker","voice"].includes(newCard.mediaType)){
+    newCard = await preProcessMediaCard(newCard);
+}
+targetCat.cards.push(newCard);
             });
             M.saveToStorage();
             Toast.show(`已添加 ${lines.length} 张字卡`);
@@ -1210,17 +1290,18 @@ export const CardEditorModule = {
                         reader.onload = e=>res(e.target.result);
                         reader.readAsDataURL(item.file);
                     });
-                    const newCard = {
-                        id: Date.now()+Math.floor(Math.random()*1000),
-                        title: item.showName.slice(0,12),
-                        content: base64,
-                        side:"bot",
-                        isDisabled:false,
-                        mediaType:"voice",
-                        displayName: item.showName
-                    };
-                    if (contactId) newCard.contactId = contactId;
-                    targetCat.cards.push(newCard);
+                    let newCard = {
+    id: Date.now()+Math.floor(Math.random()*1000),
+    title: item.showName.slice(0,12),
+    content: base64,
+    side:"bot",
+    isDisabled:false,
+    mediaType:"voice",
+    displayName: item.showName
+};
+if (contactId) newCard.contactId = contactId;
+newCard = await preProcessMediaCard(newCard);
+targetCat.cards.push(newCard);
                 }
                 M.saveToStorage();
                 Toast.show(`导入音频 ${nameList.length} 条`);
@@ -1233,16 +1314,17 @@ export const CardEditorModule = {
                         reader.onload = e=>res(e.target.result);
                         reader.readAsDataURL(f);
                     });
-                    const newCard = {
-                        id: Date.now()+Math.floor(Math.random()*1000),
-                        title: f.name.slice(0,12),
-                        content: base64,
-                        side:"bot",
-                        isDisabled:false,
-                        mediaType: tabId
-                    };
-                    if (contactId) newCard.contactId = contactId;
-                    targetCat.cards.push(newCard);
+                    let newCard = {
+    id: Date.now()+Math.floor(Math.random()*1000),
+    title: f.name.slice(0,12),
+    content: base64,
+    side:"bot",
+    isDisabled:false,
+    mediaType: tabId
+};
+if (contactId) newCard.contactId = contactId;
+newCard = await preProcessMediaCard(newCard);
+targetCat.cards.push(newCard);
                 }
                 M.saveToStorage();
                 Toast.show(`导入文件 ${fileList.length} 条`);
