@@ -2,7 +2,6 @@ import { ThemeManager } from './core/css-theme.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 import { EventBus } from './core/context.js';
-
 export const SettingModule = {
   rootEl: null,
   page: "home",
@@ -121,7 +120,7 @@ export const SettingModule = {
    */
   async exportAllData(exportMode="full") {
     try {
-      Toast.show("正在打包备份数据...");
+      Toast.show("正在打包备份数据... ⚠头像图片不会保存在JSON备份，更换设备图片丢失");
       const backupData = {};
       // full/noMusic读取全部backupKeys
       if(exportMode === "full" || exportMode === "noMusic"){
@@ -144,7 +143,6 @@ export const SettingModule = {
           }
         }
       }
-
       // ✅【重要】full / noMusic模式额外追加所有聊天会话（因为chat‑contact‑*是动态key，不在backupKeys静态列表）
       if(exportMode === "full" || exportMode === "noMusic"){
         backupData._chatContactRecords = {};
@@ -154,11 +152,11 @@ export const SettingModule = {
           }
         }
       }
-
       backupData._backupMeta = {
         createAt: new Date().toISOString(),
         appName: "Cardverse",
-        exportMode: exportMode
+        exportMode: exportMode,
+        note:"头像/媒体图片存储在独立IndexedDB，JSON仅保存引用ID，跨设备导入图片会丢失"
       };
       const d = new Date();
       const y = d.getFullYear();
@@ -168,7 +166,6 @@ export const SettingModule = {
       if(exportMode === "noMusic") suffix = "-不含音乐";
       if(exportMode === "onlyChat") suffix = "-仅聊天记录";
       const fileName = `Cardverse数据备份-${y}-${m}-${day}${suffix}.json`;
-
       const jsonStr = JSON.stringify(backupData, null, 2);
       const blob = new Blob([jsonStr], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -179,7 +176,7 @@ export const SettingModule = {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      Toast.show(`备份文件已下载：${fileName}`);
+      Toast.show(`备份文件已下载：${fileName}，注意头像图片不会跟随备份`);
     } catch (err) {
       console.error('导出失败', err);
       Toast.show('导出失败：' + err.message);
@@ -197,7 +194,7 @@ export const SettingModule = {
       input.onchange = async (ev) => {
         const file = ev.target.files[0];
         if (!file) return;
-        Toast.show('正在读取备份文件...');
+        Toast.show('正在读取备份文件... ⚠头像图片不会从JSON恢复');
         const text = await file.text();
         const data = JSON.parse(text);
         if (!data._backupMeta || data._backupMeta.appName !== "Cardverse") {
@@ -206,9 +203,9 @@ export const SettingModule = {
         }
         let confirmTip = "";
         if(importMode === "full"){
-          confirmTip = '确认【完整备份导入】？导入后会覆盖当前全部本地数据，联系人、头像、聊天、字卡、配置全部替换！';
+          confirmTip = '确认【完整备份导入】？导入后会覆盖当前全部本地数据，联系人、聊天、字卡、配置全部替换！\n⚠重要提醒：头像/图片媒体不会从JSON备份恢复，图片会丢失。';
         }else if(importMode === "onlyChat"){
-          confirmTip = '确认【仅聊天记录导入】？只会恢复联系人列表、聊天会话记录；本机设置、字卡、审核配置、桌面布局保持不变。';
+          confirmTip = '确认【仅聊天记录导入】？只会恢复联系人列表、聊天会话记录；本机设置、字卡、审核配置、桌面布局保持不变。\n⚠重要提醒：头像/图片媒体不会从JSON备份恢复，图片会丢失。';
         }
         if (!confirm(confirmTip)) {
           return;
@@ -246,7 +243,7 @@ export const SettingModule = {
             }
           }
         }
-        Toast.show('✅ 导入完成，即将刷新页面');
+        Toast.show('✅ 导入完成，即将刷新页面；头像图片需要重新上传');
         setTimeout(() => location.reload(), 800);
       };
       input.click();
@@ -359,7 +356,6 @@ wrap.style.msOverflowStyle = "none";
     else if (this.page === "general") {
       const appSet = this.getAppSettings();
       wrap.innerHTML += `<div style="margin-bottom:12px"><button id="back-home" style="padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg)">← 返回设置主页</button></div>`;
-
       // 1、全屏模式
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -374,29 +370,29 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     </div>
   </div>
   `;
-
             // 2、数据导入导出
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">数据导入 / 导出</div>
     <div id="backup‑size‑tip" style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">正在计算存储占用...</div>
     <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
-📤导出选项说明：<br/>
-• <b>完整备份</b>：全部数据（含音乐/图片/语音），文件最大，超过约120.0 MB时新设备可能导不回来。<br/>
-• <b>不含音乐</b>：跳过本地上传歌曲；其余全部保留。<br/>
+📤导出选项说明：<br />
+• <b>完整备份</b>：全部数据（含音乐/图片/语音），文件最大，超过约120.0 MB时新设备可能导不回来。<br />
+• <b>不含音乐</b>：跳过本地上传歌曲；其余全部保留。<br />
 • <b>仅聊天记录</b>：只要聊天——各桌面联系人（含默认桌面）与群聊的记录，消息引用的图片语音一并带走；设置/字卡/朋友圈/音乐不进文件。
+<br><span style="color:#d32f2f">⚠重要：头像、表情包媒体图片不会保存在JSON备份文件，更换浏览器/设备会丢失图片。</span>
     </div>
     <button id="btn-export-all" style="width:100%;padding:8px;margin-bottom:10px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">导出全部数据</button>
     <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
-📥导入选项说明：<br/>
-• <b>完整备份</b>：按文件覆盖本机全部数据（设置/字卡/朋友圈/音乐等）。<br/>
-• <b>仅聊天记录</b>：只恢复各桌面联系人与群聊的聊天，其他数据一律不动（可从整份备份里单独找回聊天）。<br/>
+📥导入选项说明：<br />
+• <b>完整备份</b>：按文件覆盖本机全部数据（设置/字卡/朋友圈/音乐等）。<br />
+• <b>仅聊天记录</b>：只恢复各桌面联系人与群聊的聊天，其他数据一律不动（可从整份备份里单独找回聊天）。<br />
 建议导入前先「导出数据」留底。
+<br><span style="color:#d32f2f">⚠重要：导入不会恢复头像、表情包媒体图片，图片需要重新上传。</span>
     </div>
     <button id="btn-import" style="width:100%;padding:8px;border:1px solid var(--color-border);background:transparent;color:var(--color-text);border-radius:var(--radius-btn)">导入数据</button>
   </div>
   `;
-
       //3、联系人/桌面原有模块
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -406,7 +402,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <button id="btn-goto-desktop-edit" style="width:100%;padding:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">桌面图标编辑</button>
   </div>
   `;
-
       //4、开启群聊
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -417,7 +412,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：开启群聊会话功能，支持多角色同时对话。</div>
   </div>
   `;
-
       //5、联系人跨桌面查岗
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -428,7 +422,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：不同联系人桌面之间可以互相发起查岗询问。</div>
   </div>
   `;
-
       //6、联系人跨桌面打电话
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -439,7 +432,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：允许跨桌面发起模拟语音通话。</div>
   </div>
   `;
-
       //7、跨桌面查岗频率
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -453,7 +445,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);margin-top:6px;line-height:1.4;">功能说明：控制自动触发跨桌面查岗消息的间隔频率。</div>
   </div>
   `;
-
       //8、夜间免打扰模式
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -464,7 +455,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：开启后 22:00–7:00 自动抑制各类主动消息推送。</div>
   </div>
   `;
-
       //9、打开时先进入此间
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -475,7 +465,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：每次打开先看此间，返回后再选本次进入哪个桌面。</div>
   </div>
   `;
-
       //10、打开时显示联系人列表
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -486,7 +475,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：每次打开软件先列出全部联系人，点一个进入其桌面。</div>
   </div>
   `;
-
       //11、默认进入的桌面
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -497,7 +485,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     </select>
   </div>
   `;
-
       //12、深色模式
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -508,7 +495,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：切换应用深浅色外观主题。</div>
   </div>
   `;
-
       //13、手机桌面美化
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
@@ -519,7 +505,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">功能说明：开启移动端桌面布局美化优化。</div>
   </div>
   `;
-
       //危险操作块
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px">
@@ -623,7 +608,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
       wrap.innerHTML += html;
     }
     this.rootEl.appendChild(wrap);
-
     // ========== 原有全部事件绑定（原样保留） ==========
     const backBtn = document.getElementById('back-home');
     if (backBtn) {
@@ -681,7 +665,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
         }
       };
     }
-
           // ===计算本地存储占用，更新备份大小提示===
     setTimeout(()=>{
       const sizeTipEl = document.getElementById("backup‑size‑tip");
@@ -696,7 +679,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
       const estFullMb = (totalChar / 1024 / 1024).toFixed(2);
       const estNoMusicMb = (estFullMb*0.98).toFixed(2);
       const estOnlyChatMb = (estFullMb*0.85).toFixed(2);
-      sizeTipEl.innerHTML = `本机数据约 ${localMb} MB（占配额 0.1%）；预估文件：完整 ${estFullMb} MB、不含音乐 ${estNoMusicMb} MB、仅聊天记录 ${estOnlyChatMb} MB、只备份文字更小。<br/>⚠ 口径说明：本机数据按存储占用算（1字符2字节），文件按实际字节算（图片/语音base64约1字符1字节，汉字3字节）。附件多时文件约为本机数据一半，中文文字多时两者接近、文件甚至更大。`;
+      sizeTipEl.innerHTML = `本机数据约 ${localMb} MB（占配额 0.1%）；预估文件：完整 ${estFullMb} MB、不含音乐 ${estNoMusicMb} MB、仅聊天记录 ${estOnlyChatMb} MB、只备份文字更小。<br />⚠ 口径说明：本机数据按存储占用算（1字符2字节），文件按实际字节算（图片/语音base64约1字符1字节，汉字3字节）。附件多时文件约为本机数据一半，中文文字多时两者接近、文件甚至更大。`;
     },0);
     const gotoContactBtn = document.getElementById('btn-goto-contact-list');
     if (gotoContactBtn) {
@@ -737,7 +720,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
         }
       }
     }
-
     const addContactBtn = document.getElementById('btn-add-contact');
     if (addContactBtn) {
       addContactBtn.onclick = () => {
@@ -784,7 +766,6 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
         this.render();
       }
     })
-
     //==== 新增设置项事件绑定（放在所有原有事件之后） ====
     const appSet = this.getAppSettings();
     // 全屏开关
