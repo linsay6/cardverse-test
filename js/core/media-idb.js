@@ -31,7 +31,6 @@ async function initMediaDB() {
         req.onerror = e=> reject(e.target.error);
     })
 }
-
 /**
  * 保存File/Blob，返回唯一mediaId
  * @param {Blob|File} blob
