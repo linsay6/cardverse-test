@@ -1879,8 +1879,11 @@ export const CardEditorModule = {
     }
     this._migrateContactData();
     this.render();
-    EventBus.on("themeChange", () => this.render());
-    EventBus.on("my-audit-data-updated", () => this.render());
+        EventBus.on("themeChange", () => this.render());
+    EventBus.on("my-audit-data-updated", () => {
+      // 数据已经在audit模块完成保存，直接重渲染当前编辑器UI
+      this.render();
+    });
 
     // 1. 尝试监听全局常见的联系人切换事件，确保切换时页面自动刷新
     const contactEvents = ["contactChange", "contact-change", "activeSessionChange", "active-session-change", "sessionChange", "session-change", "switchContact", "switch-contact"];
