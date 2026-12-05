@@ -1,13 +1,3 @@
-/**
- * js/core/media-idb.js
- * 独立媒体存储：专门存放图片Blob，规避大量base64存入KV对象造成鸿蒙IDB落盘失败、刷新丢失
- * 【重要】contactList / contact对象只保存 mediaId 字符串，不存大体积base64
- * 零外部依赖，浏览器原生IndexedDB，ESM模块
- *
- * 更新说明：
- * 1. 原有全部API完全保留，不做修改，保证和audit‑panel、audit.js兼容
- * 2. 新增 revokeAllObjectUrls 工具函数，用于批量释放页面临时 objectURL，解决内存泄漏
- */
 let dbInstance = null;
 const DB_NAME = "cardverseMediaDB";
 const DB_VERSION = 1;
