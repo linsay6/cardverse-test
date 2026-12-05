@@ -103,12 +103,12 @@ export function blobToObjectUrl(blob){
 }
 
 /**
- * 【新增工具】批量释放DOM上dataset.objUrl保存的ObjectURL，防止内存泄漏
+ * 【新增工具】批量释放DOM上data‑obj‑url保存的ObjectURL，防止内存泄漏
  * 配合 audit‑panel.js 使用：每次渲染字卡库之前调用，销毁上一轮的媒体临时url
- * 会查找页面上所有带有 dataset.objUrl 的 img / audio 元素，执行 revokeObjectURL，并清空属性
+ * 使用方式：DOM元素挂载 el.dataset.objUrl = blobUrl；属性名为 data‑obj‑url
  */
 export function revokeAllObjectUrls() {
-    const elements = document.querySelectorAll('img[dataset\\.objUrl], audio[dataset\\.objUrl]');
+    const elements = document.querySelectorAll('img[data-obj-url], audio[data-obj-url]');
     elements.forEach(el => {
         const url = el.dataset.objUrl;
         if (url && url.startsWith('blob:')) {
