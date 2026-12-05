@@ -1,6 +1,34 @@
 import { EventBus } from './core/context.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
+import { saveMediaBlob, getMediaBlob, blobToObjectUrl, removeMedia, dataUrlToBlob } from './core/media-idb.js';
+
+// 判断引用是否为独立媒体库的 mediaId
+function _isMediaId(ref) {
+  return typeof ref === "string" && ref.startsWith("m_");
+}
+// 把 mediaId 解析成可直接给 img.src / audio.src 使用的地址；老 dataURL 原样返回
+async function _resolveMediaUrl(ref) {
+  if (!ref) return "";
+  if (_isMediaId(ref)) {
+    const blob = await getMediaBlob(ref);
+    if (blob) return blobToObjectUrl(blob);
+    return "";
+  }
+  return ref;
+}
+// 导入老备份时，若 content 仍是 base64 dataURL，自动转存独立媒体库并返回 mediaId；其余原样返回
+async function _importResolveContent(content) {
+  if (typeof content === "string" && content.startsWith("data:")) {
+    try {
+      const blob = dataUrlToBlob(content);
+      return await saveMediaBlob(blob);
+    } catch (e) {
+      return content;
+    }
+  }
+  return content;
+}
 const SVG_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 const SVG_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path><path d="m15 6 4 4"></path></svg>`;
 const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
@@ -153,7 +181,7 @@ export const CardEditorModule = {
   _cardMatchParts(card) {
     const nameText = this._searchQnorm(card.displayName || card.title || "");
     const rawContent = String(card.content || "");
-    const isMediaData = card.mediaType && ["sticker", "image", "voice"].includes(card.mediaType) && rawContent.startsWith("data:");
+    const isMediaData = card.mediaType && ["sticker", "image", "voice"].includes(card.mediaType) && (rawContent.startsWith("data:") || _isMediaId(rawContent));
     const contentText = isMediaData ? "" : this._searchQnorm(rawContent);
     const displayText = card.displayName || card.title || (isMediaData ? "" : rawContent) || "";
     return { nameText, contentText, matchText: (nameText + " " + contentText).trim(), displayText };
@@ -397,10 +425,11 @@ export const CardEditorModule = {
       let sgContactFiltered = null;
       if (sgContactOriginal) {
         const contactInnerMap = contactId ? this._ensureContactInnerMap(sgContactOriginal, contactId) : (sgContactOriginal.innerMap || []);
-        sgContactFiltered = {
+                sgContactFiltered = {
           subgroupId: sgContactOriginal.subgroupId,
           name: sgContactOriginal.name,
           innerMap: JSON.parse(JSON.stringify(contactInnerMap)),
+          innerMapByContact: sgContactOriginal.innerMapByContact ? JSON.parse(JSON.stringify(sgContactOriginal.innerMapByContact)) : null,
           list: Array.isArray(sgContactOriginal.list) ? JSON.parse(JSON.stringify(sgContactOriginal.list.filter(c => c.contactId === contactId))) : []
         };
       }
@@ -625,6 +654,14 @@ export const CardEditorModule = {
           else if (importData.privateChat.list) {
             localSg.list = processCardList(localSg.list || [], importData.privateChat.list ?? [], importMode, contactId);
           }
+        }
+      }
+            // 导入恢复全量联系人 innerMapByContact
+      if(importData.privateChat?.innerMapByContact){
+        const localSg = getSg("custom-contact");
+        if(localSg && contactId){
+          if(!localSg.innerMapByContact) localSg.innerMapByContact = {};
+          Object.assign(localSg.innerMapByContact, JSON.parse(JSON.stringify(importData.privateChat.innerMapByContact)));
         }
       }
       // 互动功能公用
@@ -1196,15 +1233,12 @@ export const CardEditorModule = {
                 }
                 if(nameList.length === 0) return;
                 for(const item of nameList){
-                    const base64 = await new Promise((res)=>{
-                        const reader = new FileReader();
-                        reader.onload = e=>res(e.target.result);
-                        reader.readAsDataURL(item.file);
-                    });
+                    // 音频直接存原始 Blob 到独立媒体库，卡片只保存 mediaId，不再写 base64
+                    const mediaId = await saveMediaBlob(item.file);
                     const newCard = {
                         id: Date.now()+Math.floor(Math.random()*1000),
                         title: item.showName.slice(0,12),
-                        content: base64,
+                        content: mediaId,
                         side:"bot",
                         isDisabled:false,
                         mediaType:"voice",
@@ -1219,15 +1253,12 @@ export const CardEditorModule = {
                 this.render();
             }else{
                 for(const f of fileList){
-                    const base64 = await new Promise((res)=>{
-                        const reader = new FileReader();
-                        reader.onload = e=>res(e.target.result);
-                        reader.readAsDataURL(f);
-                    });
+                    // 图片直接存 Blob 到独立媒体库，卡片只保存 mediaId，不再写 base64
+                    const mediaId = await saveMediaBlob(f);
                     const newCard = {
                         id: Date.now()+Math.floor(Math.random()*1000),
                         title: f.name.slice(0,12),
-                        content: base64,
+                        content: mediaId,
                         side:"bot",
                         isDisabled:false,
                         mediaType: tabId
@@ -1359,20 +1390,23 @@ export const CardEditorModule = {
             if(!targetCat) return Toast.show("未选中目标分类");
             if(Array.isArray(importData) && importData.length>0 && importData[0].content){
               let addCount = 0;
-              importData.forEach(item=>{
+              for(const item of importData){
                 if(item.content){
+                  const resolvedContent = await _importResolveContent(item.content);
                   const newCard = {
                     id: Date.now()+Math.random()*1000,
-                    title: item.title??item.content.slice(0,10),
-                    content: item.content,
+                    title: item.title??resolvedContent.slice(0,10),
+                    content: resolvedContent,
                     side: item.side??"bot",
-                    isDisabled: !!item.isDisabled
+                    isDisabled: !!item.isDisabled,
+                    mediaType: item.mediaType || "text",
+                    displayName: item.displayName || ""
                   };
                   if (contactId) newCard.contactId = contactId;
                   targetCat.cards.push(newCard);
                   addCount++;
                 }
-              });
+              }
               M.saveToStorage();
               Toast.show(`导入成功，追加${addCount}张字卡`);
               this.render();
@@ -1380,8 +1414,8 @@ export const CardEditorModule = {
             else if(Array.isArray(importData) && importData.length>0 && importData[0].cards){
               let catAdd = 0;
               let cardAdd = 0;
-              importData.forEach(importCat=>{
-                if(!importCat.name || !Array.isArray(importCat.cards)) return;
+              for(const importCat of importData){
+                if(!importCat.name || !Array.isArray(importCat.cards)) continue;
                 let existCat = cats.find(c=>c.name === importCat.name);
                 if(!existCat){
                   existCat = {
@@ -1394,21 +1428,24 @@ export const CardEditorModule = {
                   cats.push(existCat);
                   catAdd++;
                 }
-                importCat.cards.forEach(card=>{
+                for(const card of importCat.cards){
                   if(card.content){
+                    const resolvedContent = await _importResolveContent(card.content);
                     const newCard = {
                       id: Date.now()+Math.random()*1000,
-                      title: card.title??card.content.slice(0,10),
-                      content: card.content,
+                      title: card.title??resolvedContent.slice(0,10),
+                      content: resolvedContent,
                       side: card.side??"bot",
-                      isDisabled:!!card.isDisabled
+                      isDisabled:!!card.isDisabled,
+                      mediaType: card.mediaType || "text",
+                      displayName: card.displayName || ""
                     };
                     if (contactId) newCard.contactId = contactId;
                     existCat.cards.push(newCard);
                     cardAdd++;
                   }
-                });
-              });
+                }
+              }
               M.saveToStorage();
               Toast.show(`导入完成：新增${catAdd}个分组，追加${cardAdd}张字卡`);
               this.render();
@@ -1574,18 +1611,27 @@ export const CardEditorModule = {
               const name = card.displayName || card.title || "";
               text.innerHTML = `
               <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;" class="sticker-card-rename" data-card-id="${card.id}">
-                <img src="${card.content}" style="width:80px;height:80px;object-fit:contain;border-radius:6px;" alt="表情包">
+                <img class="card-media-img" style="width:80px;height:80px;object-fit:contain;border-radius:6px;" alt="表情包">
                 <div style="font-size:11px;color:var(--color-text-2);max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
               </div>
               `;
+              // mediaId 异步解析；老 dataURL 兼容
+              const stickerImg = text.querySelector(".card-media-img");
+              if (stickerImg) {
+                _resolveMediaUrl(card.content).then(url => { if (url) stickerImg.src = url; });
+              }
            }else if(card.mediaType === "image"){
               const name = card.displayName || card.title || "";
               text.innerHTML = `
               <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;" class="image-card-rename" data-card-id="${card.id}">
-                <img src="${card.content}" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:6px;" alt="图片">
+                <img class="card-media-img" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:6px;" alt="图片">
                 <div style="font-size:11px;color:var(--color-text-2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
               </div>
               `;
+              const imageImg = text.querySelector(".card-media-img");
+              if (imageImg) {
+                _resolveMediaUrl(card.content).then(url => { if (url) imageImg.src = url; });
+              }
               }else if(card.mediaType === "voice"){
               const name = card.displayName || card.title || "";
               text.innerHTML = `
@@ -1594,9 +1640,13 @@ export const CardEditorModule = {
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
                 </div>
                 <div style="flex:1;min-width:0;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</div>
-                <audio controls preload="metadata" src="${card.content}" style="width:130px;height:32px;flex-shrink:0;" class="voice-audio-tag">
+                <audio controls preload="metadata" style="width:130px;height:32px;flex-shrink:0;" class="voice-audio-tag">
               </div>
               `;
+              const audioDom = text.querySelector(".voice-audio-tag");
+              if (audioDom) {
+                _resolveMediaUrl(card.content).then(url => { if (url) audioDom.src = url; });
+              }
             }
               // 操作按钮组
               const ops = document.createElement("div");
@@ -1607,7 +1657,10 @@ export const CardEditorModule = {
               toggleDisableBtn.style.cssText = "padding:4px 6px;display:flex;align-items:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (card.isDisabled ? "color:#999;" : "color:var(--color-main);");
               toggleDisableBtn.onclick = () => { card.isDisabled = !card.isDisabled; M.saveToStorage(); this.render(); };
               const delBtnCard = document.createElement("button"); delBtnCard.innerHTML = SVG_TRASH; delBtnCard.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;cursor:pointer;display:flex;align-items:center;";
-              delBtnCard.onclick = () => { if(confirm("确定删除这张字卡？")) { cat.cards = cat.cards.filter(c => c.id !== card.id); this._innerSelectedCards.delete(card.id); M.saveToStorage(); this.render(); } };
+              delBtnCard.onclick = async () => { if(confirm("确定删除这张字卡？")) {
+                // 同步清理独立媒体库中的图片/语音 Blob（仅 mediaId）
+                if (_isMediaId(card.content)) await removeMedia(card.content);
+                cat.cards = cat.cards.filter(c => c.id !== card.id); this._innerSelectedCards.delete(card.id); M.saveToStorage(); this.render(); } };
               ops.appendChild(sendBtn);
               if(!["voice","sticker","image"].includes(tabId)){
                   const editBtn = document.createElement("button");
@@ -1840,7 +1893,9 @@ export const CardEditorModule = {
     const M = window.AuditCardModule;
     if (!M || !M.cardGroups || !M.cardGroups.custom) return;
     const sg = M.cardGroups.custom.subgroups.find(s => s.subgroupId === "custom-contact");
-    if (!sg || sg.innerMapByContact) return;
+     if (!sg) return;
+    // 已有完整 innerMapByContact 则跳过，不覆盖数据
+    if(sg.innerMapByContact && Object.keys(sg.innerMapByContact).length>0) return;
     
     const old = sg.innerMap || [];
     const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
@@ -1879,11 +1934,8 @@ export const CardEditorModule = {
     }
     this._migrateContactData();
     this.render();
-        EventBus.on("themeChange", () => this.render());
-    EventBus.on("my-audit-data-updated", () => {
-      // 数据已经在audit模块完成保存，直接重渲染当前编辑器UI
-      this.render();
-    });
+    EventBus.on("themeChange", () => this.render());
+    EventBus.on("my-audit-data-updated", () => this.render());
 
     // 1. 尝试监听全局常见的联系人切换事件，确保切换时页面自动刷新
     const contactEvents = ["contactChange", "contact-change", "activeSessionChange", "active-session-change", "sessionChange", "session-change", "switchContact", "switch-contact"];
@@ -1898,8 +1950,10 @@ export const CardEditorModule = {
     setInterval(() => {
       if (document.hidden) return; // 页面在后台时不处理，节省性能
       const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-      if (currentCid !== lastCid) {
+            if (currentCid !== lastCid) {
         lastCid = currentCid;
+        // 切换联系人时校验恢复专属字卡结构
+        this._migrateContactData();
         // 只有在外层列表时才自动重绘，防止覆盖用户正在内部二级页面编辑的输入框内容
         if (!this.inSubgroupDetail) {
           this.render();
@@ -2115,7 +2169,7 @@ moveWrap.appendChild(moveBtn);
 const batchDelCardsBtn = document.createElement("button");
 batchDelCardsBtn.innerHTML = SVG_BATCH_DELETE + " 批量删除";
 batchDelCardsBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
-batchDelCardsBtn.onclick = ()=>{
+batchDelCardsBtn.onclick = async ()=>{
   const selArr = Array.from(this._selectedCards);
   if(!selArr.length){
     Toast.show("请先勾选需要删除的字卡");
@@ -2126,12 +2180,13 @@ batchDelCardsBtn.onclick = ()=>{
   }
   const M = window.AuditCardModule;
   const allCards = M.getAllAuditCards();
-  selArr.forEach(cardId=>{
+  for(const cardId of selArr){
     const info = allCards.find(x=>x.id===cardId);
     if(info){
+      if(_isMediaId(info.content)) await removeMedia(info.content);
       M.deleteCard(info.categoryId, info.id);
     }
-  });
+  }
   this._selectedCards.clear();
   Toast.show(`已批量删除 ${selArr.length} 张字卡`);
   this.render();
@@ -2282,9 +2337,12 @@ let extraGroupBadge = "";
 if(groupDisabled && !card.isDisabled){
   extraGroupBadge = `<span style="font-size:10px;padding:1px 4px;border-radius:4px;background:#ff9500;color:#fff;margin-left:4px;white-space:nowrap;">分组禁用</span>`;
 }
+// 媒体卡 content 存的是 mediaId，列表展示用名称，避免把 ID 文字露出
+const _isMediaCard = card.mediaType && ["sticker","image","voice"].includes(card.mediaType);
+const _displayText = _isMediaCard ? (card.displayName || card.title || "媒体卡") : (card.content || "");
 textwrap.innerHTML = `
   <div style="font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}">
-    ${card.content}
+    ${_displayText}
   </div>
   <div style="text-align:right;margin-top:3px;">
     ${badgeHtml}${extraGroupBadge}
@@ -2302,6 +2360,7 @@ textwrap.innerHTML = `
                 editBtn.innerHTML = SVG_PENCIL;
                 editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
                 editBtn.onclick = () => {
+                  if (_isMediaCard) { Toast.show("媒体卡只能重命名，不能编辑媒体内容"); return; }
                   const newText = prompt("编辑字卡内容：", card.content);
                   if (newText && newText.trim()) {
                     M.updateCard(cat.id, card.id, { content: newText.trim() });
@@ -2322,8 +2381,9 @@ textwrap.innerHTML = `
                 const delBtnCard = document.createElement("button");
                 delBtnCard.innerHTML = SVG_TRASH;
                 delBtnCard.style.cssText = "padding:3px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
-                delBtnCard.onclick = () => {
+                delBtnCard.onclick = async () => {
                   if(!confirm("确定删除这张字卡？")) return;
+                  if (_isMediaId(card.content)) await removeMedia(card.content);
                   M.deleteCard(cat.id, card.id);
                   this.render();
                 };
@@ -2522,9 +2582,11 @@ if(this.activeTab === "custom"){
               const cardDisabled = !!card.isDisabled;
               cardToggleBtn = `<button data-card-toggle="${card.id}" style="padding:3px 6px;font-size:12px;border:none;border-radius:4px;background:${cardDisabled ? "#ff9500":"var(--color-main)"};color:#fff">${cardDisabled?"启用":"禁用"}</button>`;
             }
+            const _isMediaCard = card.mediaType && ["sticker","image","voice"].includes(card.mediaType);
+            const _displayText = _isMediaCard ? (card.displayName || card.title || "媒体卡") : (card.content || "");
             item.innerHTML = `
               <div style="font-weight:bold;color:var(--color-main)">${card.title||"无标题"}</div>
-              <div style="font-size:13px;color:var(--color-text-2);margin:4px 0;white-space:pre-wrap">${card.content}</div>
+              <div style="font-size:13px;color:var(--color-text-2);margin:4px 0;white-space:pre-wrap">${_displayText}</div>
               <div style="display:flex;gap:6px;margin-top:6px">
                 <button data-send-id="${card.id}" style="padding:3px 6px;font-size:12px;background:var(--color-main);color:#fff;border:none;border-radius:4px">发送</button>
                 ${cardToggleBtn}
@@ -2626,8 +2688,10 @@ if(this.activeTab === "custom"){
         }
       })
       wrap.querySelectorAll('[data-del-id]').forEach(btn=>{
-        btn.onclick = (e)=>{
+        btn.onclick = async (e)=>{
           const cid = Number(e.target.dataset.delId);
+          const found = sgCardList.find(x=>x.id === cid);
+          if(found && _isMediaId(found.content)) await removeMedia(found.content);
           M.deleteCardFromSubgroup(this.activeTab, this.activeSubTab, cid);
           Toast.show("已删除");
           this.render();
