@@ -1426,7 +1426,7 @@ btnWrap.appendChild(delBtn);
     const singleAddInput = document.createElement("input");
     singleAddInput.placeholder = "单个新分组名称";
     singleAddInput.style.cssText = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
-        // 生成绝对不重复的随机 ID
+       // 生成绝对不重复的随机 ID
     const generateUniqueId = () => "cat_" + Date.now() + "_" + Math.random().toString(36).substr(2, 6);
 
     const batchAddBtn = document.createElement("button");
@@ -1436,21 +1436,26 @@ btnWrap.appendChild(delBtn);
       const lines = batchTextarea.value.split(/\r?\n/).map(s=>s.trim()).filter(s=>!!s);
       if(lines.length ===0) return Toast.show("请输入分组名称，每行一个");
       let succCount =0;
-      const catsNow = M.getAuditCategories();
       lines.forEach(name=>{
-        const exists = catsNow.some(cat=>cat.name === name);
-        if(!exists){
-          catsNow.push({
-            id: generateUniqueId(),
-            name: name,
-            expanded: true,
-            isDisabled: false,
-            cards: []
-          });
+        if(!M.getAuditCategories().some(cat=>cat.name === name)){
+          M.addCategory(name); // 恢复调用底层接口，确保底层数据被正常创建和持久化
           succCount++;
         }
       });
-      if(succCount > 0) M.saveToStorage();
+      
+      // 【修复】：添加后立刻检查最新增加的分类，替换掉底层可能生成的重复 ID
+      if (succCount > 0) {
+        const catsNow = M.getAuditCategories();
+        let checkCount = 0;
+        for (let i = catsNow.length - 1; i >= 0 && checkCount < succCount; i--) {
+          if (catsNow[i]) {
+            catsNow[i].id = generateUniqueId();
+            checkCount++;
+          }
+        }
+        M.saveToStorage();
+      }
+      
       Toast.show(`解析完成，成功新增${succCount}个（已存在的自动跳过）`);
       batchTextarea.value = "";
       renderGroupList(searchInput.value);
@@ -1463,17 +1468,17 @@ btnWrap.appendChild(delBtn);
     singleAddBtn.onclick = ()=>{
       const name = singleAddInput.value.trim();
       if(!name) return Toast.show("请输入分组名称");
-      const catsNow = M.getAuditCategories();
-      if(catsNow.some(cat=>cat.name === name)) return Toast.show("分组名称已存在");
+      if(M.getAuditCategories().some(cat=>cat.name === name)) return Toast.show("分组名称已存在");
       
-      catsNow.push({
-        id: generateUniqueId(),
-        name: name,
-        expanded: true,
-        isDisabled: false,
-        cards: []
-      });
-      M.saveToStorage();
+      M.addCategory(name); // 恢复调用底层接口
+      
+      // 【修复】：替换掉底层刚才生成的重复 ID
+      const catsNow = M.getAuditCategories();
+      const newCat = catsNow[catsNow.length - 1];
+      if (newCat && newCat.name === name) {
+        newCat.id = generateUniqueId();
+        M.saveToStorage();
+      }
       
       singleAddInput.value = "";
       renderGroupList(searchInput.value);
