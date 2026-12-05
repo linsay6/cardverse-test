@@ -1295,8 +1295,9 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
           return;
         }
         if(cat.cards.length >0){
-          mask.remove();
-          self.showTransferModal(cat, catsAll, body, ()=>{
+                   mask.remove();
+          // 修复：第三个参数body传null，不再传递已销毁弹窗的局部dom引用
+          self.showTransferModal(cat, catsAll, null, ()=>{
             renderGroupList(searchInput.value);
             if (self.panelEl) self.render(self.panelEl.firstElementChild);
           });
@@ -1456,7 +1457,7 @@ btnWrap.appendChild(delBtn);
     mask.onclick = (e) => { if (e.target === mask) mask.remove(); };
   },
   // 删除分类转移模态框
-  showTransferModal(cat, categories, body, onSuccessCallback) {
+   showTransferModal(cat, categories, /*body*/_unusedBody, onSuccessCallback) {
     const mask = document.createElement("div");
     mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100001;";
     const modal = document.createElement("div");
@@ -1484,7 +1485,7 @@ btnWrap.appendChild(delBtn);
     const confirmBtn = document.createElement("button");
     confirmBtn.textContent = "确认转移并删除";
     confirmBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:13px;cursor:pointer;";
-    confirmBtn.onclick = () => {
+        confirmBtn.onclick = () => {
       const targetCatId = sel.value;
       if (!targetCatId) return;
     
@@ -1492,7 +1493,10 @@ btnWrap.appendChild(delBtn);
       Toast.show("分类已删除，字卡已转移");
       mask.remove();
       if (typeof onSuccessCallback === "function") onSuccessCallback();
-      this.renderCardLib(body);
+      // 修复：不要依赖传入body（批量删除分组弹窗场景body已经销毁），使用主面板根节点渲染
+      if(this.panelEl && this.panelEl.firstElementChild){
+        this.render(this.panelEl.firstElementChild);
+      }
     };
     btnRow.appendChild(cancelBtn);
     btnRow.appendChild(confirmBtn);
