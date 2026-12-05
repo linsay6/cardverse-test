@@ -741,11 +741,23 @@ const AuditPanelModule = {
   },
 
   // ========== Tab3 字卡库【已改造媒体卡片DOM异步渲染】 ==========
-  renderCardLib(body) {
+   renderCardLib(body) {
     // 释放上一轮渲染遗留的 blob objectURL，避免内存泄漏
     revokeAllObjectUrls();
     const M = AuditCardModule;
     const categories = M.getAuditCategories();
+    
+    // 【新增补丁】：自动修复历史遗留的重复分组 ID，避免无法删除或者移动错乱
+    let hasDuplicateIds = false;
+    const seenIds = new Set();
+    categories.forEach(c => {
+      if(seenIds.has(c.id) || !c.id) {
+        c.id = "cat_" + Date.now() + "_" + Math.random().toString(36).substr(2, 6);
+        hasDuplicateIds = true;
+      }
+      seenIds.add(c.id);
+    });
+    if (hasDuplicateIds) M.saveToStorage();
     const kw = this._cardSearch || "";
     const selectedCards = this._selectedCards || new Set();
 
@@ -1414,6 +1426,9 @@ btnWrap.appendChild(delBtn);
     const singleAddInput = document.createElement("input");
     singleAddInput.placeholder = "单个新分组名称";
     singleAddInput.style.cssText = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
+       // 生成绝对不重复的随机 ID
+    const generateUniqueId = () => "cat_" + Date.now() + "_" + Math.random().toString(36).substr(2, 6);
+
     const batchAddBtn = document.createElement("button");
     batchAddBtn.textContent = "批量解析新增";
     batchAddBtn.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
@@ -1422,17 +1437,31 @@ btnWrap.appendChild(delBtn);
       if(lines.length ===0) return Toast.show("请输入分组名称，每行一个");
       let succCount =0;
       lines.forEach(name=>{
-        const exists = M.getAuditCategories().some(cat=>cat.name === name);
-        if(!exists){
-          M.addCategory(name);
+        if(!M.getAuditCategories().some(cat=>cat.name === name)){
+          M.addCategory(name); // 恢复调用底层接口，确保底层数据被正常创建和持久化
           succCount++;
         }
       });
+      
+      // 【修复】：添加后立刻检查最新增加的分类，替换掉底层可能生成的重复 ID
+      if (succCount > 0) {
+        const catsNow = M.getAuditCategories();
+        let checkCount = 0;
+        for (let i = catsNow.length - 1; i >= 0 && checkCount < succCount; i--) {
+          if (catsNow[i]) {
+            catsNow[i].id = generateUniqueId();
+            checkCount++;
+          }
+        }
+        M.saveToStorage();
+      }
+      
       Toast.show(`解析完成，成功新增${succCount}个（已存在的自动跳过）`);
       batchTextarea.value = "";
       renderGroupList(searchInput.value);
       if (self.panelEl) self.render(self.panelEl.firstElementChild);
     };
+    
     const singleAddBtn = document.createElement("button");
     singleAddBtn.textContent = "单个新增";
     singleAddBtn.style.cssText = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
@@ -1440,7 +1469,17 @@ btnWrap.appendChild(delBtn);
       const name = singleAddInput.value.trim();
       if(!name) return Toast.show("请输入分组名称");
       if(M.getAuditCategories().some(cat=>cat.name === name)) return Toast.show("分组名称已存在");
-      M.addCategory(name);
+      
+      M.addCategory(name); // 恢复调用底层接口
+      
+      // 【修复】：替换掉底层刚才生成的重复 ID
+      const catsNow = M.getAuditCategories();
+      const newCat = catsNow[catsNow.length - 1];
+      if (newCat && newCat.name === name) {
+        newCat.id = generateUniqueId();
+        M.saveToStorage();
+      }
+      
       singleAddInput.value = "";
       renderGroupList(searchInput.value);
       if (self.panelEl) self.render(self.panelEl.firstElementChild);
