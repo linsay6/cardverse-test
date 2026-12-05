@@ -2,6 +2,33 @@ import { ThemeManager } from './core/css-theme.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 import { EventBus } from './core/context.js';
+import { getMediaBlob, saveMediaBlob } from './core/media-idb.js';
+
+/**
+ * blob转base64 工具函数（导出用）
+ */
+async function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = reject;
+    reader.readAsDataURL(blob);
+  });
+}
+/**
+ * base64转blob 工具函数（导入用）
+ */
+async function base64ToBlob(base64Str) {
+  const arr = base64Str.split(',');
+  const mime = arr[0].match(/:(.*?);/)[1];
+  const bstr = atob(arr[1]);
+  let n = bstr.length;
+  const u8arr = new Uint8Array(n);
+  while(n--){
+    u8arr[n] = bstr.charCodeAt(n);
+  }
+  return new Blob([u8arr], { type:mime });
+}
 
 export const SettingModule = {
   rootEl: null,
@@ -145,12 +172,37 @@ export const SettingModule = {
         }
       }
 
-      // ✅【重要】full / noMusic模式额外追加所有聊天会话（因为chat‑contact‑*是动态key，不在backupKeys静态列表）
+            // ✅【重要】full / noMusic模式额外追加所有聊天会话（因为chat‑contact‑*是动态key，不在backupKeys静态列表）
       if(exportMode === "full" || exportMode === "noMusic"){
         backupData._chatContactRecords = {};
         for(const rawKey of Object.keys(localStorage)){
           if(rawKey.startsWith("chat-contact-")){
             backupData._chatContactRecords[rawKey] = Store.get(rawKey,null);
+          }
+        }
+
+        // -----【新增：导出桌面自定义图标mediaId→base64映射】-----
+        backupData._desktopIconMediaMap = {};
+        const desktopLayout = backupData["desktop-layout"];
+        if(desktopLayout && Array.isArray(desktopLayout.pages)){
+          for(const page of desktopLayout.pages){
+            if(!Array.isArray(page.cards)) continue;
+            for(const card of page.cards){
+              const iconVal = card.customIcon;
+              if(!iconVal) continue;
+              // 只处理 m_ 开头mediaId；已是data:image的老base64跳过
+              if(iconVal.startsWith("m_")){
+                try{
+                  const blob = await getMediaBlob(iconVal);
+                  if(blob){
+                    const b64 = await blobToBase64(blob);
+                    backupData._desktopIconMediaMap[iconVal] = b64;
+                  }
+                }catch(e){
+                  console.warn("导出读取桌面图标失败，跳过该图标", iconVal, e);
+                }
+              }
+            }
           }
         }
       }
@@ -232,10 +284,42 @@ export const SettingModule = {
             }
             // 其余所有key：字卡、设置、审核配置全部跳过，不覆盖本机
           }
-        }else{
+             }else{
           // full完整备份模式：全部key覆盖写入，包含 _chatContactRecords 拆解开写回聊天记录
+          // -----【新增：导入桌面图标映射：把 _desktopIconMediaMap 里base64恢复进media‑idb，更新desktop‑layout中的customIcon】-----
+          if(data._desktopIconMediaMap && data["desktop‑layout"]){
+            const desktopLayout = data["desktop‑layout"];
+            const mediaMap = data._desktopIconMediaMap;
+            // 遍历映射表，base64→blob→存入media‑idb，得到新mediaId
+            const idRemap = {};
+            for(const oldMediaId of Object.keys(mediaMap)){
+              try{
+                const b64Str = mediaMap[oldMediaId];
+                const blob = await base64ToBlob(b64Str);
+                const newMid = await saveMediaBlob(blob);
+                idRemap[oldMediaId] = newMid;
+              }catch(e){
+                console.warn("导入恢复桌面图标失败，跳过", oldMediaId, e);
+              }
+            }
+            // 替换desktop‑layout里面卡片的customIcon为新mediaId
+            if(desktopLayout && Array.isArray(desktopLayout.pages)){
+              for(const page of desktopLayout.pages){
+                if(!Array.isArray(page.cards)) continue;
+                for(const card of page.cards){
+                  const iconVal = card.customIcon;
+                  if(iconVal && idRemap[iconVal]){
+                    card.customIcon = idRemap[iconVal];
+                  }
+                }
+              }
+            }
+          }
+
           for (const k of keys) {
             if (k === '_backupMeta') continue;
+            // 映射表本身不需要存入Storage，只做内存转换
+            if(k === "_desktopIconMediaMap") continue;
             if(k === "_chatContactRecords" && data._chatContactRecords){
               const chatRec = data._chatContactRecords;
               for(const chatKey of Object.keys(chatRec)){
@@ -381,10 +465,10 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">数据导入 / 导出</div>
     <div id="backup‑size‑tip" style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">正在计算存储占用...</div>
     <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
-📤导出选项说明：<br/>
-• <b>完整备份</b>：全部数据（含音乐/图片/语音），文件最大，超过约120.0 MB时新设备可能导不回来。<br/>
-• <b>不含音乐</b>：跳过本地上传歌曲；其余全部保留。<br/>
-• <b>仅聊天记录</b>：只要聊天——各桌面联系人（含默认桌面）与群聊的记录，消息引用的图片语音一并带走；设置/字卡/朋友圈/音乐不进文件。
+📤导出选项说明：<br />
+• <b>完整备份</b>：全部数据（含音乐、桌面自定义图标图片、语音），文件最大，超过约120.0 MB时新设备可能导不回来。<br />
+• <b>不含音乐</b>：跳过本地上传歌曲；其余全部保留，桌面自定义图标图片会打包进备份。<br />
+• <b>仅聊天记录</b>：只要聊天——各桌面联系人（含默认桌面）与群聊的记录，消息引用的图片语音一并带走；设置/字卡/朋友圈/音乐、桌面图标不进文件。
     </div>
     <button id="btn-export-all" style="width:100%;padding:8px;margin-bottom:10px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">导出全部数据</button>
     <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
