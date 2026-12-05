@@ -693,7 +693,7 @@ font-weight:bold;z-index:10;white-space:nowrap;
       dot.onclick = () => this.switchPage(idx);
       indicator.appendChild(dot);
     });
-    if (this.isEditMode && this.config.pages.length > 1) {
+      if (this.isEditMode && this.config.pages.length > 1) {
       const delBtn = document.createElement('button');
       delBtn.className = 'page-control-btn';
       delBtn.innerText = '删本页';
@@ -701,6 +701,14 @@ font-weight:bold;z-index:10;white-space:nowrap;
       indicator.appendChild(delBtn);
     }
     if (this.isEditMode) {
+      // 【新增】+新增桌面页按钮
+      const addPageBtn = document.createElement('button');
+      addPageBtn.className = 'page-control-btn';
+      addPageBtn.innerText = '+新增桌面页';
+      addPageBtn.style.marginLeft = '6px';
+      addPageBtn.onclick = () => this.addNewPage();
+      indicator.appendChild(addPageBtn);
+
       const addCardBtn = document.createElement('button');
       addCardBtn.className = 'page-control-btn';
       addCardBtn.innerText = '+ 添加图标';
