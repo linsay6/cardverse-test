@@ -149,24 +149,26 @@ export async function cleanExpiredMedia(keepMs = 7*24*3600*1000){
     const store = tx.objectStore(STORE_MEDIA);
     const idx = store.index("createAt");
     const now = Date.now();
-    return new Promise(res=>{
-        const r = idx.openCursor();
-        r.onsuccess = (e)=>{
-            const cursor = e.target.result;
-            if(cursor){
-                if((now - cursor.value.createAt) > keepMs){
-                    cursor.delete();
-                }
-                cursor.continue();
-            }else{
-                res(true);
+    return new Promise(resolve => {
+        const cursorReq = idx.openCursor();
+        function step(cursor) {
+            if (!cursor) {
+                resolve(true);
+                return;
             }
+            if((now - cursor.value.createAt) > keepMs){
+                cursor.delete();
+            }
+            cursor.continue();
         }
-    })
+        cursorReq.onsuccess = e => step(e.target.result);
+        cursorReq.onerror = () => resolve(true);
+    });
 }
 
 /**
  * 【增强补丁】遍历全部媒体，返回 {mediaId:base64DataUrl}
+ * 修复：串行等待 FileReader 完成再 continue，避免事务提前结束
  */
 export async function exportAllMediaToBase64Map() {
   const db = await initMediaDB();
@@ -175,21 +177,25 @@ export async function exportAllMediaToBase64Map() {
     const store = tx.objectStore(STORE_MEDIA);
     const cursorReq = store.openCursor();
     const map = {};
-    cursorReq.onsuccess = (e) => {
-      const cursor = e.target.result;
-      if (cursor) {
-        const { mediaId, blob } = cursor.value;
-        const reader = new FileReader();
-        reader.onload = () => {
-          map[mediaId] = reader.result;
-          cursor.continue();
-        };
-        reader.onerror = () => cursor.continue();
-        reader.readAsDataURL(blob);
-      } else {
+
+    function next(cursor) {
+      if (!cursor) {
         resolve(map);
+        return;
       }
-    };
+      const { mediaId, blob } = cursor.value;
+      const reader = new FileReader();
+      reader.onload = () => {
+        map[mediaId] = reader.result;
+        cursor.continue();
+      };
+      reader.onerror = () => {
+        console.warn("单条媒体转base64失败，跳过", mediaId);
+        cursor.continue();
+      };
+      reader.readAsDataURL(blob);
+    }
+    cursorReq.onsuccess = (e) => next(e.target.result);
     cursorReq.onerror = () => reject(new Error("读取媒体库失败"));
   });
 }
@@ -216,3 +222,4 @@ export async function importMediaBase64Map(mediaMap) {
     }
   }
 }
+
