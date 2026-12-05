@@ -671,12 +671,21 @@ font-weight:bold;z-index:10;white-space:nowrap;
       dot.onclick = () => this.switchPage(idx);
       indicator.appendChild(dot);
     });
-    if (this.isEditMode && this.config.pages.length > 1) {
-      const delBtn = document.createElement('button');
-      delBtn.className = 'page-control-btn';
-      delBtn.innerText = '删本页';
-      delBtn.onclick = () => this.removeCurrentPage();
-      indicator.appendChild(delBtn);
+        if (this.isEditMode) {
+      const addPageBtn = document.createElement('button');
+      addPageBtn.className = 'page-control-btn';
+      addPageBtn.innerText = '+ 新增页面';
+      addPageBtn.style.marginLeft = '6px';
+      addPageBtn.onclick = () => this.addNewPage();
+      indicator.appendChild(addPageBtn);
+
+      if (this.config.pages.length > 1) {
+        const delBtn = document.createElement('button');
+        delBtn.className = 'page-control-btn';
+        delBtn.innerText = '删本页';
+        delBtn.onclick = () => this.removeCurrentPage();
+        indicator.appendChild(delBtn);
+      }
     }
   },
   bindCardEvents(wrapEl,cardEl,labelEl, cardData, pageIndex) {
