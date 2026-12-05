@@ -1,13 +1,14 @@
 import { Store } from './core/store.js';
 import { Toast } from './core/toast.js';
 import { EventBus } from './core/context.js';
+import { saveMediaBlob, getMediaBlob, blobToObjectUrl, removeMedia } from './core/media-idb.js';
 // ========== 内置图片裁剪工具 ==========
 function cropImageToSquare(file, maxSize = 256) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = (e) => {
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
         const minSide = Math.min(img.width, img.height);
         const sx = (img.width - minSide) / 2;
         const sy = (img.height - minSide) / 2;
@@ -18,7 +19,11 @@ function cropImageToSquare(file, maxSize = 256) {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = 'high';
         ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, maxSize, maxSize);
-        resolve(canvas.toDataURL('image/jpeg', 0.9));
+        canvas.toBlob(async (blob) => {
+          if (!blob) return reject(new Error("canvas toBlob失败"));
+          const mediaId = await saveMediaBlob(blob);
+          resolve(mediaId);
+        }, 'image/jpeg', 0.9);
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -587,13 +592,30 @@ export const DesktopModule = {
         wrapEl.style.top = `${cardData.y}px`;
         const cardEl = document.createElement('div');
         cardEl.className = 'desktop-card';
-        let iconHtml = '';
-        if(cardData.customIcon){
-          iconHtml = `<div class="card-icon"><img src="${cardData.customIcon}" alt=""></div>`;
-        }else{
-          iconHtml = `<div class="card-icon">${meta.defaultIcon}</div>`;
+                cardEl.innerHTML = '';
+        const iconWrap = document.createElement('div');
+        iconWrap.className = 'card-icon';
+
+        if (cardData.customIcon) {
+          const img = document.createElement('img');
+          img.alt = "自定义图标";
+          if (cardData.customIcon.startsWith("data:image/")) {
+            img.src = cardData.customIcon;
+          } else if (cardData.customIcon.startsWith("m_")) {
+            (async () => {
+              const blob = await getMediaBlob(cardData.customIcon);
+              if (blob) {
+                const objUrl = blobToObjectUrl(blob);
+                img.src = objUrl;
+                img.dataset.objUrl = objUrl;
+              }
+            })();
+          }
+          iconWrap.appendChild(img);
+        } else {
+          iconWrap.innerHTML = meta.defaultIcon;
         }
-        cardEl.innerHTML = iconHtml;
+        cardEl.appendChild(iconWrap);
 
         // ========== 新增：审核图标右上角待审角标 ==========
         if(cardData.id === 'audit'){
@@ -735,13 +757,16 @@ font-weight:bold;z-index:10;white-space:nowrap;
         };
         fileInput.click();
       };
-     iconBtn.oncontextmenu = (e)=>{
+        iconBtn.oncontextmenu = (e)=>{
         e.preventDefault();
         const pi = Number(iconBtn.dataset.pageIndex);
         const cid = iconBtn.dataset.cardId;
         const cardObj = this.findCard(pi,cid);
         if(!cardObj) return;
         if(!confirm("是否重置该卡片图标，恢复默认？")) return;
+        if (cardObj.customIcon && cardObj.customIcon.startsWith("m_")) {
+          removeMedia(cardObj.customIcon);
+        }
         cardObj.customIcon = null;
         this.saveConfig();
         this.render();
@@ -1054,6 +1079,10 @@ font-weight:bold;z-index:10;white-space:nowrap;
     const page = this.config.pages[pageIdx];
     const idx = page.cards.findIndex(c => c.id === cardId);
     if (idx > -1) {
+      const cardItem = page.cards[idx];
+      if (cardItem.customIcon && cardItem.customIcon.startsWith("m_")) {
+        removeMedia(cardItem.customIcon);
+      }
       page.cards.splice(idx, 1);
       this.saveConfig();
       this.renderAllCards();
