@@ -149,49 +149,62 @@ export async function cleanExpiredMedia(keepMs = 7*24*3600*1000){
     const store = tx.objectStore(STORE_MEDIA);
     const idx = store.index("createAt");
     const now = Date.now();
-    return new Promise(res=>{
-        const r = idx.openCursor();
-        r.onsuccess = (e)=>{
-            const cursor = e.target.result;
-            if(cursor){
-                if((now - cursor.value.createAt) > keepMs){
-                    cursor.delete();
-                }
-                cursor.continue();
-            }else{
-                res(true);
+    return new Promise(resolve => {
+        const cursorReq = idx.openCursor();
+        function step(cursor) {
+            if (!cursor) {
+                resolve(true);
+                return;
             }
+            if((now - cursor.value.createAt) > keepMs){
+                cursor.delete();
+            }
+            cursor.continue();
         }
-    })
+        cursorReq.onsuccess = e => step(e.target.result);
+        cursorReq.onerror = () => resolve(true);
+    });
 }
 
 /**
  * 【增强补丁】遍历全部媒体，返回 {mediaId:base64DataUrl}
+ * 修复：先在事务内把全部记录读出到内存数组，事务结束后再转 base64
  */
 export async function exportAllMediaToBase64Map() {
   const db = await initMediaDB();
-  return new Promise((resolve, reject) => {
+  // 第一步：事务内一次性读出全部记录，不做 FileReader
+  const list = await new Promise((resolve, reject) => {
     const tx = db.transaction(STORE_MEDIA, "readonly");
     const store = tx.objectStore(STORE_MEDIA);
     const cursorReq = store.openCursor();
-    const map = {};
+    const arr = [];
     cursorReq.onsuccess = (e) => {
       const cursor = e.target.result;
       if (cursor) {
-        const { mediaId, blob } = cursor.value;
-        const reader = new FileReader();
-        reader.onload = () => {
-          map[mediaId] = reader.result;
-          cursor.continue();
-        };
-        reader.onerror = () => cursor.continue();
-        reader.readAsDataURL(blob);
+        arr.push({ mediaId: cursor.value.mediaId, blob: cursor.value.blob });
+        cursor.continue();
       } else {
-        resolve(map);
+        resolve(arr);
       }
     };
-    cursorReq.onerror = () => reject(new Error("读取媒体库失败"));
+    cursorReq.onerror = () => reject(new Error("读取媒体库列表失败"));
   });
+
+  // 第二步：事务已经关闭，再逐个转 base64
+  const map = {};
+  for (const item of list) {
+    try {
+      map[item.mediaId] = await new Promise((res, rej) => {
+        const reader = new FileReader();
+        reader.onload = () => res(reader.result);
+        reader.onerror = rej;
+        reader.readAsDataURL(item.blob);
+      });
+    } catch (err) {
+      console.warn("单条媒体转base64失败，跳过", item.mediaId, err);
+    }
+  }
+  return map;
 }
 
 /**
