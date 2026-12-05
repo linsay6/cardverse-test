@@ -53,7 +53,6 @@ export const ChatExtendPanel = {
 
       const contentBox = document.createElement("div");
       if(activeTab === 0){
-        // ========== Tab0：互动（原有代码完全保留） ==========
         const grid = document.createElement("div");
         grid.style.display = "grid";
         grid.style.gridTemplateColumns = "repeat(4, 1fr)";
@@ -91,7 +90,6 @@ export const ChatExtendPanel = {
         })
         contentBox.appendChild(grid);
       }else{
-        // ========== Tab1 / Tab2 / Tab3：工具、小游戏、TA的提问 占位 ==========
         contentBox.innerHTML = `<div style="text-align:center;color:#888;padding:30px 0">功能待开发</div>`;
       }
       panel.appendChild(tabWrap);
