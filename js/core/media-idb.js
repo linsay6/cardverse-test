@@ -3,6 +3,10 @@
  * 独立媒体存储：专门存放图片Blob，规避大量base64存入KV对象造成鸿蒙IDB落盘失败、刷新丢失
  * 【重要】contactList / contact对象只保存 mediaId 字符串，不存大体积base64
  * 零外部依赖，浏览器原生IndexedDB，ESM模块
+ *
+ * 更新说明：
+ * 1. 原有全部API完全保留，不做修改，保证和audit‑panel、audit.js兼容
+ * 2. 新增 revokeAllObjectUrls 工具函数，用于批量释放页面临时 objectURL，解决内存泄漏
  */
 let dbInstance = null;
 const DB_NAME = "cardverseMediaDB";
@@ -96,6 +100,26 @@ export async function removeMedia(mediaId){
  */
 export function blobToObjectUrl(blob){
     return URL.createObjectURL(blob);
+}
+
+/**
+ * 【新增工具】批量释放DOM上data‑obj‑url保存的ObjectURL，防止内存泄漏
+ * 配合 audit‑panel.js 使用：每次渲染字卡库之前调用，销毁上一轮的媒体临时url
+ * 使用方式：DOM元素挂载 el.dataset.objUrl = blobUrl；属性名为 data‑obj‑url
+ */
+export function revokeAllObjectUrls() {
+    const elements = document.querySelectorAll('img[data-obj-url], audio[data-obj-url]');
+    elements.forEach(el => {
+        const url = el.dataset.objUrl;
+        if (url && url.startsWith('blob:')) {
+            try {
+                URL.revokeObjectURL(url);
+            } catch(e) {
+                console.warn("revokeObjectURL 释放失败", e);
+            }
+        }
+        el.dataset.objUrl = '';
+    });
 }
 
 /**
