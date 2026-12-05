@@ -188,7 +188,7 @@ export const ModalAvatarNick = {
     await Store.setAsync("contactList", list);
     EventBus.emit("contactInfoChange", this.contactId);
   },
-  openApplyCountdownModal(applyObj) {
+   openApplyCountdownModal(applyObj) {
     const mask = document.createElement("div");
     mask.style.position = "fixed";
     mask.style.inset = "0";
@@ -205,15 +205,28 @@ export const ModalAvatarNick = {
     modal.style.padding = "20px";
     let count = 5;
     const isMeSend = applyObj.from === "me";
-    let titleText = "";
-    let descText = "";
-    titleText = isMeSend ? "我的换头像邀请" : "TA的换头像邀请";
-    descText = isMeSend ? "你邀请TA更换头像" : "TA邀请你换上这个头像";
+
+    // =========区分头像 / 昵称申请=========
+    const isNickApply = ["taNick","myNick"].includes(applyObj.targetType);
+    let titleText, descText;
+    if(isNickApply){
+      titleText = isMeSend ? "我的换昵称邀请" : "TA的换昵称邀请";
+      descText = applyObj.desc || "";
+    }else{
+      titleText = isMeSend ? "我的换头像邀请" : "TA的换头像邀请";
+      descText = isMeSend ? "你邀请TA更换头像" : "TA邀请你换上这个头像";
+    }
+
+    // 昵称申请不渲染图片DOM
+    let previewHtml = "";
+    if(!isNickApply){
+      previewHtml = `<div style="margin:10px 0;text-align:center"><img id="preview-img" style="width:80px;height:80px;border-radius:8px;object-fit:cover"></div>`;
+    }
 
     modal.innerHTML = `
       <div style="font-weight:bold;font-size:16px;margin-bottom:12px">${titleText}</div>
       <div style="font-size:14px;color:#444;margin-bottom:12px">${descText}</div>
-      <div style="margin:10px 0;text-align:center"><img id="preview-img" style="width:80px;height:80px;border-radius:8px;object-fit:cover"></div>
+      ${previewHtml}
       <div id="count-text" style="font-size:13px;color:#777;margin-bottom:16px">等待判断，剩余 ${count} 秒</div>
       ${!isMeSend ? `
       <div style="display:flex;gap:10px;margin-top:10px">
@@ -225,16 +238,18 @@ export const ModalAvatarNick = {
     mask.appendChild(modal);
     document.body.appendChild(mask);
 
-    // 异步加载预览图片mediaId
-    (async ()=>{
-        const previewImg = modal.querySelector("#preview-img");
-        const blob = await getMediaBlob(applyObj.newVal);
-        if(blob){
-            const objUrl = blobToObjectUrl(blob);
-            previewImg.src = objUrl;
-            previewImg.dataset.objUrl = objUrl;
-        }
-    })();
+    // 只有头像申请才执行图片加载逻辑；昵称申请直接跳过
+    let previewImg = modal.querySelector("#preview-img");
+    if(previewImg){
+      (async ()=>{
+          const blob = await getMediaBlob(applyObj.newVal);
+          if(blob){
+              const objUrl = blobToObjectUrl(blob);
+              previewImg.src = objUrl;
+              previewImg.dataset.objUrl = objUrl;
+          }
+      })();
+    }
 
     const countText = modal.querySelector("#count-text");
     let timer = setInterval(() => {
