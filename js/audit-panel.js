@@ -1,7 +1,7 @@
 import { Toast } from './core/toast.js';
 import { EventBus } from './core/context.js';
 // =========新增：媒体IDB模块引入=========
-import { getMediaBlob, blobToObjectUrl, exportAllMediaToBase64Map, importMediaBase64Map } from './core/media-idb.js';
+import { getMediaBlob, blobToObjectUrl, exportAllMediaToBase64Map, importMediaBase64Map, revokeAllObjectUrls } from './core/media-idb.js';
 
 const ACTION_META = {
   add:      { label: "新增", color: "var(--color-main)" },
@@ -742,6 +742,8 @@ const AuditPanelModule = {
 
   // ========== Tab3 字卡库【已改造媒体卡片DOM异步渲染】 ==========
   renderCardLib(body) {
+    // 释放上一轮渲染遗留的 blob objectURL，避免内存泄漏
+    revokeAllObjectUrls();
     const M = AuditCardModule;
     const categories = M.getAuditCategories();
     const kw = this._cardSearch || "";
