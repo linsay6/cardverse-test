@@ -2,7 +2,6 @@ import { ThemeManager } from './core/css-theme.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 import { EventBus } from './core/context.js';
-import { exportAllMediaToBase64Map, importMediaBase64Map } from './core/media-idb.js';
 
 export const SettingModule = {
   rootEl: null,
@@ -48,15 +47,13 @@ export const SettingModule = {
     { title: "手机桌面美化", page: "general", key: "mobileDesktopBeauty" },
   ],
   // 需要导出/导入的全部存储key，新增存储在这里追加
-  backupKeys: [
+    backupKeys: [
     "contactList",
     "app-theme",
     "cardList",
     "desktop-layout",
     "activeContactId",
     "app‑settings",
-    "mochi_audit_v2",
-    "chatTheme",
   ],
     /** 弹出模式选择确认弹窗 返回Promise resolve返回mode字符串，取消返回null */
   showBackupModeSelect(title, optionList){
@@ -158,22 +155,10 @@ export const SettingModule = {
         }
       }
 
-      // ✅【媒体附件补丁】完整备份 / 不含音乐：把媒体库全部 Blob 转 base64 附加进备份，
-      // 换设备导入后头像、表情包、图片、语音可直接恢复；仅聊天记录模式不附带媒体附件，控制文件体积。
-      if(exportMode === "full" || exportMode === "noMusic"){
-        try {
-          backupData._mediaAttach = await exportAllMediaToBase64Map();
-        } catch (mediaErr) {
-          console.warn("媒体附件导出失败，跳过媒体打包", mediaErr);
-          backupData._mediaAttach = {};
-        }
-      }
-
       backupData._backupMeta = {
         createAt: new Date().toISOString(),
         appName: "Cardverse",
-        exportMode: exportMode,
-        note: "完整/不含音乐备份已附带媒体附件；仅聊天记录备份不含图片语音二进制"
+        exportMode: exportMode
       };
       const d = new Date();
       const y = d.getFullYear();
@@ -229,22 +214,12 @@ export const SettingModule = {
           return;
         }
         Toast.show('正在写入数据，请不要关闭页面，鸿蒙手机耐心等待...');
-
-        // ✅【媒体附件补丁】先恢复备份里附带的图片/语音/头像 Blob 到独立媒体库
-        if (data._mediaAttach && typeof data._mediaAttach === "object") {
-          try {
-            await importMediaBase64Map(data._mediaAttach);
-          } catch (mediaErr) {
-            console.warn("媒体附件恢复失败", mediaErr);
-          }
-        }
-
         const keys = Object.keys(data);
                 // 区分模式处理导入
         if(importMode === "onlyChat"){
           // 仅聊天记录模式：只恢复 contactList + _chatContactRecords 内全部会话
           for (const k of keys) {
-            if (k === '_backupMeta' || k === '_mediaAttach') continue;
+            if (k === '_backupMeta') continue;
             if(k === "contactList"){
               await Store.setAsync(k, data[k]);
             }
@@ -260,7 +235,7 @@ export const SettingModule = {
         }else{
           // full完整备份模式：全部key覆盖写入，包含 _chatContactRecords 拆解开写回聊天记录
           for (const k of keys) {
-            if (k === '_backupMeta' || k === '_mediaAttach') continue;
+            if (k === '_backupMeta') continue;
             if(k === "_chatContactRecords" && data._chatContactRecords){
               const chatRec = data._chatContactRecords;
               for(const chatKey of Object.keys(chatRec)){
@@ -407,14 +382,14 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     <div id="backup‑size‑tip" style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">正在计算存储占用...</div>
     <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
 📤导出选项说明：<br/>
-• <b>完整备份</b>：全部数据（含音乐/图片/语音），并附带头像、表情包、图片、语音媒体附件，文件最大。<br/>
-• <b>不含音乐</b>：跳过本地上传歌曲；图片语音等媒体附件仍保留。<br/>
-• <b>仅聊天记录</b>：只要聊天——各桌面联系人（含默认桌面）与群聊的记录；设置/字卡/朋友圈/音乐及媒体附件不进文件。
+• <b>完整备份</b>：全部数据（含音乐/图片/语音），文件最大，超过约120.0 MB时新设备可能导不回来。<br/>
+• <b>不含音乐</b>：跳过本地上传歌曲；其余全部保留。<br/>
+• <b>仅聊天记录</b>：只要聊天——各桌面联系人（含默认桌面）与群聊的记录，消息引用的图片语音一并带走；设置/字卡/朋友圈/音乐不进文件。
     </div>
     <button id="btn-export-all" style="width:100%;padding:8px;margin-bottom:10px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">导出全部数据</button>
     <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
 📥导入选项说明：<br/>
-• <b>完整备份</b>：按文件覆盖本机全部数据（设置/字卡/朋友圈/音乐等），并恢复备份附带的媒体附件。<br/>
+• <b>完整备份</b>：按文件覆盖本机全部数据（设置/字卡/朋友圈/音乐等）。<br/>
 • <b>仅聊天记录</b>：只恢复各桌面联系人与群聊的聊天，其他数据一律不动（可从整份备份里单独找回聊天）。<br/>
 建议导入前先「导出数据」留底。
     </div>
