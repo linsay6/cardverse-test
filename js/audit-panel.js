@@ -857,17 +857,15 @@ const AuditPanelModule = {
 
     const moveWrap = document.createElement("span");
     moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
-        const moveSel = document.createElement("select");
-    // 每次点击按钮前实时拿最新分类，保证下拉选项是最新的
+    const moveSel = document.createElement("select");
+    categories.forEach(c => {
+      const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; moveSel.appendChild(opt);
+    });
+    moveSel.style.fontSize = "11px";
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
     moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
     moveBtn.onclick = ()=>{
-      const latestCats = M.getAuditCategories();
-      moveSel.innerHTML = "";
-      latestCats.forEach(c => {
-        const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; moveSel.appendChild(opt);
-      });
       const targetCat = moveSel.value;
       const selArr = Array.from(this._selectedCards);
       if(!selArr.length){Toast.show("请勾选字卡");return;}
@@ -879,11 +877,6 @@ const AuditPanelModule = {
       Toast.show(`已批量转移${selArr.length}张`);
       this.renderCardLib(body);
     };
-    // 初始化填充一次
-    categories.forEach(c => {
-      const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; moveSel.appendChild(opt);
-    });
-    moveSel.style.fontSize = "11px";
    moveWrap.appendChild(moveSel);
 moveWrap.appendChild(moveBtn);
 
@@ -1293,34 +1286,24 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
       });
       if(selectedIds.length ===0) return Toast.show("请先勾选分组");
       if(!confirm(`确定删除选中${selectedIds.length}个分组？非空分组会弹出转移字卡弹窗`)) return;
-          // 先拿到一份快照，并且过滤，保证逐个处理，遇到非空分组就中断循环，交给回调继续
-      const snapshotCats = M.getAuditCategories();
-      const toDeleteList = selectedIds.map(id => snapshotCats.find(c => c.id === id)).filter(Boolean);
-      const processNext = (idx) => {
-        if (idx >= toDeleteList.length) {
-          renderGroupList(searchInput.value);
-          if (self.panelEl) self.render(self.panelEl.firstElementChild);
+      selectedIds.forEach(id=>{
+        const cat = M.getAuditCategories().find(c=>c.id === id);
+        if(!cat) return;
+        const catsAll = M.getAuditCategories();
+        if(catsAll.length <= 1){
+          Toast.show("至少保留一个分组，部分跳过");
           return;
         }
-        const cat = toDeleteList[idx];
-        const nowCats = M.getAuditCategories();
-        if (nowCats.length <= 1) {
-          Toast.show("至少保留一个分组，剩余跳过");
-          renderGroupList(searchInput.value);
-          if (self.panelEl) self.render(self.panelEl.firstElementChild);
-          return;
-        }
-        if (cat.cards.length > 0) {
+        if(cat.cards.length >0){
           mask.remove();
-          self.showTransferModal(cat, M.getAuditCategories(), null, () => {
-            processNext(idx + 1);
+          self.showTransferModal(cat, catsAll, body, ()=>{
+            renderGroupList(searchInput.value);
+            if (self.panelEl) self.render(self.panelEl.firstElementChild);
           });
-        } else {
-          M.deleteCategory(cat.id, null);
-          processNext(idx + 1);
+        }else{
+          M.deleteCategory(cat.id,null);
         }
-      };
-      processNext(0);
+      });
       renderGroupList(searchInput.value);
       if (self.panelEl) self.render(self.panelEl.firstElementChild);
     };
@@ -1389,11 +1372,9 @@ delBtn.onclick = () => {
     Toast.show("至少保留一个分组");
     return;
   }
-    if (c.cards.length > 0) {
+  if (c.cards.length > 0) {
     mask.remove();
-    // 第三个参数传 null，不再传局部 body，同时实时取最新分类列表
-    const freshCats = M.getAuditCategories();
-    self.showTransferModal(c, freshCats, null, () => {
+    self.showTransferModal(c, catsNow, body, () => {
       renderGroupList(searchInput.value);
       if (self.panelEl) self.render(self.panelEl.firstElementChild);
     });
@@ -1475,7 +1456,7 @@ btnWrap.appendChild(delBtn);
     mask.onclick = (e) => { if (e.target === mask) mask.remove(); };
   },
   // 删除分类转移模态框
-   showTransferModal(cat, categories, /*body*/_unusedBody, onSuccessCallback) {
+  showTransferModal(cat, categories, body, onSuccessCallback) {
     const mask = document.createElement("div");
     mask.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100001;";
     const modal = document.createElement("div");
@@ -1485,8 +1466,7 @@ btnWrap.appendChild(delBtn);
     
     const sel = document.createElement("select");
     sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
-        const freshCatList = AuditCardModule.getAuditCategories();
-    freshCatList.forEach(c => {
+    categories.forEach(c => {
       if (c.id !== cat.id) {
         const opt = document.createElement("option");
         opt.value = c.id;
@@ -1504,7 +1484,7 @@ btnWrap.appendChild(delBtn);
     const confirmBtn = document.createElement("button");
     confirmBtn.textContent = "确认转移并删除";
     confirmBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:13px;cursor:pointer;";
-        confirmBtn.onclick = () => {
+    confirmBtn.onclick = () => {
       const targetCatId = sel.value;
       if (!targetCatId) return;
     
@@ -1512,10 +1492,7 @@ btnWrap.appendChild(delBtn);
       Toast.show("分类已删除，字卡已转移");
       mask.remove();
       if (typeof onSuccessCallback === "function") onSuccessCallback();
-      // 修复：不要依赖传入body（批量删除分组弹窗场景body已经销毁），使用主面板根节点渲染
-      if(this.panelEl && this.panelEl.firstElementChild){
-        this.render(this.panelEl.firstElementChild);
-      }
+      this.renderCardLib(body);
     };
     btnRow.appendChild(cancelBtn);
     btnRow.appendChild(confirmBtn);
