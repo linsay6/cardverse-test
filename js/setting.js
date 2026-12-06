@@ -314,43 +314,74 @@ export const SettingModule = {
 
           const keys = Object.keys(data);
           // 区分模式处理导入
-          if(importMode === "onlyChat"){
+                   if(importMode === "onlyChat"){
             setProgress(70,"写入聊天与联系人数据...");
             // 仅聊天记录模式：只恢复 contactList + _chatContactRecords 内全部会话
+            const writeTasks = [];
             for (const k of keys) {
               if (k === '_backupMeta' || k === '_mediaAttach') continue;
               if(k === "contactList"){
-                await Store.setAsync(k, data[k]);
+                writeTasks.push((async ()=>{
+                  try{
+                    await Store.setAsync(k, data[k]);
+                  }catch(e){
+                    console.warn(`导入写入key[${k}]异常`,e);
+                  }
+                })());
               }
               // 处理打包好的全部聊天会话
               else if(k === "_chatContactRecords" && data._chatContactRecords){
                 const chatRec = data._chatContactRecords;
                 for(const chatKey of Object.keys(chatRec)){
-                  await Store.setAsync(chatKey, chatRec[chatKey]);
+                  writeTasks.push((async ()=>{
+                    try{
+                      await Store.setAsync(chatKey, chatRec[chatKey]);
+                    }catch(e){
+                      console.warn(`导入写入key[${chatKey}]异常`,e);
+                    }
+                  })());
                 }
               }
               // 其余所有key：字卡、设置、审核配置全部跳过，不覆盖本机
             }
-          }else{
+            await Promise.allSettled(writeTasks);
+          }
+                   }else{
             setProgress(70,"写入全部本地配置数据...");
             // full完整备份模式：全部key覆盖写入，包含 _chatContactRecords 拆解开写回聊天记录
+            const writeTasks = [];
             for (const k of keys) {
               if (k === '_backupMeta' || k === '_mediaAttach') continue;
               if(k === "_chatContactRecords" && data._chatContactRecords){
                 const chatRec = data._chatContactRecords;
                 for(const chatKey of Object.keys(chatRec)){
-                  await Store.setAsync(chatKey, chatRec[chatKey]);
+                  writeTasks.push((async ()=>{
+                    try{
+                      await Store.setAsync(chatKey, chatRec[chatKey]);
+                    }catch(e){
+                      console.warn(`导入写入key[${chatKey}]异常`,e);
+                    }
+                  })());
                 }
               }else{
-                await Store.setAsync(k, data[k]);
+                writeTasks.push((async ()=>{
+                  try{
+                    await Store.setAsync(k, data[k]);
+                  }catch(e){
+                    console.warn(`导入写入key[${k}]异常`,e);
+                  }
+                })());
               }
             }
+            // 等待**所有存储写入任务全部完成**再往下走
+            await Promise.allSettled(writeTasks);
           }
-          setProgress(100,"✅导入完成，准备刷新页面");
-          await new Promise(r=>setTimeout(r,500));
+          setProgress(100,"✅导入完成，等待数据落盘...");
+          // 【重点】移动端IndexedDB落盘缓冲，加长等待，防止刷新前数据未持久化
+          await new Promise(r=>setTimeout(r,1200));
           closeProgressUi();
           Toast.show('✅ 导入完成，即将刷新页面');
-          setTimeout(() => location.reload(), 800);
+          setTimeout(() => location.reload(), 300);
         }catch(errInner){
           closeProgressUi();
           console.error('导入内部异常', errInner);
