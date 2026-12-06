@@ -122,9 +122,34 @@ export const SettingModule = {
    * @param {string} exportMode full|noMusic|onlyChat
    * full完整备份；noMusic不含音乐；onlyChat仅聊天记录
    */
-  async exportAllData(exportMode="full") {
+  async exportAllData(exportMode="full", onProgress=null) {
+    // 创建进度弹窗
+    let progressMask = document.createElement('div');
+    progressMask.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;`;
+    let progressBox = document.createElement('div');
+    progressBox.style.cssText = `width:100%;max-width:300px;background:var(--color-bg);border-radius:12px;padding:16px;box-sizing:border-box;`;
+    progressBox.innerHTML = `
+      <div style="font-weight:bold;color:var(--color-text);margin-bottom:10px" id="export-progress-text">正在准备导出...</div>
+      <div style="width:100%;height:8px;background:var(--color-border);border-radius:4px;overflow:hidden;">
+        <div id="export-progress-bar" style="width:0%;height:100%;background:var(--color-main);transition:width 0.2s;"></div>
+      </div>
+    `;
+    progressMask.appendChild(progressBox);
+    document.body.appendChild(progressMask);
+
+    const setProgress = (percent, text)=>{
+      const bar = document.getElementById("export-progress-bar");
+      const txt = document.getElementById("export-progress-text");
+      if(bar) bar.style.width = `${Math.min(100,Math.max(0,percent))}%`;
+      if(txt) txt.textContent = text;
+      if(onProgress) onProgress(percent, text);
+    };
+    const closeProgressUi = ()=>{
+      if(progressMask && progressMask.parentNode) progressMask.remove();
+    };
+
     try {
-      Toast.show("正在打包备份数据...");
+      setProgress(5,"正在读取本地存储数据...");
       const backupData = {};
       // full/noMusic读取全部backupKeys
       if(exportMode === "full" || exportMode === "noMusic"){
@@ -135,19 +160,18 @@ export const SettingModule = {
           // 不含音乐模式：清空音乐相关字段（根据你的业务自行扩展key）
           delete backupData.musicList;
         }
-            }else if(exportMode === "onlyChat"){
+      }else if(exportMode === "onlyChat"){
         // =========仅聊天记录模式：只导出联系人列表 + 全部联系人聊天会话，其余全部舍弃=====
         backupData.contactList = Store.get("contactList", null);
         // 收集全部聊天会话key：chat-contact‑*
         backupData._chatContactRecords = {};
-        // 注意：Store是内存优先封装；我们直接读取底层localStorage拿到全部key名称（用于筛选chat‑contact‑前缀）
         for(const rawKey of Object.keys(localStorage)){
           if(rawKey.startsWith("chat-contact-")){
             backupData._chatContactRecords[rawKey] = Store.get(rawKey,null);
           }
         }
       }
-
+      setProgress(20,"收集会话记录...");
       // ✅【重要】full / noMusic模式额外追加所有聊天会话（因为chat‑contact‑*是动态key，不在backupKeys静态列表）
       if(exportMode === "full" || exportMode === "noMusic"){
         backupData._chatContactRecords = {};
@@ -158,15 +182,19 @@ export const SettingModule = {
         }
       }
 
-      // ✅【媒体附件补丁】完整备份 / 不含音乐：把媒体库全部 Blob 转 base64 附加进备份，
-      // 换设备导入后头像、表情包、图片、语音可直接恢复；仅聊天记录模式不附带媒体附件，控制文件体积。
+      // ✅【媒体附件补丁】完整备份 / 不含音乐：把媒体库全部 Blob 转 base64 附加进备份
       if(exportMode === "full" || exportMode === "noMusic"){
+        setProgress(35,"正在导出媒体资源（图片/语音/桌面图标）...");
         try {
           backupData._mediaAttach = await exportAllMediaToBase64Map();
+          setProgress(70,"媒体资源导出完成");
         } catch (mediaErr) {
           console.warn("媒体附件导出失败，跳过媒体打包", mediaErr);
           backupData._mediaAttach = {};
+          setProgress(70,"媒体资源导出异常，跳过媒体");
         }
+      }else{
+        setProgress(70,"跳过媒体资源");
       }
 
       backupData._backupMeta = {
@@ -175,6 +203,7 @@ export const SettingModule = {
         exportMode: exportMode,
         note: "完整/不含音乐备份已附带媒体附件；仅聊天记录备份不含图片语音二进制"
       };
+      setProgress(80,"生成备份JSON文件...");
       const d = new Date();
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -187,6 +216,7 @@ export const SettingModule = {
       const jsonStr = JSON.stringify(backupData, null, 2);
       const blob = new Blob([jsonStr], { type: "application/json" });
       const url = URL.createObjectURL(blob);
+      setProgress(95,"准备下载文件...");
       const a = document.createElement("a");
       a.href = url;
       a.download = fileName;
@@ -194,9 +224,13 @@ export const SettingModule = {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+      setProgress(100,"✅备份文件已下载");
+      await new Promise(r=>setTimeout(r,400));
+      closeProgressUi();
       Toast.show(`备份文件已下载：${fileName}`);
     } catch (err) {
       console.error('导出失败', err);
+      closeProgressUi();
       Toast.show('导出失败：' + err.message);
     }
   },
@@ -204,7 +238,7 @@ export const SettingModule = {
    * @param {string} importMode full|onlyChat
    * full完整备份覆盖全部；onlyChat仅聊天记录，只恢复contactList和聊天会话，其他设置/字卡/审核配置不动
    */
-  async importData(importMode="full") {
+   async importData(importMode="full") {
     try {
       const input = document.createElement('input');
       input.type = 'file';
@@ -212,67 +246,110 @@ export const SettingModule = {
       input.onchange = async (ev) => {
         const file = ev.target.files[0];
         if (!file) return;
-        Toast.show('正在读取备份文件...');
-        const text = await file.text();
-        const data = JSON.parse(text);
-        if (!data._backupMeta || data._backupMeta.appName !== "Cardverse") {
-          Toast.show('不是Cardverse合法备份文件！');
-          return;
-        }
-        let confirmTip = "";
-        if(importMode === "full"){
-          confirmTip = '确认【完整备份导入】？导入后会覆盖当前全部本地数据，联系人、头像、聊天、字卡、配置全部替换！';
-        }else if(importMode === "onlyChat"){
-          confirmTip = '确认【仅聊天记录导入】？只会恢复联系人列表、聊天会话记录；本机设置、字卡、审核配置、桌面布局保持不变。';
-        }
-        if (!confirm(confirmTip)) {
-          return;
-        }
-        Toast.show('正在写入数据，请不要关闭页面，鸿蒙手机耐心等待...');
 
-        // ✅【媒体附件补丁】先恢复备份里附带的图片/语音/头像 Blob 到独立媒体库
-        if (data._mediaAttach && typeof data._mediaAttach === "object") {
-          try {
-            await importMediaBase64Map(data._mediaAttach);
-          } catch (mediaErr) {
-            console.warn("媒体附件恢复失败", mediaErr);
+        // 导入进度弹窗
+        let progressMask = document.createElement('div');
+        progressMask.style.cssText = `position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:999999;display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box;`;
+        let progressBox = document.createElement('div');
+        progressBox.style.cssText = `width:100%;max-width:300px;background:var(--color-bg);border-radius:12px;padding:16px;box-sizing:border-box;`;
+        progressBox.innerHTML = `
+          <div style="font-weight:bold;color:var(--color-text);margin-bottom:10px" id="import-progress-text">正在读取备份文件...</div>
+          <div style="width:100%;height:8px;background:var(--color-border);border-radius:4px;overflow:hidden;">
+            <div id="import-progress-bar" style="width:0%;height:100%;background:var(--color-main);transition:width 0.2s;"></div>
+          </div>
+        `;
+        progressMask.appendChild(progressBox);
+        document.body.appendChild(progressMask);
+
+        const setProgress = (percent, text)=>{
+          const bar = document.getElementById("import-progress-bar");
+          const txt = document.getElementById("import-progress-text");
+          if(bar) bar.style.width = `${Math.min(100,Math.max(0,percent))}%`;
+          if(txt) txt.textContent = text;
+        };
+        const closeProgressUi = ()=>{
+          if(progressMask && progressMask.parentNode) progressMask.remove();
+        };
+
+        try{
+          setProgress(10,"读取JSON备份文件...");
+          const text = await file.text();
+          const data = JSON.parse(text);
+          if (!data._backupMeta || data._backupMeta.appName !== "Cardverse") {
+            closeProgressUi();
+            Toast.show('不是Cardverse合法备份文件！');
+            return;
           }
-        }
+          let confirmTip = "";
+          if(importMode === "full"){
+            confirmTip = '确认【完整备份导入】？导入后会覆盖当前全部本地数据，联系人、头像、聊天、字卡、配置全部替换！';
+          }else if(importMode === "onlyChat"){
+            confirmTip = '确认【仅聊天记录导入】？只会恢复联系人列表、聊天会话记录；本机设置、字卡、审核配置、桌面布局保持不变。';
+          }
+          if (!confirm(confirmTip)) {
+            closeProgressUi();
+            return;
+          }
+          setProgress(20,"准备恢复数据...");
 
-        const keys = Object.keys(data);
-                // 区分模式处理导入
-        if(importMode === "onlyChat"){
-          // 仅聊天记录模式：只恢复 contactList + _chatContactRecords 内全部会话
-          for (const k of keys) {
-            if (k === '_backupMeta' || k === '_mediaAttach') continue;
-            if(k === "contactList"){
-              await Store.setAsync(k, data[k]);
+          // ✅【媒体附件补丁】先恢复备份里附带的图片/语音/头像 Blob 到独立媒体库
+          if (data._mediaAttach && typeof data._mediaAttach === "object") {
+            setProgress(30,"正在恢复媒体资源（图片/语音/桌面图标）...");
+            try {
+              await importMediaBase64Map(data._mediaAttach);
+              setProgress(60,"媒体资源恢复完成");
+            } catch (mediaErr) {
+              console.warn("媒体附件恢复失败", mediaErr);
+              setProgress(60,"媒体资源恢复出现异常，继续导入其他数据");
             }
-            // 处理打包好的全部聊天会话
-            else if(k === "_chatContactRecords" && data._chatContactRecords){
-              const chatRec = data._chatContactRecords;
-              for(const chatKey of Object.keys(chatRec)){
-                await Store.setAsync(chatKey, chatRec[chatKey]);
+          }else{
+            setProgress(60,"备份无媒体附件，跳过媒体恢复");
+          }
+
+          const keys = Object.keys(data);
+          // 区分模式处理导入
+          if(importMode === "onlyChat"){
+            setProgress(70,"写入聊天与联系人数据...");
+            // 仅聊天记录模式：只恢复 contactList + _chatContactRecords 内全部会话
+            for (const k of keys) {
+              if (k === '_backupMeta' || k === '_mediaAttach') continue;
+              if(k === "contactList"){
+                await Store.setAsync(k, data[k]);
+              }
+              // 处理打包好的全部聊天会话
+              else if(k === "_chatContactRecords" && data._chatContactRecords){
+                const chatRec = data._chatContactRecords;
+                for(const chatKey of Object.keys(chatRec)){
+                  await Store.setAsync(chatKey, chatRec[chatKey]);
+                }
+              }
+              // 其余所有key：字卡、设置、审核配置全部跳过，不覆盖本机
+            }
+          }else{
+            setProgress(70,"写入全部本地配置数据...");
+            // full完整备份模式：全部key覆盖写入，包含 _chatContactRecords 拆解开写回聊天记录
+            for (const k of keys) {
+              if (k === '_backupMeta' || k === '_mediaAttach') continue;
+              if(k === "_chatContactRecords" && data._chatContactRecords){
+                const chatRec = data._chatContactRecords;
+                for(const chatKey of Object.keys(chatRec)){
+                  await Store.setAsync(chatKey, chatRec[chatKey]);
+                }
+              }else{
+                await Store.setAsync(k, data[k]);
               }
             }
-            // 其余所有key：字卡、设置、审核配置全部跳过，不覆盖本机
           }
-        }else{
-          // full完整备份模式：全部key覆盖写入，包含 _chatContactRecords 拆解开写回聊天记录
-          for (const k of keys) {
-            if (k === '_backupMeta' || k === '_mediaAttach') continue;
-            if(k === "_chatContactRecords" && data._chatContactRecords){
-              const chatRec = data._chatContactRecords;
-              for(const chatKey of Object.keys(chatRec)){
-                await Store.setAsync(chatKey, chatRec[chatKey]);
-              }
-            }else{
-              await Store.setAsync(k, data[k]);
-            }
-          }
+          setProgress(100,"✅导入完成，准备刷新页面");
+          await new Promise(r=>setTimeout(r,500));
+          closeProgressUi();
+          Toast.show('✅ 导入完成，即将刷新页面');
+          setTimeout(() => location.reload(), 800);
+        }catch(errInner){
+          closeProgressUi();
+          console.error('导入内部异常', errInner);
+          Toast.show('导入失败：' + errInner.message);
         }
-        Toast.show('✅ 导入完成，即将刷新页面');
-        setTimeout(() => location.reload(), 800);
       };
       input.click();
     } catch (err) {
