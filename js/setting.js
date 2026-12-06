@@ -345,7 +345,6 @@ export const SettingModule = {
               // 其余所有key：字卡、设置、审核配置全部跳过，不覆盖本机
             }
             await Promise.allSettled(writeTasks);
-          }
                    }else{
             setProgress(70,"写入全部本地配置数据...");
             // full完整备份模式：全部key覆盖写入，包含 _chatContactRecords 拆解开写回聊天记录
