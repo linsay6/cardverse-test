@@ -186,7 +186,10 @@ export const SettingModule = {
       if(exportMode === "full" || exportMode === "noMusic"){
         setProgress(35,"正在导出媒体资源（图片/语音/桌面图标）...");
         try {
-          backupData._mediaAttach = await exportAllMediaToBase64Map();
+       backupData._mediaAttach = await exportAllMediaToBase64Map((cur, tot, txt)=>{
+  const pct = tot>0 ? Math.round(35 + (cur / tot)*35) : 70;
+  setProgress(pct, txt);
+});
           setProgress(70,"媒体资源导出完成");
         } catch (mediaErr) {
           console.warn("媒体附件导出失败，跳过媒体打包", mediaErr);
@@ -296,7 +299,10 @@ export const SettingModule = {
           if (data._mediaAttach && typeof data._mediaAttach === "object") {
             setProgress(30,"正在恢复媒体资源（图片/语音/桌面图标）...");
             try {
-              await importMediaBase64Map(data._mediaAttach);
+              await importMediaBase64Map(data._mediaAttach, (cur, tot, txt)=>{
+  const pct = tot>0 ? Math.round(30 + (cur / tot)*30) : 60;
+  setProgress(pct, txt);
+});
               setProgress(60,"媒体资源恢复完成");
             } catch (mediaErr) {
               console.warn("媒体附件恢复失败", mediaErr);
