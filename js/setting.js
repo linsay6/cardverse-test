@@ -311,78 +311,55 @@ export const SettingModule = {
           }else{
             setProgress(60,"备份无媒体附件，跳过媒体恢复");
           }
-
           const keys = Object.keys(data);
-          // 区分模式处理导入
-                   if(importMode === "onlyChat"){
-                       setProgress(70,"写入聊天与联系人数据...");
-            // 仅聊天记录模式：串行写入
-            const allKeys = keys.filter(k => k !== '_backupMeta' && k !== '_mediaAttach');
-            for (let ki = 0; ki < allKeys.length; ki++) {
-              const k = allKeys[ki];
-              if (k === "contactList") {
-                try {
-                  await Store.setAsync(k, data[k]);
-                } catch (e) {
-                  console.warn(`导入写入key[${k}]异常`, e);
-                }
-                await new Promise(r => setTimeout(r, 10));
-              } else if (k === "_chatContactRecords" && data._chatContactRecords) {
-                const chatRec = data._chatContactRecords;
-                const chatKeys = Object.keys(chatRec);
-                for (let i = 0; i < chatKeys.length; i++) {
-                  const chatKey = chatKeys[i];
-                  try {
-                    await Store.setAsync(chatKey, chatRec[chatKey]);
-                  } catch (e) {
-                    console.warn(`导入写入key[${chatKey}]异常`, e);
-                  }
-                  const pct = 70 + Math.round(((ki / allKeys.length) + (i + 1) / chatKeys.length / allKeys.length) * 25);
-                  setProgress(pct, `正在写入聊天记录 (${i + 1}/${chatKeys.length})...`);
-                  await new Promise(r => setTimeout(r, 10));
-                }
-              }
-              // 其余所有key：字卡、设置、审核配置全部跳过，不覆盖本机
+          
+          // ================= 核心修改开始 =================
+          // 1. 优先单独提取出不带聊天记录的“配置类” key
+          const configKeys = keys.filter(k => k !== '_backupMeta' && k !== '_mediaAttach' && k !== '_chatContactRecords');
+
+          setProgress(70, "正在写入本地核心配置数据（字卡/桌面/联系人等）...");
+          // 串行写入配置数据，避免并发锁死
+          for (let i = 0; i < configKeys.length; i++) {
+            const k = configKeys[i];
+            try {
+              await Store.setAsync(k, data[k]);
+            } catch (e) {
+              console.warn(`导入写入配置[${k}]失败:`, e);
             }
-                   }else{
-                     setProgress(70,"写入全部本地配置数据...");
-            // full完整备份模式：串行写入，避免移动端 IndexedDB 并发卡死
-            const allKeys = keys.filter(k => k !== '_backupMeta' && k !== '_mediaAttach');
-            for (let ki = 0; ki < allKeys.length; ki++) {
-              const k = allKeys[ki];
-              if (k === "_chatContactRecords" && data._chatContactRecords) {
-                const chatRec = data._chatContactRecords;
-                const chatKeys = Object.keys(chatRec);
-                for (let i = 0; i < chatKeys.length; i++) {
-                  const chatKey = chatKeys[i];
-                  try {
-                    await Store.setAsync(chatKey, chatRec[chatKey]);
-                  } catch (e) {
-                    console.warn(`导入写入key[${chatKey}]异常`, e);
-                  }
-                  // 进度 70% → 95% 动态分配
-                  const pct = 70 + Math.round(((ki / allKeys.length) + (i + 1) / chatKeys.length / allKeys.length) * 25);
-                  setProgress(pct, `正在写入聊天记录 (${i + 1}/${chatKeys.length})...`);
-                  await new Promise(r => setTimeout(r, 10)); // 让出主线程
-                }
-              } else {
-                try {
-                  await Store.setAsync(k, data[k]);
-                } catch (e) {
-                  console.warn(`导入写入key[${k}]异常`, e);
-                }
-                const pct = 70 + Math.round(((ki + 1) / allKeys.length) * 25);
-                setProgress(pct, `正在写入 ${k}...`);
-                await new Promise(r => setTimeout(r, 10));
+            const pct = 70 + Math.round(((i + 1) / configKeys.length) * 10);
+            setProgress(pct, `正在写入配置 (${i + 1}/${configKeys.length})...`);
+            await new Promise(r => setTimeout(r, 20)); // 让出主线程
+          }
+
+          // 2. 然后再写入体积巨大的“聊天记录”
+          if (data._chatContactRecords) {
+            const chatKeys = Object.keys(data._chatContactRecords);
+            setProgress(80, "正在写入聊天记录...");
+            
+            for (let i = 0; i < chatKeys.length; i++) {
+              const chatKey = chatKeys[i];
+              try {
+                await Store.setAsync(chatKey, data._chatContactRecords[chatKey]);
+              } catch (e) {
+                console.warn(`导入写入聊天记录[${chatKey}]失败:`, e);
+              }
+              
+              // 每写 5 条，更新一次进度并让出主线程，防止手机卡死
+              if (i % 5 === 0 || i === chatKeys.length - 1) {
+                const pct = 80 + Math.round(((i + 1) / chatKeys.length) * 15);
+                setProgress(pct, `正在写入聊天记录 (${i + 1}/${chatKeys.length})...`);
+                await new Promise(r => setTimeout(r, 15)); 
               }
             }
           }
-           setProgress(100,"✅导入完成，等待数据落盘...");
-          // 移动端 IndexedDB 落盘缓冲，延长至 2.5 秒，确保所有事务完成
-          await new Promise(r => setTimeout(r, 2500));
+          // ================= 核心修改结束 =================
+
+          setProgress(100, "✅导入完成，正在确保数据落盘...");
+          // 增加等待时间至 5 秒！给手机浏览器足够的 IndexedDB 落盘时间，防止刷新丢失
+          await new Promise(r => setTimeout(r, 5000));
           closeProgressUi();
           Toast.show('✅ 导入完成，即将刷新页面');
-          setTimeout(() => location.reload(), 500);
+          setTimeout(() => location.reload(), 500);         
         }catch(errInner){
           closeProgressUi();
           console.error('导入内部异常', errInner);
