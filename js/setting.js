@@ -405,11 +405,11 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">数据导入 / 导出</div>
     <div id="backup‑size‑tip" style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">正在计算存储占用...</div>
-    <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
+        <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
 📤导出选项说明：<br/>
-• <b>完整备份</b>：全部数据（含音乐/图片/语音），并附带头像、表情包、图片、语音媒体附件，文件最大。<br/>
-• <b>不含音乐</b>：跳过本地上传歌曲；图片语音等媒体附件仍保留。<br/>
-• <b>仅聊天记录</b>：只要聊天——各桌面联系人（含默认桌面）与群聊的记录；设置/字卡/朋友圈/音乐及媒体附件不进文件。
+• <b>完整备份</b>：全部数据（含音乐/图片/语音、桌面自定义图标），并附带头像、表情包、图片、语音媒体附件，文件最大。<br/>
+• <b>不含音乐</b>：跳过本地上传歌曲；图片、语音、桌面自定义图标媒体附件仍保留。<br/>
+• <b>仅聊天记录</b>：只要聊天——各桌面联系人（含默认桌面）与群聊的记录；设置/字卡/朋友圈/音乐、桌面图标及媒体附件不进文件。
     </div>
     <button id="btn-export-all" style="width:100%;padding:8px;margin-bottom:10px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn)">导出全部数据</button>
     <div style="font-size:11px;color:var(--color-text-2);margin-bottom:10px;line-height:1.5;">
