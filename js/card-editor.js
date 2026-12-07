@@ -1336,19 +1336,34 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
         this.render();
     };
     allCheck.appendChild(allCheckInput); allCheck.appendChild(document.createTextNode("全选"));
-    const dedupBtn = document.createElement("button");
+        const dedupBtn = document.createElement("button");
     dedupBtn.textContent = "一键去重";
     dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
     dedupBtn.onclick = () => {
-        const catNameList = cats.map((c,idx)=>`${idx}: ${c.name}`).join("\n");
-        const inputVal = prompt(`选择需要去重的分类序号:\n${catNameList}`,"0");
-        if(inputVal === null) return;
-        const selIdx = Number(inputVal);
-        if(Number.isNaN(selIdx) || selIdx < 0 || selIdx >= cats.length) return Toast.show("输入序号无效");
-        const tCat = cats[selIdx];
-        const map = new Set();
-        tCat.cards = tCat.cards.filter(c => { if (map.has(c.content)) return false; map.add(c.content); return true; });
-        M.saveToStorage(); Toast.show(`去重完成【${tCat.name}】，剩余 ${tCat.cards.length} 张`); this.render();
+        if (!confirm("确定在当前 Tab 下【跨全部分类】去重？\n专属字卡会按联系人隔离查重，公用字卡全局合并查重，保留最先出现的卡片。")) return;
+        const isContactSg = sg.subgroupId === "custom-contact";
+        // key: 公用用固定标记；专属用 contactId
+        const seen = new Map();
+        let removedCount = 0;
+        cats.forEach(cat => {
+            const newCards = [];
+            cat.cards.forEach(card => {
+                const key = isContactSg ? (card.contactId ?? "unknown") : "global";
+                const contentKey = card.content;
+                if (!seen.has(key)) seen.set(key, new Set());
+                const setForKey = seen.get(key);
+                if (setForKey.has(contentKey)) {
+                    removedCount++;
+                } else {
+                    setForKey.add(contentKey);
+                    newCards.push(card);
+                }
+            });
+            cat.cards = newCards;
+        });
+        M.saveToStorage();
+        Toast.show(`跨分类去重完成，移除重复 ${removedCount} 张`);
+        this.render();
     };
     const moveWrap = document.createElement("span");
     moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
