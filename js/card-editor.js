@@ -672,15 +672,17 @@ export const CardEditorModule = {
               if (local && !local.name) { local.name = ic.name.trim(); namePatchedCount++; }
             }
           }
-          if (newContactCount > 0 || namePatchedCount > 0) {
+                   if (newContactCount > 0 || namePatchedCount > 0) {
             await Store.setAsync("contactList", contactList);
+            
+            // ✅ 最关键的一行：通知 setting.js 立即刷新联系人列表
+            EventBus.emit("contactInfoChange"); 
+            
             if (newContactCount > 0) {
               Toast.show(`已从备份自动创建 ${newContactCount} 个联系人，并同步字卡数据，请前往联系人列表查看`);
             } else {
               Toast.show(`已为 ${namePatchedCount} 个已有联系人补全名字`);
             }
-            // ★ 如你的联系人模块监听某个事件名（如 contactListUpdated / contactChange），可在此处补一行：
-            // EventBus.emit("contactListUpdated");
           }
         }
       }
