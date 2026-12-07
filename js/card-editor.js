@@ -553,7 +553,12 @@ export const CardEditorModule = {
     const fileInput = document.createElement("input");
     fileInput.type = "file";
     fileInput.accept = ".json";
-    fileInput.style.cssText = "margin-bottom:16px;";
+    fileInput.style.cssText = "display:none;";
+    const fileBtn = document.createElement("button");
+    fileBtn.textContent = "选择文件";
+    fileBtn.style.cssText = "padding:6px 12px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;margin-bottom:16px;";
+    fileBtn.onclick = ()=> fileInput.click();
+    modal.appendChild(fileBtn);
     modal.appendChild(fileInput);
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;gap:10px;justify-content:flex-end;";
