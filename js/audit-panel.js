@@ -1353,11 +1353,22 @@ checkEl.type = "checkbox";
 checkEl.className = "group-check";
 checkEl.dataset.catid = c.id;
 checkEl.style.cssText = "margin:0;";
-  const nameSpan = document.createElement("span");
+    const nameSpan = document.createElement("span");
   nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;" + (c.isDisabled ? "text-decoration:line-through;" : "");
   nameSpan.textContent = c.name;
         const btnWrap = document.createElement("div");
         btnWrap.style.cssText = "display:flex;gap:6px;";
+
+      // 【新增：单行启用/禁用眼睛按钮】
+      const toggleEyeBtn = document.createElement("button");
+      toggleEyeBtn.innerHTML = c.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
+      toggleEyeBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;" + (c.isDisabled ? "color:#999;" : "color:var(--color-main);");
+      toggleEyeBtn.onclick = () => {
+        M.toggleCategoryDisable(c.id, !c.isDisabled);
+        Toast.show(c.isDisabled ? `已启用分组「${c.name}」` : `已禁用分组「${c.name}」`);
+        renderGroupList(searchInput.value);
+        if (self.panelEl) self.render(self.panelEl.firstElementChild);
+      };
         
       const upBtn = document.createElement("button");
 upBtn.textContent = "↑";
@@ -1409,6 +1420,8 @@ delBtn.onclick = () => {
     }
   }
 };
+// 先把眼睛按钮放进按钮组
+btnWrap.appendChild(toggleEyeBtn);
 btnWrap.appendChild(upBtn);
 btnWrap.appendChild(downBtn);
 btnWrap.appendChild(renameGroupBtn);
