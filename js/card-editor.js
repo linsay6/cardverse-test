@@ -939,13 +939,18 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:80%;max-width:320px;box-shadow:0 4px 12px rgba(0,0,0,0.2);";
     modal.innerHTML = `<div style="font-weight:bold;margin-bottom:12px;color:var(--color-text);">转移字卡</div>
 <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${cat.name}」中的 ${cat.cards.length} 张字卡转移到：</div>`;
-    const sel = document.createElement("select");
+        const sel = document.createElement("select");
     sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
+    let firstSet = false;
     categories.forEach(c => {
       if (c.id !== cat.id) {
         const opt = document.createElement("option");
         opt.value = c.id;
         opt.textContent = c.name;
+        if(!firstSet){
+          opt.selected = true;
+          firstSet = true;
+        }
         sel.appendChild(opt);
       }
     });
@@ -1375,8 +1380,16 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     };
     const moveWrap = document.createElement("span");
     moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
-    const moveSel = document.createElement("select");
-    cats.forEach(c => { const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; moveSel.appendChild(opt); });
+        const moveSel = document.createElement("select");
+    cats.forEach((c, idx) => {
+      const opt = document.createElement("option");
+      opt.value = c.id;
+      opt.textContent = c.name;
+      if(idx === 0){
+        opt.selected = true;
+      }
+      moveSel.appendChild(opt);
+    });
     moveSel.style.fontSize = "11px";
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
@@ -2358,10 +2371,13 @@ dedupBtn.onclick = () => {
 const moveWrap = document.createElement("span");
 moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
 const moveSel = document.createElement("select");
-categories.forEach(c => {
+categories.forEach((c, idx) => {
   const opt = document.createElement("option");
   opt.value = c.id;
   opt.textContent = c.name;
+  if(idx === 0){
+    opt.selected = true;
+  }
   moveSel.appendChild(opt);
 });
 moveSel.style.fontSize = "11px";
