@@ -556,9 +556,17 @@ export const CardEditorModule = {
     fileInput.style.cssText = "display:none;";
     const fileBtn = document.createElement("button");
     fileBtn.textContent = "选择文件";
-    fileBtn.style.cssText = "padding:6px 12px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;margin-bottom:16px;";
+    fileBtn.style.cssText = "padding:6px 12px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;margin-bottom:8px;";
     fileBtn.onclick = ()=> fileInput.click();
+    const fileCountTip = document.createElement("div");
+    fileCountTip.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:16px;";
+    fileCountTip.textContent = "已选择 0 个文件";
+    fileInput.onchange = () => {
+        const cnt = fileInput.files ? fileInput.files.length : 0;
+        fileCountTip.textContent = `已选择 ${cnt} 个文件`;
+    };
     modal.appendChild(fileBtn);
+    modal.appendChild(fileCountTip);
     modal.appendChild(fileInput);
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;gap:10px;justify-content:flex-end;";
