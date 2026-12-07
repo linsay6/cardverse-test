@@ -856,17 +856,27 @@ export const CardEditorModule = {
         eyeBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);display:flex;align-items:center;" + (c.isDisabled ? "color:#999;" : "color:var(--color-main);");
         eyeBtn.onclick = () => { c.isDisabled = !c.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); };
         const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        upBtn.onclick = () => { if (idx > 0) { [cats[idx], cats[idx-1]] = [cats[idx-1], cats[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
-        const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        downBtn.onclick = () => { if (idx < cats.length - 1) { [cats[idx], cats[idx+1]] = [cats[idx+1], cats[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
+        upBtn.onclick = () => { M.moveCategorySort(c.id, "up"); renderGroupList(searchInput.value); };
+const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
+downBtn.onclick = () => { M.moveCategorySort(c.id, "down"); renderGroupList(searchInput.value); };
         const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;";
         editBtn.onclick = () => { const n = prompt("输入新的分组名称", c.name); if (n && n.trim()) { c.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
         const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;";
         delBtn.onclick = () => {
-          if (cats.length <= 1) return Toast.show("至少保留一个分组");
-          if (c.cards.length > 0) return Toast.show("该分组下存在字卡，无法直接删除");
-          if (confirm(`确定删除空分组「${c.name}」？`)) { M.deleteCategory(c.id, null); renderGroupList(searchInput.value); }
-        };
+  if (cats.length <= 1) return Toast.show("至少保留一个分组");
+  if (c.cards.length > 0) {
+    self.showTransferModal(c, cats, () => {
+      renderGroupList(searchInput.value);
+      self.render();
+    });
+    mask.remove();
+    return;
+  }
+  if (confirm(`确定删除空分组「${c.name}」？`)) {
+    M.deleteCategory(c.id, null);
+    renderGroupList(searchInput.value);
+  }
+};
         btnWrap.appendChild(eyeBtn); btnWrap.appendChild(upBtn); btnWrap.appendChild(downBtn); btnWrap.appendChild(editBtn); btnWrap.appendChild(delBtn);
         row.appendChild(checkEl); row.appendChild(nameSpan); row.appendChild(btnWrap);
         listContainer.appendChild(row);
@@ -2455,17 +2465,18 @@ groupToggleBtn.onclick = ()=>{
           delBtn.innerHTML = SVG_TRASH;
           delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
           delBtn.onclick = () => {
-            if (cat.cards.length > 0) {
-              const targetCatId = prompt(`分类【${cat.name}】存在字卡，请输入要迁移目标分类ID\n可选ID：${categories.filter(x=>x.id!==cat.id).map(i=>i.id).join(",")}`,"");
-              if(!targetCatId) return;
-              if(!M.deleteCategory(cat.id, targetCatId)) return;
-            } else {
-              if (!confirm(`确定删除空分类「${cat.name}」？`)) return;
-              if(!M.deleteCategory(cat.id,null)) return;
-            }
-            Toast.show("分类已删除");
-            this.render();
-          };
+  if (categories.length <= 1) return Toast.show("至少保留一个分组");
+  if (cat.cards.length > 0) {
+    this.showTransferModal(cat, categories, () => {
+      this.render();
+    });
+    return;
+  }
+  if (!confirm(`确定删除空分类「${cat.name}」？`)) return;
+  if(!M.deleteCategory(cat.id,null)) return;
+  Toast.show("分类已删除");
+  this.render();
+};
           catHead.appendChild(expandBtn);
           catHead.appendChild(catDisableCheck);
           catHead.appendChild(groupCheck);
