@@ -179,16 +179,9 @@ export const Store = {
    */
   async setAsync(key, value) {
     memoryCache[key] = value;
-    let localOk = true;
-    try {
-      const raw = JSON.stringify(value);
-      localStorage.setItem(key, raw);
-    } catch(err) {
-      localOk = false;
-      console.warn(`localStorage写入超限，仅使用IndexedDB存储 key=${key}`);
-    }
+    // 优化：彻底移除 localStorage 同步写入，避免大体积数据阻塞主线程和 5MB 超限崩溃
     const idbOk = await idbSet(key, value);
-    return idbOk || localOk;
+    return idbOk;
   },
 
   /**
