@@ -622,7 +622,9 @@ export const CardEditorModule = {
       if(importData.privateChat){
         const localSg = getSg("custom-contact");
         if(localSg && contactId) {
-          const targetInnerMap = this._ensureContactInnerMap(localSg, contactId);
+          // 预先保证当前联系人结构存在，不存在就自动新建一套空模板
+          this._ensureContactInnerMap(localSg, contactId);
+          const targetInnerMap = localSg.innerMapByContact[contactId];
           // 新格式 innerMap
           if (importData.privateChat.innerMap && Array.isArray(importData.privateChat.innerMap)) {
             if (importMode === "replaceAll") {
@@ -671,12 +673,17 @@ export const CardEditorModule = {
           }
         }
       }
-            // 导入恢复全量联系人 innerMapByContact
+      // 导入恢复全量联系人 innerMapByContact
       if(importData.privateChat?.innerMapByContact){
         const localSg = getSg("custom-contact");
-        if(localSg && contactId){
+        if(localSg){
           if(!localSg.innerMapByContact) localSg.innerMapByContact = {};
+          // 合并导入包里全部联系人；如果导入包不带当前联系人，保留本地原有
           Object.assign(localSg.innerMapByContact, JSON.parse(JSON.stringify(importData.privateChat.innerMapByContact)));
+          // 合并之后，再次兜底：保证当前活跃联系人一定存在结构，防止合并后被覆盖丢失
+          if (contactId) {
+            this._ensureContactInnerMap(localSg, contactId);
+          }
         }
       }
       // 互动功能公用
