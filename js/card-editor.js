@@ -1843,12 +1843,70 @@ export const CardEditorModule = {
         const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;";
         editBtn.onclick = () => { const n = prompt("输入新的分组名称", g.name); if (n && n.trim()) { g.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
         
-        const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;";
-        delBtn.onclick = () => {
-          if (currentGroup.categories.length <= 1) return Toast.show("至少保留一个分组");
-          if (g.cards.length > 0) return Toast.show("该分组下存在字卡，无法直接删除");
-          if (confirm(`确定删除空分组「${g.name}」？`)) { currentGroup.categories = currentGroup.categories.filter(item => item.id !== g.id); M.saveToStorage(); renderGroupList(searchInput.value); }
-        };
+       const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;";
+delBtn.onclick = () => {
+  if (currentGroup.categories.length <= 1) return Toast.show("至少保留一个分组");
+  // 空分类：原有确认删除逻辑不变
+  if(g.cards.length === 0){
+    if (confirm(`确定删除空分组「${g.name}」？`)) {
+      currentGroup.categories = currentGroup.categories.filter(item => item.id !== g.id);
+      M.saveToStorage();
+      renderGroupList(searchInput.value);
+    }
+    return;
+  }
+  // 有字卡：弹出转移弹窗（仿照 showTransferModal，针对 innerTab 的 currentGroup.categories）
+  const maskTr = document.createElement("div");
+  maskTr.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100005;";
+  const modalTr = document.createElement("div");
+  modalTr.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:80%;max-width:340px;box-shadow:0 4px 12px rgba(0,0,0,0.2);";
+  modalTr.innerHTML = `
+<div style="font-weight:bold;margin-bottom:12px;color:var(--color-text);">转移字卡</div>
+<div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${g.name}」中的 ${g.cards.length} 张字卡转移到：</div>
+  `;
+  const selTr = document.createElement("select");
+  selTr.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
+  // 遍历同tab下其他分类，作为目标选项，排除自己
+  currentGroup.categories.forEach(otherCat=>{
+    if(otherCat.id !== g.id){
+      const opt = document.createElement("option");
+      opt.value = otherCat.id;
+      opt.textContent = otherCat.name;
+      selTr.appendChild(opt);
+    }
+  });
+  modalTr.appendChild(selTr);
+  const btnRowTr = document.createElement("div");
+  btnRowTr.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
+  const cancelTrBtn = document.createElement("button");
+  cancelTrBtn.textContent = "取消";
+  cancelTrBtn.style.cssText = "padding:8px 16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;cursor:pointer;";
+  cancelTrBtn.onclick = ()=>{ maskTr.remove(); };
+  const confirmTrBtn = document.createElement("button");
+  confirmTrBtn.textContent = "确认转移并删除";
+  confirmTrBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:13px;cursor:pointer;";
+  confirmTrBtn.onclick = ()=>{
+    const targetId = selTr.value;
+    if(!targetId) return;
+    const targetCat = currentGroup.categories.find(x=>x.id === targetId);
+    if(!targetCat) return;
+    // 把当前分组全部卡片移动到目标分类
+    targetCat.cards.push(...g.cards);
+    // 删除本分类
+    currentGroup.categories = currentGroup.categories.filter(item => item.id !== g.id);
+    M.saveToStorage();
+    Toast.show("分类已删除，字卡已转移");
+    maskTr.remove();
+    renderGroupList(searchInput.value);
+    self.render();
+  };
+  btnRowTr.appendChild(cancelTrBtn);
+  btnRowTr.appendChild(confirmTrBtn);
+  modalTr.appendChild(btnRowTr);
+  maskTr.appendChild(modalTr);
+  document.body.appendChild(maskTr);
+  maskTr.onclick = e=>{ if(e.target === maskTr) maskTr.remove(); };
+};
         btnWrap.appendChild(eyeBtn); btnWrap.appendChild(upBtn); btnWrap.appendChild(downBtn); btnWrap.appendChild(editBtn); btnWrap.appendChild(delBtn);
         row.appendChild(checkEl); row.appendChild(nameSpan); row.appendChild(btnWrap);
         listContainer.appendChild(row);
