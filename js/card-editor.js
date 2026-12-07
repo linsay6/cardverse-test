@@ -1556,14 +1556,64 @@ export const CardEditorModule = {
         const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PENCIL; renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;";
         renameBtn.onclick = () => { const n = prompt("输入新名称", cat.name); if(n && n.trim()) { cat.name = n.trim(); M.saveToStorage(); this.render(); } };
         const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;display:flex;align-items:center;";
-        delBtn.onclick = () => {
-          if(cats.length <= 1) return Toast.show("至少保留一个分类");
-          if(cat.cards.length > 0) return Toast.show("该分类下存在字卡，请先转移或删除");
-          if(confirm(`确定删除空分类「${cat.name}」？`)) {
-            currentGroup.categories = cats.filter(c => c.id !== cat.id);
-            M.saveToStorage(); this.render();
-          }
-        };
+      delBtn.onclick = () => {
+  if(cats.length <= 1) return Toast.show("至少保留一个分类");
+  if(cat.cards.length === 0){
+    if(confirm(`确定删除空分类「${cat.name}」？`)) {
+      currentGroup.categories = cats.filter(c => c.id !== cat.id);
+      M.saveToStorage();
+      this.render();
+    }
+    return;
+  }
+  // 有字卡，弹出转移弹窗
+  const maskTr = document.createElement("div");
+  maskTr.style.cssText = "position:fixed;inset:0;background:rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;z-index:100005;";
+  const modalTr = document.createElement("div");
+  modalTr.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:80%;max-width:340px;box-shadow:0 4px 12px rgba(0,0,0,0.2);";
+  modalTr.innerHTML = `
+<div style="font-weight:bold;margin-bottom:12px;color:var(--color-text);">转移字卡</div>
+<div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${cat.name}」中的 ${cat.cards.length} 张字卡转移到：</div>
+  `;
+  const selTr = document.createElement("select");
+  selTr.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
+  cats.forEach(otherCat=>{
+    if(otherCat.id !== cat.id){
+      const opt = document.createElement("option");
+      opt.value = otherCat.id;
+      opt.textContent = otherCat.name;
+      selTr.appendChild(opt);
+    }
+  });
+  modalTr.appendChild(selTr);
+  const btnRowTr = document.createElement("div");
+  btnRowTr.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
+  const cancelTrBtn = document.createElement("button");
+  cancelTrBtn.textContent = "取消";
+  cancelTrBtn.style.cssText = "padding:8px 16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;cursor:pointer;";
+  cancelTrBtn.onclick = ()=>{ maskTr.remove(); };
+  const confirmTrBtn = document.createElement("button");
+  confirmTrBtn.textContent = "确认转移并删除";
+  confirmTrBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:13px;cursor:pointer;";
+  confirmTrBtn.onclick = ()=>{
+    const targetId = selTr.value;
+    if(!targetId) return;
+    const targetCat = cats.find(x=>x.id === targetId);
+    if(!targetCat) return;
+    targetCat.cards.push(...cat.cards);
+    currentGroup.categories = cats.filter(item => item.id !== cat.id);
+    M.saveToStorage();
+    Toast.show("分类已删除，字卡已转移");
+    maskTr.remove();
+    this.render();
+  };
+  btnRowTr.appendChild(cancelTrBtn);
+  btnRowTr.appendChild(confirmTrBtn);
+  modalTr.appendChild(btnRowTr);
+  maskTr.appendChild(modalTr);
+  document.body.appendChild(maskTr);
+  maskTr.onclick = e=>{ if(e.target === maskTr) maskTr.remove(); };
+};
         catHead.appendChild(expandBtn);
         catHead.appendChild(catDisableCheck);
         catHead.appendChild(groupCheck);
