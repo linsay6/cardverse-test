@@ -2388,25 +2388,26 @@ moveBtn.onclick = ()=>{
   const targetCatId = moveSel.value;
   const selArr = Array.from(this._selectedCards);
   if(!selArr.length){Toast.show("请勾选字卡");return;}
-  // 每次查找实时从最新categories获取，不使用旧allCards快照
-  selArr.forEach(cardId=>{
-    let findInfo = null;
-    let sourceCatId = null;
-    // 遍历实时最新分类列表查找该卡片真实所在分类
-    for(const cat of categories){
-      const findCard = cat.cards.find(c => c.id === cardId);
-      if(findCard){
-        findInfo = findCard;
-        sourceCatId = cat.id;
-        break;
+  let movedCount = 0;
+  // 模仿innerTab批量转移逻辑：纯内存数组操作，不循环调用M.moveCard
+  categories.forEach(cat => {
+    if (cat.id === targetCatId) return;
+    // 找出当前分类下属于选中待转移的卡片
+    const movingCards = cat.cards.filter(card => selArr.includes(card.id));
+    if(movingCards.length > 0) {
+      // 源分类删掉这些卡片
+      cat.cards = cat.cards.filter(card => !selArr.includes(card.id));
+      // 目标分类追加卡片
+      const targetCat = categories.find(c => c.id === targetCatId);
+      if(targetCat){
+        targetCat.cards.push(...movingCards);
+        movedCount += movingCards.length;
       }
     }
-    if(findInfo && sourceCatId !== targetCatId){
-      M.moveCard(cardId, sourceCatId, targetCatId);
-    }
   });
+  M.saveToStorage();
   this._selectedCards.clear();
-  Toast.show(`已批量转移${selArr.length}张`);
+  Toast.show(`已批量转移${movedCount}张`);
   this.render();
 };
 moveWrap.appendChild(moveSel);
