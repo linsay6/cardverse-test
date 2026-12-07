@@ -104,8 +104,8 @@ export const CardEditorModule = {
           }))
         }));
       } else {
-        sg.innerMapByContact[contactId] = [
-          { id: "main", name: "主字卡", categories: [{ id: "inner_cat_" + Date.now(), name: "默认分类", expanded: true, isDisabled: false, cards: [] }] }
+              sg.innerMapByContact[contactId] = [
+          { id: "main", name: "主字卡", categories: [{ id: "inner_cat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8), name: "默认分类", expanded: true, isDisabled: false, cards: [] }] }
         ];
       }
     }
@@ -954,12 +954,12 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     const singleAddInput = document.createElement("input"); singleAddInput.placeholder = "单个新分组名称"; singleAddInput.style.cssText = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
     
     const singleAddBtn = document.createElement("button"); singleAddBtn.textContent = "单个新增"; singleAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
-    singleAddBtn.onclick = () => {
+       singleAddBtn.onclick = () => {
       const name = singleAddInput.value.trim();
       if(!name) return Toast.show("请输入分组名称");
-      if(M.getAuditCategories().some(g => g.name === name)) return Toast.show("名称已存在");
-      M.addCategory(name);
-      singleAddInput.value = ""; renderGroupList(searchInput.value);
+      if(currentGroup.categories.some(g => g.name === name)) return Toast.show("名称已存在");
+      currentGroup.categories.push({ id: "inner_cat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8), name: name, expanded: true, isDisabled: false, cards: [] });
+      singleAddInput.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
     };
     const batchAddBtn = document.createElement("button"); batchAddBtn.textContent = "批量解析新增"; batchAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
     batchAddBtn.onclick = () => {
@@ -1439,14 +1439,19 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
     moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
-    moveBtn.onclick = () => {
-        const destCat = cats.find(c => c.id === moveSel.value);
+      moveBtn.onclick = () => {
+        // 改用 selectedIndex 获取，彻底避免因为 ID 重复导致找错分组
+        const selectedIdx = moveSel.selectedIndex;
+        if (selectedIdx < 0 || selectedIdx >= cats.length) return;
+        const destCat = cats[selectedIdx];
         if (!destCat) return;
+        
         const selArr = Array.from(this._innerSelectedCards);
         if (!selArr.length) return Toast.show("请勾选字卡");
         let movedCount = 0;
         cats.forEach(c => {
-            if (c.id === destCat.id) return;
+            // 改用对象引用比较，防止 ID 重复时判断失误
+            if (c === destCat) return; 
             const movingCards = c.cards.filter(card => selArr.includes(card.id));
             if(movingCards.length > 0) {
                 c.cards = c.cards.filter(card => !selArr.includes(card.id));
@@ -2144,7 +2149,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       const lines = batchTextarea.value.split(/\r?\n/).map(s=>s.trim()).filter(s=>!!s);
       if(lines.length ===0) return Toast.show("请输入分组名称");
       let succ = 0;
-      lines.forEach(name => { if(!currentGroup.categories.some(g => g.name === name)) { currentGroup.categories.push({ id: "inner_cat_" + Date.now() + Math.random(), name: name, expanded: true, isDisabled: false, cards: [] }); succ++; } });
+          lines.forEach(name => { if(!currentGroup.categories.some(g => g.name === name)) { currentGroup.categories.push({ id: "inner_cat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8), name: name, expanded: true, isDisabled: false, cards: [] }); succ++; } });
       batchTextarea.value = ""; M.saveToStorage(); renderGroupList(searchInput.value); Toast.show(`成功新增 ${succ} 个分组`);
     };
     addRowWrap.appendChild(singleAddInput); addRowWrap.appendChild(singleAddBtn); addRowWrap.appendChild(batchAddBtn);
