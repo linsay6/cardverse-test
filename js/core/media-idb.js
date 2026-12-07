@@ -170,10 +170,7 @@ export async function cleanExpiredMedia(keepMs = 7*24*3600*1000){
  * 【增强补丁】遍历全部媒体，返回 {mediaId:base64DataUrl}
  * 修复：先在事务内把全部记录读出到内存数组，事务结束后再转 base64
  */
-/**
- * @param {Function} [onProgress] 可选回调 (current, total, text)
- */
-export async function exportAllMediaToBase64Map(onProgress=null) {
+export async function exportAllMediaToBase64Map() {
   const db = await initMediaDB();
   // 第一步：事务内一次性读出全部记录，不做 FileReader
   const list = await new Promise((resolve, reject) => {
@@ -192,15 +189,10 @@ export async function exportAllMediaToBase64Map(onProgress=null) {
     };
     cursorReq.onerror = () => reject(new Error("读取媒体库列表失败"));
   });
-  const total = list.length;
-  if(onProgress) onProgress(0, total, `共${total}个媒体资源待导出`);
 
   // 第二步：事务已经关闭，再逐个转 base64
   const map = {};
-  let current = 0;
   for (const item of list) {
-    current +=1;
-    if(onProgress) onProgress(current, total, `导出媒体 ${current}/${total}`);
     try {
       map[item.mediaId] = await new Promise((res, rej) => {
         const reader = new FileReader();
@@ -212,7 +204,6 @@ export async function exportAllMediaToBase64Map(onProgress=null) {
       console.warn("单条媒体转base64失败，跳过", item.mediaId, err);
     }
   }
-  if(onProgress) onProgress(total, total, "媒体导出全部完成");
   return map;
 }
 
@@ -220,19 +211,10 @@ export async function exportAllMediaToBase64Map(onProgress=null) {
  *【增强补丁】导入mediaId‑base64映射，批量写入IndexedDB
  * @param {Object} mediaMap key:mediaId, value:dataUrl(base64)
  */
-/**
- * @param {Object} mediaMap key:mediaId, value:dataUrl(base64)
- * @param {Function} [onProgress] 可选回调 (current, total, text)
- */
-export async function importMediaBase64Map(mediaMap, onProgress=null) {
+export async function importMediaBase64Map(mediaMap) {
   const db = await initMediaDB();
   const entries = Object.entries(mediaMap);
-  const total = entries.length;
-  if(onProgress) onProgress(0, total, `共${total}个媒体资源待导入`);
-  let current = 0;
   for (const [mediaId, dataUrl] of entries) {
-    current +=1;
-    if(onProgress) onProgress(current, total, `导入媒体 ${current}/${total}`);
     try {
       const blob = dataUrlToBlob(dataUrl);
       const tx = db.transaction(STORE_MEDIA, "readwrite");
@@ -242,11 +224,8 @@ export async function importMediaBase64Map(mediaMap, onProgress=null) {
         req.onsuccess = res;
         req.onerror = res;
       });
-       } catch (err) {
+    } catch (err) {
       console.warn("导入媒体跳过", mediaId, err);
     }
-    // 核心修复：每处理完一张图片，强制让出主线程 15 毫秒，防止手机端转码瞬间卡死
-    await new Promise(r => setTimeout(r, 15));
   }
-  if(onProgress) onProgress(total, total, "媒体导入全部完成");
 }
