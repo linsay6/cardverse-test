@@ -1028,11 +1028,40 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       singleAddInput.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
     };
     const batchAddBtn = document.createElement("button"); batchAddBtn.textContent = "批量解析新增"; batchAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
-    batchAddBtn.onclick = () => {
+        batchAddBtn.onclick = () => {
       const lines = batchTextarea.value.split(/\r?\n/).map(s=>s.trim()).filter(s=>!!s);
       if(lines.length ===0) return Toast.show("请输入分组名称");
       let succ = 0;
-      lines.forEach(name => { if(!M.getAuditCategories().some(g => g.name === name)) { M.addCategory(name); succ++; } });
+      const allCats = M.getAuditCategories();
+      const existIds = new Set(allCats.map(g => g.id));
+      const genUniqueId = () => {
+        let nid;
+        do { nid = "cat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8); }
+        while (existIds.has(nid));
+        existIds.add(nid);
+        return nid;
+      };
+      lines.forEach(name => {
+        if (allCats.some(g => g.name === name)) return;
+        // 统一走 addCategory，但如果它生成的 id 重复则丢弃，自己塞唯一 id
+        if (typeof M.addCategory === "function") {
+          const beforeCount = allCats.length;
+          try { M.addCategory(name); } catch(e) {}
+          const newCats = M.getAuditCategories();
+          if (newCats.length > beforeCount) {
+            const added = newCats[newCats.length - 1];
+            if (!added.id || existIds.has(added.id)) {
+              added.id = genUniqueId();
+            } else {
+              existIds.add(added.id);
+            }
+            succ++;
+          }
+        } else {
+          allCats.push({ id: genUniqueId(), name, expanded: true, isDisabled: false, cards: [] });
+          succ++;
+        }
+      });
       batchTextarea.value = ""; M.saveToStorage(); renderGroupList(searchInput.value); Toast.show(`成功新增 ${succ} 个分组`);
     };
     addRowWrap.appendChild(singleAddInput); addRowWrap.appendChild(singleAddBtn); addRowWrap.appendChild(batchAddBtn);
@@ -2150,17 +2179,19 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
 <div style="font-weight:bold;margin-bottom:12px;color:var(--color-text);">转移字卡</div>
 <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${g.name}」中的 ${g.cards.length} 张字卡转移到：</div>
   `;
-  const selTr = document.createElement("select");
+   const selTr = document.createElement("select");
   selTr.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
-  // 遍历同tab下其他分类，作为目标选项，排除自己
+  const targetCatListTr = [];
   currentGroup.categories.forEach(otherCat=>{
     if(otherCat.id !== g.id){
       const opt = document.createElement("option");
       opt.value = otherCat.id;
       opt.textContent = otherCat.name;
       selTr.appendChild(opt);
+      targetCatListTr.push(otherCat);
     }
   });
+  if (targetCatListTr.length > 0) selTr.value = targetCatListTr[0].id;
   modalTr.appendChild(selTr);
   const btnRowTr = document.createElement("div");
   btnRowTr.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
@@ -2171,15 +2202,14 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
   const confirmTrBtn = document.createElement("button");
   confirmTrBtn.textContent = "确认转移并删除";
   confirmTrBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:13px;cursor:pointer;";
-  confirmTrBtn.onclick = ()=>{
-    const targetId = selTr.value;
-    if(!targetId) return;
-    const targetCat = currentGroup.categories.find(x=>x.id === targetId);
+ confirmTrBtn.onclick = ()=>{
+    const idxTr = selTr.selectedIndex;
+    if (idxTr < 0 || idxTr >= targetCatListTr.length) return;
+    const targetCat = targetCatListTr[idxTr];
     if(!targetCat) return;
-    // 把当前分组全部卡片移动到目标分类
     targetCat.cards.push(...g.cards);
-    // 删除本分类
-    currentGroup.categories = currentGroup.categories.filter(item => item.id !== g.id);
+    // 用对象引用过滤，防止 id 重复时误删
+    currentGroup.categories = currentGroup.categories.filter(item => item !== g);
     M.saveToStorage();
     Toast.show("分类已删除，字卡已转移");
     maskTr.remove();
@@ -2510,24 +2540,25 @@ const moveBtn = document.createElement("button");
 moveBtn.textContent = "批量转移";
 moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
 moveBtn.onclick = ()=>{
-  const targetCatId = moveSel.value;
+  // 用 selectedIndex + categories 直接取对象引用，
+  // 彻底避免 moveSel.value 在 id 重复或特殊浏览器环境下返回错误 id
+  const idx = moveSel.selectedIndex;
+  if (idx < 0 || idx >= categories.length) return;
+  const targetCat = categories[idx];
+  if (!targetCat) return;
+
   const selArr = Array.from(this._selectedCards);
   if(!selArr.length){Toast.show("请勾选字卡");return;}
+
   let movedCount = 0;
-  // 模仿innerTab批量转移逻辑：纯内存数组操作，不循环调用M.moveCard
   categories.forEach(cat => {
-    if (cat.id === targetCatId) return;
-    // 找出当前分类下属于选中待转移的卡片
+    // 用对象引用比较，即使两个分组 id 相同也不会误判
+    if (cat === targetCat) return;
     const movingCards = cat.cards.filter(card => selArr.includes(card.id));
     if(movingCards.length > 0) {
-      // 源分类删掉这些卡片
       cat.cards = cat.cards.filter(card => !selArr.includes(card.id));
-      // 目标分类追加卡片
-      const targetCat = categories.find(c => c.id === targetCatId);
-      if(targetCat){
-        targetCat.cards.push(...movingCards);
-        movedCount += movingCards.length;
-      }
+      targetCat.cards.push(...movingCards);
+      movedCount += movingCards.length;
     }
   });
   M.saveToStorage();
