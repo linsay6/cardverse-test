@@ -242,10 +242,11 @@ export async function importMediaBase64Map(mediaMap, onProgress=null) {
         req.onsuccess = res;
         req.onerror = res;
       });
-    } catch (err) {
+       } catch (err) {
       console.warn("导入媒体跳过", mediaId, err);
     }
+    // 核心修复：每处理完一张图片，强制让出主线程 15 毫秒，防止手机端转码瞬间卡死
+    await new Promise(r => setTimeout(r, 15));
   }
   if(onProgress) onProgress(total, total, "媒体导入全部完成");
 }
-
