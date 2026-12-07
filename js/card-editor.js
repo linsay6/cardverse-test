@@ -582,15 +582,53 @@ export const CardEditorModule = {
       if(!file) return Toast.show("请选择JSON文件");
       mask.remove();
       let importData;
-      try{
+           try{
         const txt = await file.text();
         importData = JSON.parse(txt);
       }catch(e){
         console.error(e);
         return Toast.show("JSON解析失败，请检查文件");
       }
+
+      // ==========【新增：导入备份JSON时，innerMapByContact里面的contactId如果本地不存在，自动新建联系人】==========
+      if(importData.privateChat?.innerMapByContact && typeof importData.privateChat.innerMapByContact === "object"){
+        const contactList = Store.get("contactList", []);
+        const existIdSet = new Set(contactList.map(c=>c.id));
+        const importContactIds = Object.keys(importData.privateChat.innerMapByContact);
+        let newContactCount = 0;
+        for(const cid of importContactIds){
+          if(!existIdSet.has(cid)){
+            // 本地没有该联系人，自动新建一条基础联系人记录
+            contactList.push({
+              id: cid,
+              name: `导入联系人‑${cid}`,
+              myNick:"我",
+              avatar:"",
+              myAvatar:"",
+              taAvatarPool:[],
+              myAvatarPool:[],
+              taNickPool:[],
+              myNickPool:[],
+              taAvatarRandom:{enable:false,minHour:2,maxHour:6,lastTriggerTs:0},
+              myAvatarRandom:{enable:false,minHour:2,maxHour:6,lastTriggerTs:0},
+              taNickRandom:{enable:false,minHour:2,maxHour:6,lastTriggerTs:0},
+              myNickRandom:{enable:false,minHour:2,maxHour:6,lastTriggerTs:0},
+              taApplyIntervalHours:4,
+              pendingApplyList:[]
+            });
+            newContactCount++;
+          }
+        }
+        if(newContactCount>0){
+          await Store.setAsync("contactList", contactList);
+          Toast.show(`检测到备份内${newContactCount}个不存在的联系人，已自动创建基础联系人记录，请在联系人列表修改名字`);
+        }
+      }
+      // ==========新增预处理结束，往下原有逻辑保持原样 ==========
+
       const subgroups = M.cardGroups.custom.subgroups;
       const getSg = (sid)=> subgroups.find(s=>s.subgroupId === sid);
+      // 下面是你原本的processCardList、privateChat导入等全部原有代码，完全不改动
       const processCardList = (localList, incomingList, mode, targetContactId)=>{
         if(mode === "replaceAll"){
           return incomingList.map(item=>{
