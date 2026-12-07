@@ -486,6 +486,29 @@ export const CardEditorModule = {
           exportPayload.auditReportCategories = auditReportCategoriesCopy;
           break;
       }
+        // ===== 导出涉及联系人的基本信息，供导入端同步创建联系人 =====
+      try {
+        const _contactList = Store.get("contactList", []) || [];
+        const _involvedIds = new Set();
+        if (contactId) _involvedIds.add(contactId);
+        if (exportPayload.privateChat?.innerMapByContact) {
+          Object.keys(exportPayload.privateChat.innerMapByContact).forEach(id => _involvedIds.add(id));
+        }
+        ["funContact","trace","loveWords","askOpen","askChoice","curious","complain","check","invite"].forEach(k => {
+          const sg = exportPayload[k];
+          if (sg && Array.isArray(sg.list)) {
+            sg.list.forEach(c => { if (c && c.contactId) _involvedIds.add(c.contactId); });
+          }
+        });
+        exportPayload.contacts = Array.from(_involvedIds).map(id => {
+          const c = _contactList.find(x => x.id === id);
+          return c
+            ? { id: c.id, name: c.name || "", myNick: c.myNick || "我", avatar: c.avatar || "", myAvatar: c.myAvatar || "" }
+            : { id, name: "" };
+        });
+      } catch (e) {
+        console.warn("导出联系人信息失败（不影响字卡导出）", e);
+      }
       exportPayload.exportMeta = { exportAt:Date.now(), contactId: contactId };
       const now = new Date();
       const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -590,41 +613,78 @@ export const CardEditorModule = {
         return Toast.show("JSON解析失败，请检查文件");
       }
 
-      // ==========【新增：导入备份JSON时，innerMapByContact里面的contactId如果本地不存在，自动新建联系人】==========
-      if(importData.privateChat?.innerMapByContact && typeof importData.privateChat.innerMapByContact === "object"){
-        const contactList = Store.get("contactList", []);
-        const existIdSet = new Set(contactList.map(c=>c.id));
-        const importContactIds = Object.keys(importData.privateChat.innerMapByContact);
-        let newContactCount = 0;
-        for(const cid of importContactIds){
-          if(!existIdSet.has(cid)){
-            // 本地没有该联系人，自动新建一条基础联系人记录
-            contactList.push({
-              id: cid,
-              name: `导入联系人‑${cid}`,
-              myNick:"我",
-              avatar:"",
-              myAvatar:"",
-              taAvatarPool:[],
-              myAvatarPool:[],
-              taNickPool:[],
-              myNickPool:[],
-              taAvatarRandom:{enable:false,minHour:2,maxHour:6,lastTriggerTs:0},
-              myAvatarRandom:{enable:false,minHour:2,maxHour:6,lastTriggerTs:0},
-              taNickRandom:{enable:false,minHour:2,maxHour:6,lastTriggerTs:0},
-              myNickRandom:{enable:false,minHour:2,maxHour:6,lastTriggerTs:0},
-              taApplyIntervalHours:4,
-              pendingApplyList:[]
-            });
-            newContactCount++;
+        // ==========【导入备份JSON时，先同步联系人：本地不存在→新建；本地已存在但名字为空→用导入包补全】==========
+      (function collectImportContactIds(){
+        window.__CARD_IMPORT_CONTACT_IDS__ = new Set();
+      })();
+      {
+        const _importContactIdSet = window.__CARD_IMPORT_CONTACT_IDS__;
+        // 1) innerMapByContact 里的 contactId
+        if (importData.privateChat?.innerMapByContact && typeof importData.privateChat.innerMapByContact === "object") {
+          Object.keys(importData.privateChat.innerMapByContact).forEach(id => _importContactIdSet.add(id));
+        }
+        // 2) 各模块 list 里的 contactId（专属聊天字卡之外的六类题库、寻踪日常、今日情话等也是按联系人存的）
+        ["privateChat","funContact","trace","loveWords","askOpen","askChoice","curious","complain","check","invite"].forEach(k => {
+          const sg = importData[k];
+          if (sg && Array.isArray(sg.list)) {
+            sg.list.forEach(c => { if (c && c.contactId) _importContactIdSet.add(c.contactId); });
+          }
+        });
+        // 3) 当前桌面联系人
+        if (contactId) _importContactIdSet.add(contactId);
+
+        if (_importContactIdSet.size > 0) {
+          const contactList = Store.get("contactList", []) || [];
+          const existIdSet = new Set(contactList.map(c => c.id));
+          // 导入包里的联系人信息快照（新版本导出才带 contacts 字段；老版本没有）
+          const importContactsMap = {};
+          if (Array.isArray(importData.contacts)) {
+            importData.contacts.forEach(c => { if (c && c.id) importContactsMap[c.id] = c; });
+          }
+          let newContactCount = 0;
+          let namePatchedCount = 0;
+          for (const cid of _importContactIdSet) {
+            const ic = importContactsMap[cid] || {};
+            if (!existIdSet.has(cid)) {
+              contactList.push({
+                id: cid,
+                // 有导入包里的名字就用它；没有才退化到默认名
+                name: (ic.name && ic.name.trim()) ? ic.name.trim() : `导入联系人‑${cid}`,
+                myNick: ic.myNick || "我",
+                avatar: ic.avatar || "",
+                myAvatar: ic.myAvatar || "",
+                taAvatarPool: [],
+                myAvatarPool: [],
+                taNickPool: [],
+                myNickPool: [],
+                taAvatarRandom: { enable:false, minHour:2, maxHour:6, lastTriggerTs:0 },
+                myAvatarRandom: { enable:false, minHour:2, maxHour:6, lastTriggerTs:0 },
+                taNickRandom:   { enable:false, minHour:2, maxHour:6, lastTriggerTs:0 },
+                myNickRandom:   { enable:false, minHour:2, maxHour:6, lastTriggerTs:0 },
+                taApplyIntervalHours: 4,
+                pendingApplyList: []
+              });
+              existIdSet.add(cid);
+              newContactCount++;
+            } else if (ic.name && ic.name.trim()) {
+              // 已存在联系人：本地名字为空 → 用导入包里的名字补全
+              const local = contactList.find(c => c.id === cid);
+              if (local && !local.name) { local.name = ic.name.trim(); namePatchedCount++; }
+            }
+          }
+          if (newContactCount > 0 || namePatchedCount > 0) {
+            await Store.setAsync("contactList", contactList);
+            if (newContactCount > 0) {
+              Toast.show(`已从备份自动创建 ${newContactCount} 个联系人，并同步字卡数据，请前往联系人列表查看`);
+            } else {
+              Toast.show(`已为 ${namePatchedCount} 个已有联系人补全名字`);
+            }
+            // ★ 如你的联系人模块监听某个事件名（如 contactListUpdated / contactChange），可在此处补一行：
+            // EventBus.emit("contactListUpdated");
           }
         }
-        if(newContactCount>0){
-          await Store.setAsync("contactList", contactList);
-          Toast.show(`检测到备份内${newContactCount}个不存在的联系人，已自动创建基础联系人记录，请在联系人列表修改名字`);
-        }
       }
-      // ==========新增预处理结束，往下原有逻辑保持原样 ==========
+      // ==========联系人同步结束，往下原有字卡合并逻辑保持原样==========
 
       const subgroups = M.cardGroups.custom.subgroups;
       const getSg = (sid)=> subgroups.find(s=>s.subgroupId === sid);
