@@ -855,13 +855,13 @@ export const CardEditorModule = {
         eyeBtn.innerHTML = c.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         eyeBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);display:flex;align-items:center;" + (c.isDisabled ? "color:#999;" : "color:var(--color-main);");
         eyeBtn.onclick = () => { c.isDisabled = !c.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); };
-        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        upBtn.onclick = () => { M.moveCategorySort(c.id, "up"); renderGroupList(searchInput.value); };
-const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
+        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);";
+upBtn.onclick = () => { M.moveCategorySort(c.id, "up"); renderGroupList(searchInput.value); };
+const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);";
 downBtn.onclick = () => { M.moveCategorySort(c.id, "down"); renderGroupList(searchInput.value); };
-        const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;";
-        editBtn.onclick = () => { const n = prompt("输入新的分组名称", c.name); if (n && n.trim()) { c.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
-        const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;";
+const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
+editBtn.onclick = () => { const n = prompt("输入新的分组名称", c.name); if (n && n.trim()) { c.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
+const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
         delBtn.onclick = () => {
   if (cats.length <= 1) return Toast.show("至少保留一个分组");
   if (c.cards.length > 0) {
@@ -1954,17 +1954,17 @@ downBtn.onclick = () => { M.moveCategorySort(c.id, "down"); renderGroupList(sear
         eyeBtn.innerHTML = g.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         eyeBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);display:flex;align-items:center;" + (g.isDisabled ? "color:#999;" : "color:var(--color-main);");
         eyeBtn.onclick = () => { g.isDisabled = !g.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); };
-        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        upBtn.onclick = () => { if (idx > 0) { [currentGroup.categories[idx], currentGroup.categories[idx-1]] = [currentGroup.categories[idx-1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
-        
-        const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;";
-        downBtn.onclick = () => { if (idx < currentGroup.categories.length - 1) { [currentGroup.categories[idx], currentGroup.categories[idx+1]] = [currentGroup.categories[idx+1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
-        
-        const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;";
-        editBtn.onclick = () => { const n = prompt("输入新的分组名称", g.name); if (n && n.trim()) { g.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
-        
-       const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;";
-delBtn.onclick = () => {
+        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);";
+upBtn.onclick = () => { if (idx > 0) { [currentGroup.categories[idx], currentGroup.categories[idx-1]] = [currentGroup.categories[idx-1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
+
+const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);";
+downBtn.onclick = () => { if (idx < currentGroup.categories.length - 1) { [currentGroup.categories[idx], currentGroup.categories[idx+1]] = [currentGroup.categories[idx+1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
+
+const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
+editBtn.onclick = () => { const n = prompt("输入新的分组名称", g.name); if (n && n.trim()) { g.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
+
+const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
+        delBtn.onclick = () => {
   if (currentGroup.categories.length <= 1) return Toast.show("至少保留一个分组");
   // 空分类：原有确认删除逻辑不变
   if(g.cards.length === 0){
