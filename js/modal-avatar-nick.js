@@ -212,11 +212,18 @@ export const ModalAvatarNick = {
     if(isNickApply){
       titleText = isMeSend ? "我的换昵称邀请" : "TA的换昵称邀请";
       descText = applyObj.desc || "";
-    }else{
-      titleText = isMeSend ? "我的换头像邀请" : "TA的换头像邀请";
-      descText = isMeSend ? "你邀请TA更换头像" : "TA邀请你换上这个头像";
+        }else{
+      titleText = isMeSend ? "我的换头像邀请" : `${this.contactInfo.name}的换头像邀请`;
+      if(isMeSend){
+        descText = "你邀请TA更换头像";
+      }else{
+        if(applyObj.targetType === "taAvatar"){
+          descText = `${this.contactInfo.name}申请更换自己的头像`;
+        }else if(applyObj.targetType === "myAvatar"){
+          descText = `${this.contactInfo.name}邀请你换上这个头像`;
+        }
+      }
     }
-
     // 昵称申请不渲染图片DOM
     let previewHtml = "";
     if(!isNickApply){
@@ -776,11 +783,11 @@ export const ModalAvatarNick = {
     const simAvatarBtn = panel.querySelector("#sim-ta-avatar");
     const simNickBtn = panel.querySelector("#sim-ta-nick");
     if (simAvatarBtn) {
-      simAvatarBtn.onclick = () => {
+            simAvatarBtn.onclick = () => {
         const fakeApply = {
-          targetType: "myAvatar",
+          targetType: "taAvatar",
           newVal: "",
-          desc: "TA向我发起变更我的头像申请",
+          desc: "TA发起变更自己头像申请",
           from: "ta"
         };
         this.openApplyCountdownModal(fakeApply);
