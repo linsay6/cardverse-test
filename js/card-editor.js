@@ -2385,13 +2385,24 @@ const moveBtn = document.createElement("button");
 moveBtn.textContent = "批量转移";
 moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
 moveBtn.onclick = ()=>{
-  const targetCat = moveSel.value;
+  const targetCatId = moveSel.value;
   const selArr = Array.from(this._selectedCards);
   if(!selArr.length){Toast.show("请勾选字卡");return;}
+  // 每次查找实时从最新categories获取，不使用旧allCards快照
   selArr.forEach(cardId=>{
-    const info = allCards.find(x=>x.id===cardId);
-    if(info && info.categoryId !== targetCat){
-      M.moveCard(cardId, info.categoryId, targetCat);
+    let findInfo = null;
+    let sourceCatId = null;
+    // 遍历实时最新分类列表查找该卡片真实所在分类
+    for(const cat of categories){
+      const findCard = cat.cards.find(c => c.id === cardId);
+      if(findCard){
+        findInfo = findCard;
+        sourceCatId = cat.id;
+        break;
+      }
+    }
+    if(findInfo && sourceCatId !== targetCatId){
+      M.moveCard(cardId, sourceCatId, targetCatId);
     }
   });
   this._selectedCards.clear();
