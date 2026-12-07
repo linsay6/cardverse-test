@@ -2297,14 +2297,24 @@ dedupBtn.textContent = "一键去重";
 dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
 dedupBtn.onclick = () => {
   if(categories.length === 0){ Toast.show("暂无分类"); return; }
-  const catNameList = categories.map((c,idx)=>`${idx}: ${c.name}`).join("\n");
-  const inputVal = prompt(`选择需要去重的分类序号:\n${catNameList}`,"0");
-  if(inputVal === null) return;
-  const selIdx = Number(inputVal);
-  if(Number.isNaN(selIdx) || selIdx < 0 || selIdx >= categories.length){ Toast.show("输入序号无效"); return; }
-  const targetCat = categories[selIdx];
-  const count = M.deduplicateCategory(targetCat.id);
-  Toast.show(`去重完成【${targetCat.name}】，剩余 ${count} 张`);
+  if(!confirm("确定执行【跨全部分类】字卡去重？\n会按字卡content内容全局查重，保留第一次出现的卡片，删除后续重复项。")) return;
+  const allCards = M.getAllAuditCards();
+  const seenContent = new Set();
+  let removeCount = 0;
+  categories.forEach(cat=>{
+    const newCards = [];
+    cat.cards.forEach(card=>{
+      if(!seenContent.has(card.content)){
+        seenContent.add(card.content);
+        newCards.push(card);
+      }else{
+        removeCount++;
+      }
+    });
+    cat.cards = newCards;
+  });
+  M.saveToStorage();
+  Toast.show(`跨分类去重完成，删除重复${removeCount}张，剩余${seenContent.size}张`);
   this.render();
 };
 const moveWrap = document.createElement("span");
