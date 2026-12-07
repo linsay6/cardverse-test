@@ -420,17 +420,18 @@ export const CardEditorModule = {
       const rawSubgroups = JSON.parse(JSON.stringify(M.cardGroups.custom.subgroups));
       const exportPayload = {};
       const sgGlobal = rawSubgroups.find(s=>s.subgroupId === "custom-global");
-          // 专属字卡：只导出当前联系人的独立 innerMap，不会污染其他联系人
       const sgContactOriginal = M.cardGroups.custom.subgroups.find(s=>s.subgroupId === "custom-contact");
       let sgContactFiltered = null;
       if (sgContactOriginal) {
-        const contactInnerMap = contactId ? this._ensureContactInnerMap(sgContactOriginal, contactId) : (sgContactOriginal.innerMap || []);
                 sgContactFiltered = {
           subgroupId: sgContactOriginal.subgroupId,
           name: sgContactOriginal.name,
-          innerMap: JSON.parse(JSON.stringify(contactInnerMap)),
+          // innerMap保留原始公用兜底字段，不再只截取当前联系人
+          innerMap: JSON.parse(JSON.stringify(sgContactOriginal.innerMap || [])),
+          // ✅导出完整全部联系人innerMapByContact，不再裁剪
           innerMapByContact: sgContactOriginal.innerMapByContact ? JSON.parse(JSON.stringify(sgContactOriginal.innerMapByContact)) : null,
-          list: Array.isArray(sgContactOriginal.list) ? JSON.parse(JSON.stringify(sgContactOriginal.list.filter(c => c.contactId === contactId))) : []
+          // list字段导出全部，不要过滤contactId；list是旧版兼容字段
+          list: Array.isArray(sgContactOriginal.list) ? JSON.parse(JSON.stringify(sgContactOriginal.list)) : []
         };
       }
 
@@ -518,7 +519,8 @@ export const CardEditorModule = {
     const noteDom = document.createElement("div");
     noteDom.style.cssText = "font-size:12px;color:var(--color-text-2);margin-bottom:14px;line-height:1.5;border:1px dashed var(--color-border);padding:10px;border-radius:8px;";
     noteDom.innerText = `⚠注意：
-• 【专属】模块导入会写入当前桌面联系人；来自别的桌面，请先切换对应联系人
+• ✅【全量导出】会包含**全部联系人**的专属字卡数据(innerMapByContact完整保存)
+• 【专属】模块导入：innerMapByContact会恢复全部联系人；list旧格式会写入当前桌面联系人；来自别的桌面，请先切换对应联系人
 • 文件不存在的模块，不会改动本地现有数据
 • 文件包含【审核报告字卡】则处理；不含则不会改动审核报告页数据
 • 整包替换：文件包含的模块会清空重写；追加合并：保留原有，按内容去重并入（推荐）`;
