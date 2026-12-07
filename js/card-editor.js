@@ -954,11 +954,17 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     const singleAddInput = document.createElement("input"); singleAddInput.placeholder = "单个新分组名称"; singleAddInput.style.cssText = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:13px;";
     
     const singleAddBtn = document.createElement("button"); singleAddBtn.textContent = "单个新增"; singleAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
-       singleAddBtn.onclick = () => {
+             singleAddBtn.onclick = () => {
       const name = singleAddInput.value.trim();
       if(!name) return Toast.show("请输入分组名称");
-      if(currentGroup.categories.some(g => g.name === name)) return Toast.show("名称已存在");
-      currentGroup.categories.push({ id: "inner_cat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8), name: name, expanded: true, isDisabled: false, cards: [] });
+      const _allCats = M.getAuditCategories();
+      if(_allCats.some(g => g.name === name)) return Toast.show("名称已存在");
+      // 统一走 M.addCategory，保证写进内部真实状态
+      if (typeof M.addCategory === "function") {
+        M.addCategory(name);
+      } else {
+        _allCats.push({ id: "inner_cat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8), name: name, expanded: true, isDisabled: false, cards: [] });
+      }
       singleAddInput.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
     };
     const batchAddBtn = document.createElement("button"); batchAddBtn.textContent = "批量解析新增"; batchAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
@@ -984,22 +990,28 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     modal.style.cssText = "background:var(--color-bg);border-radius:14px;padding:20px;width:80%;max-width:320px;box-shadow:0 4px 12px rgba(0,0,0,0.2);";
     modal.innerHTML = `<div style="font-weight:bold;margin-bottom:12px;color:var(--color-text);">转移字卡</div>
 <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${cat.name}」中的 ${cat.cards.length} 张字卡转移到：</div>`;
-        const sel = document.createElement("select");
+
+    const sel = document.createElement("select");
     sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
-    let firstSet = false;
+
+    // 用本地数组记录每个 option 对应的目标分类对象；
+    // 确认时通过 selectedIndex 精确定位，避免 sel.value 在某些浏览器/环境不同步导致拿到错误 id
+    const targetCatList = [];
     categories.forEach(c => {
       if (c.id !== cat.id) {
         const opt = document.createElement("option");
         opt.value = c.id;
         opt.textContent = c.name;
-        if(!firstSet){
-          opt.selected = true;
-          firstSet = true;
-        }
         sel.appendChild(opt);
+        targetCatList.push(c);
       }
     });
+    // appendChild 完成后再设置初始选中项（修复 sel.value 停留默认第一项的 bug）
+    if (targetCatList.length > 0) {
+      sel.value = targetCatList[0].id;
+    }
     modal.appendChild(sel);
+
     const btnRow = document.createElement("div");
     btnRow.style.cssText = "display:flex;gap:8px;justify-content:flex-end;";
     const cancelBtn = document.createElement("button");
@@ -1010,9 +1022,12 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     confirmBtn.textContent = "确认转移并删除";
     confirmBtn.style.cssText = "padding:8px 16px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:13px;cursor:pointer;";
     confirmBtn.onclick = () => {
-      const targetCatId = sel.value;
-      if (!targetCatId) return;
-      M.deleteCategory(cat.id, targetCatId);
+      // 关键修复：用 selectedIndex 从 targetCatList 中取目标对象，不依赖 sel.value
+      const idx = sel.selectedIndex;
+      if (idx < 0 || idx >= targetCatList.length) return;
+      const targetCat = targetCatList[idx];
+      if (!targetCat || !targetCat.id) return;
+      M.deleteCategory(cat.id, targetCat.id);
       Toast.show("分类已删除，字卡已转移");
       mask.remove();
       if (typeof onSuccessCallback === "function") onSuccessCallback();
