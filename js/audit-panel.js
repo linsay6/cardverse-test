@@ -881,10 +881,17 @@ const AuditPanelModule = {
     const moveWrap = document.createElement("span");
     moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
     const moveSel = document.createElement("select");
-    categories.forEach(c => {
-      const opt = document.createElement("option"); opt.value = c.id; opt.textContent = c.name; moveSel.appendChild(opt);
-    });
-    moveSel.style.fontSize = "11px";
+categories.forEach((c, idx) => {
+  const opt = document.createElement("option");
+  opt.value = c.id;
+  opt.textContent = c.name;
+  // 强制把第一个选项标记为selected，消除浏览器默认选中异常
+  if(idx === 0){
+    opt.selected = true;
+  }
+  moveSel.appendChild(opt);
+});
+moveSel.style.fontSize = "11px";
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
     moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
