@@ -7,14 +7,6 @@ import { SettingModule } from './setting.js';
 import { AuditCardModule } from './audit.js';
 import { AuditPanelModule } from './audit-panel.js';
 import { ModalAvatarNick } from './modal-avatar-nick.js';
-// =====新增：原作者备份模块导入=====
-import * as DataBackup from './core/data-backup.js';
-// 挂载到全局window，供setting.js UI按钮调用，和原作者行为对齐
-window.runBackupExport = DataBackup.runBackupExport;
-window.runChatExport = DataBackup.runChatExport;
-window.runChatAllImport = DataBackup.runChatAllImport;
-window.mochiExportFile = DataBackup.mochiExportFile;
-window.mochiExportBlob = DataBackup.mochiExportBlob;
 window.$Toast = Toast;
 window.$Theme = ThemeManager;
 // 挂载ChatModule到全局，供头像昵称互动模块调用系统通知
