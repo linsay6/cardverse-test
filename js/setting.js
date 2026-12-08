@@ -682,16 +682,17 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
       }
     }
     // 导入导出按钮绑定
-        const exportBtn = document.getElementById("btn-export-all");
+      const exportBtn = document.getElementById("btn-export-all");
     if(exportBtn){
       exportBtn.onclick = async ()=>{
         const mode = await this.showBackupModeSelect("选择导出范围",[
           {label:"完整备份【⚠会打包图片/语音，文件体积会明显变大】（全部数据，含音乐图片语音）",mode:"full"},
           {label:"不含音乐（跳过上传歌曲，其余完整，仍打包图片语音）",mode:"noMusic"},
-          {label:"仅聊天记录（只导出联系人与聊天，不导出图片语音）",mode:"onlyChat"}
+          {label:"仅聊天记录（只导出联系人与聊天，不导出图片语音）",mode:"chat"}
         ]);
         if(mode){
-          await this.exportAllData(mode);
+          // 调用原作者data‑backup.js全局导出，替换本文件简易exportAllData
+          await window.runBackupExport(mode);
         }
       };
     }
@@ -700,10 +701,11 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
       importBtn.onclick = async ()=>{
         const mode = await this.showBackupModeSelect("选择导入范围",[
           {label:"完整备份（覆盖本机全部数据）",mode:"full"},
-          {label:"仅聊天记录（只恢复联系人与聊天，其余不动）",mode:"onlyChat"}
+          {label:"仅聊天记录（只恢复联系人与聊天，其余不动）",mode:"chat"}
         ]);
         if(mode){
-          await this.importData(mode);
+          // 调用原作者data‑backup.js全局导入，替换本文件简易importData
+          await window.runChatAllImport(mode);
         }
       };
     }
