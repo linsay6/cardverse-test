@@ -3,8 +3,28 @@
  * 从data‑backup.js剥离出来的纯工具，移除全部Mochi业务逻辑，Cardverse专用
  * 能力：流式JSON下载、微信QQ内置浏览器下载兼容、IDB游标遍历、localStorage全量扫描、备份元信息常量
  */
+/**
+ * Blob 转可 JSON 序列化对象
+ */
+async function blobToSerializableObj(blob) {
+  const ab = await blob.arrayBuffer();
+  return {
+    _blobRaw: true,
+    type: blob.type,
+    data: Array.from(new Uint8Array(ab))
+  };
+}
 
-export const BACKUP_FORMAT_VERSION = 1;
+/**
+ * 序列化对象还原成 Blob
+ */
+function serializableObjToBlob(obj) {
+  if (!obj || !obj._blobRaw) return null;
+  const uint = new Uint8Array(obj.data);
+  return new Blob([uint], { type: obj.type });
+}
+
+export const BACKUP_FORMAT_VERSION = 3;
 
 /**
  * UA判断：是否微信/QQ内置浏览器
