@@ -250,6 +250,11 @@ export const ModalAvatarNick = {
     if(previewImg){
      (async ()=>{
     let srcVal = applyObj.newVal;
+    // 弹窗关闭前释放上一次的blob对象URL，防止内存泄露+裂图报错
+    if(previewImg.dataset.objUrl){
+      try{ URL.revokeObjectURL(previewImg.dataset.objUrl); }catch(e){}
+      previewImg.dataset.objUrl = "";
+    }
     if(srcVal.startsWith("http://") || srcVal.startsWith("https://")){
       previewImg.src = srcVal;
     }else if(_isMediaId(srcVal)){
@@ -261,6 +266,8 @@ export const ModalAvatarNick = {
       }else{
         console.warn("头像弹窗预览找不到媒体资源 id=", srcVal);
       }
+    }else{
+      previewImg.src = "";
     }
 })();
     }
