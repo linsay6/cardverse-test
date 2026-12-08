@@ -248,28 +248,14 @@ export const ModalAvatarNick = {
     // 只有头像申请才执行图片加载逻辑；昵称申请直接跳过
     let previewImg = modal.querySelector("#preview-img");
     if(previewImg){
-     (async ()=>{
-    let srcVal = applyObj.newVal;
-    // 弹窗关闭前释放上一次的blob对象URL，防止内存泄露+裂图报错
-    if(previewImg.dataset.objUrl){
-      try{ URL.revokeObjectURL(previewImg.dataset.objUrl); }catch(e){}
-      previewImg.dataset.objUrl = "";
-    }
-    if(srcVal.startsWith("http://") || srcVal.startsWith("https://")){
-      previewImg.src = srcVal;
-    }else if(_isMediaId(srcVal)){
-      const blob = await getMediaBlob(srcVal);
-      if(blob){
-        const objUrl = blobToObjectUrl(blob);
-        previewImg.src = objUrl;
-        previewImg.dataset.objUrl = objUrl;
-      }else{
-        console.warn("头像弹窗预览找不到媒体资源 id=", srcVal);
-      }
-    }else{
-      previewImg.src = "";
-    }
-})();
+      (async ()=>{
+          const blob = await getMediaBlob(applyObj.newVal);
+          if(blob){
+              const objUrl = blobToObjectUrl(blob);
+              previewImg.src = objUrl;
+              previewImg.dataset.objUrl = objUrl;
+          }
+      })();
     }
 
     const countText = modal.querySelector("#count-text");
@@ -660,20 +646,16 @@ export const ModalAvatarNick = {
         img.style.height="100%";
         img.style.objectFit="cover";
         (async ()=>{
-    if(src.startsWith("http://") || src.startsWith("https://")){
-      img.src = src;
-    }else if(_isMediaId(src)){
-      const blob = await getMediaBlob(src);
-      if(blob){
-        const objUrl = blobToObjectUrl(blob);
-        img.src = objUrl;
-        img.dataset.objUrl = objUrl;
-      }else{
-        img.alt="图片加载失败";
-        console.warn("头像池加载失败 mediaId=", src);
-      }
-    }
-})();
+            const blob = await getMediaBlob(src);
+            if(blob){
+                const objUrl = blobToObjectUrl(blob);
+                img.src = objUrl;
+                img.dataset.objUrl = objUrl;
+            }else{
+                img.alt="图片加载失败";
+            }
+        })();
+
         const delBtn = document.createElement("button");
         delBtn.dataset.delIdx = String(idx);
         delBtn.style.position="absolute";
