@@ -10,25 +10,42 @@ function _isMediaId(ref) {
 // 把 mediaId 解析成可直接给 img.src / audio.src 使用的地址；老 dataURL 原样返回
 async function _resolveMediaUrl(ref) {
   if (!ref) return "";
+  // 未来云端图片http/https链接直接返回，不读取IndexedDB
+  if (ref.startsWith("http://") || ref.startsWith("https://")) {
+    return ref;
+  }
   if (_isMediaId(ref)) {
     const blob = await getMediaBlob(ref);
     if (blob) return blobToObjectUrl(blob);
+    console.warn("_resolveMediaUrl 找不到媒体资源 mediaId=", ref);
     return "";
   }
   return ref;
 }
+
 // 导入老备份时，若 content 仍是 base64 dataURL，自动转存独立媒体库并返回 mediaId；其余原样返回
 async function _importResolveContent(content) {
-  if (typeof content === "string" && content.startsWith("data:")) {
+  if (typeof content !== "string") return content;
+  if (content.startsWith("data:")) {
     try {
       const blob = dataUrlToBlob(content);
       return await saveMediaBlob(blob);
     } catch (e) {
+      console.warn("导入 dataURL 转媒体失败", e);
       return content;
     }
   }
+  if (_isMediaId(content)) {
+    // 导入 mediaId，校验当前媒体库是否存在
+    const blob = await getMediaBlob(content);
+    if (!blob) {
+      console.warn("导入 mediaId 但是媒体库找不到对应资源，id =", content);
+    }
+    return content;
+  }
   return content;
 }
+
 const SVG_TRASH = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 const SVG_PENCIL = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"></path><path d="m15 6 4 4"></path></svg>`;
 const SVG_EYE_OPEN = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>`;
