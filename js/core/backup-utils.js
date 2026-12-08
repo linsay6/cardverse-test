@@ -53,11 +53,16 @@ export async function safeBlobDownload(blob, filename) {
  * 注意：仅根对象层级添加换行缩进，嵌套对象/数组内部保持压缩，避免复杂递归引入bug
  * @param {object} obj 要导出的备份根对象
  * @param {string} fileName
+ * @param {Function} [onExportProgress] 可选导出进度回调 (current, total)=>{}
  */
-export async function streamJsonDownload(obj, fileName) {
+export async function streamJsonDownload(obj, fileName, onExportProgress) {
   const { ReadableStream } = window;
+  const entries = Object.entries(obj);
+  const total = entries.length;
+
   if (!ReadableStream) {
     // 环境不支持流才降级完整序列化
+    if(typeof onExportProgress === 'function') onExportProgress(total, total);
     const str = JSON.stringify(obj, null, 2);
     const blob = new Blob([str], { type: 'application/json' });
     await safeBlobDownload(blob, fileName);
@@ -69,13 +74,13 @@ export async function streamJsonDownload(obj, fileName) {
   const stream = new ReadableStream({
     start(controller) {
       controller.enqueue(encoder.encode('{\r\n'));
-      const entries = Object.entries(obj);
       let idx = 0;
 
       function pushNext() {
         if (idx >= entries.length) {
           controller.enqueue(encoder.encode('\r\n}'));
           controller.close();
+          if(typeof onExportProgress === 'function') onExportProgress(total, total);
           return;
         }
         const [k, v] = entries[idx];
@@ -86,6 +91,7 @@ export async function streamJsonDownload(obj, fileName) {
         first = false;
         const chunk = `${prefix}  ${keyJson}:${valJson}`;
         controller.enqueue(encoder.encode(chunk));
+        if(typeof onExportProgress === 'function') onExportProgress(idx, total);
         setTimeout(pushNext, 0);
       }
       pushNext();
