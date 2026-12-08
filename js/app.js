@@ -63,17 +63,6 @@ const TabManager = {
 window.TabManager = TabManager;
 async function bootstrap() {
   console.log("应用开始初始化");
-
-  // =========新增：等待media‑idb模块执行完毕后，再加载data‑backup.js普通脚本=========
-  await new Promise((resolve, reject) => {
-    const scriptEl = document.createElement('script');
-    scriptEl.src = "js/core/data-backup.js";
-    scriptEl.onload = resolve;
-    scriptEl.onerror = reject;
-    document.body.appendChild(scriptEl);
-  });
-  // =========================================================================
-
   ThemeManager.load();
   TabManager.init();
   // ✅新增：初始化审核弹窗面板
