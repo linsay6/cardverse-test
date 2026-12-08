@@ -100,11 +100,9 @@
       <button class="tab-btn" data-tab="setting">设置</button>
     </div>
   </div>
-<!--顺序不能乱 -->
-<!-- idb.js、data‑backup.js是IIFE普通脚本！！！不能加 type="module"！！！ -->
 <script src="js/core/idb.js"></script>
-<script src="js/core/data-backup.js"></script>
-<!-- 全局普通脚本，输出window.PRESET_RAW_CARD_DATA -->
+<!-- 注意：data‑backup.js移到app.js模块内部动态import，此处删掉这一行！ -->
+<!--普通全局脚本，输出window.PRESET_RAW_CARD_DATA -->
 <script src="./js/preset-card-data.js"></script>
 <!-- audit.js含有import/export，标记type="module" -->
 <script type="module" src="./js/audit.js"></script>
