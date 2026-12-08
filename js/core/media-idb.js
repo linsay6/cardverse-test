@@ -229,6 +229,62 @@ export async function importMediaBase64Map(mediaMap) {
     }
   }
  }
+/**
+ * 【新接口】导出全部媒体原始Blob对象映射 {mediaId:Blob}
+ */
+export async function exportAllMediaBlobMap() {
+  const db = await initMediaDB();
+  const list = await new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_MEDIA, "readonly");
+    const store = tx.objectStore(STORE_MEDIA);
+    const cursorReq = store.openCursor();
+    const arr = [];
+    cursorReq.onsuccess = (e) => {
+      const cursor = e.target.result;
+      if (cursor) {
+        arr.push({ mediaId: cursor.value.mediaId, blob: cursor.value.blob });
+        cursor.continue();
+      } else {
+        resolve(arr);
+      }
+    };
+    cursorReq.onerror = () => reject(new Error("读取媒体库列表失败"));
+  });
+  const blobMap = {};
+  for (const item of list) {
+    blobMap[item.mediaId] = item.blob;
+  }
+  return blobMap;
+}
+
+/**
+ * 【新接口】批量导入Blob媒体映射，返回成功失败计数
+ * @param {Object<string, Blob>} blobMap
+ * @returns {Promise<{success:number,fail:number}>}
+ */
+export async function importAllMediaBlobMap(blobMap) {
+  if (!blobMap || typeof blobMap !== "object") return { success: 0, fail: 0 };
+  const db = await initMediaDB();
+  let success = 0;
+  let fail = 0;
+  const entries = Object.entries(blobMap);
+  for (const [mediaId, blob] of entries) {
+    try {
+      const tx = db.transaction(STORE_MEDIA, "readwrite");
+      const store = tx.objectStore(STORE_MEDIA);
+      await new Promise((res) => {
+        const req = store.put({ mediaId, blob, createAt: Date.now() });
+        req.onsuccess = res;
+        req.onerror = res;
+      });
+      success++;
+    } catch (err) {
+      console.warn("导入媒体跳过", mediaId, err);
+      fail++;
+    }
+  }
+  return { success, fail };
+}
 //====追加开始：挂载全局window，供非ESM的data‑backup.js调用，原有逻辑完全不变====
 if (typeof window !== "undefined") {
     window.exportAllMediaToBase64Map = exportAllMediaToBase64Map;
