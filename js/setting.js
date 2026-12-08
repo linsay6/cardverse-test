@@ -271,8 +271,9 @@ export const SettingModule = {
             }
           }
         }
-        Toast.show('✅ 导入完成，即将刷新页面');
-        setTimeout(() => location.reload(), 800);
+       Toast.show('✅ 导入完成，等待数据写入磁盘，请稍候，不要关闭页面...');
+        // 移动端修复：放大等待时长，给localStorage足够时间完成大批量写入；鸿蒙WebView写入速度慢
+        setTimeout(() => location.reload(), 2200);
       };
       input.click();
     } catch (err) {
