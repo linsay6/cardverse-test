@@ -238,6 +238,20 @@ export const SettingModule = {
         }
 
         const keys = Object.keys(data);
+                // 先恢复媒体附件（保留原有逻辑）
+        let mediaOk = true;
+        if (data._mediaAttach && typeof data._mediaAttach === "object") {
+          try {
+            await importMediaBase64Map(data._mediaAttach);
+          } catch (mediaErr) {
+            mediaOk = false;
+            console.warn("媒体附件恢复失败", mediaErr);
+          }
+        }
+
+        Toast.show("正在逐条写入数据，请不要关闭页面，手机耐心等待...");
+
+        // 逐条等待写入完成
         if(importMode === "onlyChat"){
           for (const k of keys) {
             if (k === '_backupMeta' || k === '_mediaAttach') continue;
@@ -264,8 +278,14 @@ export const SettingModule = {
             }
           }
         }
-        Toast.show('✅ 导入完成，等待数据写入磁盘，请稍候，不要关闭页面...');
-        setTimeout(() => location.reload(), 2200);
+
+        // 全部写入结束之后
+        if (!mediaOk) {
+          Toast.show("✅ 文字数据写入完成，但媒体图片/语音恢复失败！请手动刷新");
+        } else {
+          Toast.show("✅ 全部数据导入完成！现在可以刷新页面了");
+        }
+        // 删掉自动刷新！改成人工确认，避免手机还没落盘就刷新丢数据
       };
       input.click();
     } catch (err) {
