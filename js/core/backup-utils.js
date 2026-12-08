@@ -49,14 +49,15 @@ export async function safeBlobDownload(blob, filename) {
 }
 
 /**
- * 流式JSON生成下载（ReadableStream分片输出，不把完整JSON字符串放内存）
+ * 流式JSON生成下载：根层级换行缩进，保留分片防内存溢出，兼容微信QQ浏览器
+ * 注意：仅根对象层级添加换行缩进，嵌套对象/数组内部保持压缩，避免复杂递归引入bug
  * @param {object} obj 要导出的备份根对象
  * @param {string} fileName
  */
 export async function streamJsonDownload(obj, fileName) {
   const { ReadableStream } = window;
   if (!ReadableStream) {
-    // 环境不支持流，降级普通JSON.stringify
+    // 环境不支持流才降级完整序列化
     const str = JSON.stringify(obj, null, 2);
     const blob = new Blob([str], { type: 'application/json' });
     await safeBlobDownload(blob, fileName);
@@ -67,13 +68,13 @@ export async function streamJsonDownload(obj, fileName) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     start(controller) {
-      controller.enqueue(encoder.encode('{'));
+      controller.enqueue(encoder.encode('{\n')); // 根左大括号加换行
       const entries = Object.entries(obj);
       let idx = 0;
 
       function pushNext() {
         if (idx >= entries.length) {
-          controller.enqueue(encoder.encode('}'));
+          controller.enqueue(encoder.encode('\n}')); // 换行再闭合根大括号
           controller.close();
           return;
         }
@@ -81,10 +82,12 @@ export async function streamJsonDownload(obj, fileName) {
         idx++;
         const keyJson = JSON.stringify(k);
         const valJson = JSON.stringify(v);
-        const chunk = (first ? '' : ',') + `${keyJson}:${valJson}`;
+        // 根层级：逗号 + 换行 + 两个空格缩进
+        const prefix = first ? '' : ',\n';
         first = false;
+        const chunk = `${prefix}  ${keyJson}:${valJson}`;
         controller.enqueue(encoder.encode(chunk));
-        // 让出事件循环，防止阻塞UI
+        // 让出事件循环，防止UI阻塞
         setTimeout(pushNext, 0);
       }
       pushNext();
