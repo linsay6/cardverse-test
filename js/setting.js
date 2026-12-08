@@ -3,6 +3,8 @@ import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 import { EventBus } from './core/context.js';
 import { exportAllMediaToBase64Map, importMediaBase64Map } from './core/media-idb.js';
+// 新增导入备份工具
+import { streamJsonDownload, scanAllLocalStorage, BACKUP_FORMAT_VERSION } from './core/backup-utils.js';
 
 export const SettingModule = {
   rootEl: null,
