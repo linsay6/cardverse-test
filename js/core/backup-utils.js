@@ -6,7 +6,7 @@
 /**
  * Blob 转可 JSON 序列化对象
  */
-async function blobToSerializableObj(blob) {
+export async function blobToSerializableObj(blob) {
   const ab = await blob.arrayBuffer();
   return {
     _blobRaw: true,
@@ -18,7 +18,7 @@ async function blobToSerializableObj(blob) {
 /**
  * 序列化对象还原成 Blob
  */
-function serializableObjToBlob(obj) {
+export function serializableObjToBlob(obj) {
   if (!obj || !obj._blobRaw) return null;
   const uint = new Uint8Array(obj.data);
   return new Blob([uint], { type: obj.type });
@@ -163,12 +163,3 @@ export async function scanIDBStore(db, storeName) {
     req.onerror = () => reject(req.error);
   });
 }
-export {
-  streamJsonDownload,
-  scanAllLocalStorage,
-  scanIDBStore,
-  isWechatOrQQBrowser,
-  safeBlobDownload,
-  blobToSerializableObj,
-  serializableObjToBlob
-};
