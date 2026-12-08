@@ -91,7 +91,7 @@ export async function streamJsonDownload(obj, fileName) {
     }
   });
 
-  const resp = new Response(stream, { headers: { 'Content‑Type': 'application/json' } });
+  const resp = new Response(stream, { headers: { 'Content-Type': 'application/json' } });
   const blob = await resp.blob();
   await safeBlobDownload(blob, fileName);
 }
