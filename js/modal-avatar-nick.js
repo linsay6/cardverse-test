@@ -248,14 +248,21 @@ export const ModalAvatarNick = {
     // 只有头像申请才执行图片加载逻辑；昵称申请直接跳过
     let previewImg = modal.querySelector("#preview-img");
     if(previewImg){
-      (async ()=>{
-          const blob = await getMediaBlob(applyObj.newVal);
-          if(blob){
-              const objUrl = blobToObjectUrl(blob);
-              previewImg.src = objUrl;
-              previewImg.dataset.objUrl = objUrl;
-          }
-      })();
+     (async ()=>{
+    let srcVal = applyObj.newVal;
+    if(srcVal.startsWith("http://") || srcVal.startsWith("https://")){
+      previewImg.src = srcVal;
+    }else if(_isMediaId(srcVal)){
+      const blob = await getMediaBlob(srcVal);
+      if(blob){
+        const objUrl = blobToObjectUrl(blob);
+        previewImg.src = objUrl;
+        previewImg.dataset.objUrl = objUrl;
+      }else{
+        console.warn("头像弹窗预览找不到媒体资源 id=", srcVal);
+      }
+    }
+})();
     }
 
     const countText = modal.querySelector("#count-text");
@@ -646,16 +653,20 @@ export const ModalAvatarNick = {
         img.style.height="100%";
         img.style.objectFit="cover";
         (async ()=>{
-            const blob = await getMediaBlob(src);
-            if(blob){
-                const objUrl = blobToObjectUrl(blob);
-                img.src = objUrl;
-                img.dataset.objUrl = objUrl;
-            }else{
-                img.alt="图片加载失败";
-            }
-        })();
-
+    if(src.startsWith("http://") || src.startsWith("https://")){
+      img.src = src;
+    }else if(_isMediaId(src)){
+      const blob = await getMediaBlob(src);
+      if(blob){
+        const objUrl = blobToObjectUrl(blob);
+        img.src = objUrl;
+        img.dataset.objUrl = objUrl;
+      }else{
+        img.alt="图片加载失败";
+        console.warn("头像池加载失败 mediaId=", src);
+      }
+    }
+})();
         const delBtn = document.createElement("button");
         delBtn.dataset.delIdx = String(idx);
         delBtn.style.position="absolute";
