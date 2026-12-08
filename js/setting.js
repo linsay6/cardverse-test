@@ -181,9 +181,11 @@ export const SettingModule = {
       if(exportMode === "onlyChat") suffix = "-仅聊天记录";
       const fileName = `Cardverse数据备份-${y}-${m}-${day}${suffix}.json`;
 
-      // 【核心改动】使用streamJsonDownload流式输出，不再JSON.stringify完整大对象，兼容微信QQ
-      await streamJsonDownload(backupData, fileName);
-      Toast.show(`备份文件已下载：${fileName}`);
+      // 【核心改动】使用streamJsonDownload流式输出，不再JSON.stringify完整大对象，兼容微信QQ，增加导出进度回调
+      await streamJsonDownload(backupData, fileName, (current, total)=>{
+        Toast.show(`正在导出备份 ${current}/${total}`);
+      });
+      Toast.show(`✅备份文件已下载：${fileName}`);
     } catch (err) {
       console.error('导出失败', err);
       Toast.show('导出失败：' + err.message);
@@ -193,7 +195,7 @@ export const SettingModule = {
    * @param {string} importMode full|onlyChat
    * full完整备份覆盖全部；onlyChat仅聊天记录，只恢复contactList和聊天会话，其他设置/字卡/审核配置不动
    */
-  async importData(importMode="full") {
+   async importData(importMode="full") {
     try {
       const input = document.createElement('input');
       input.type = 'file';
@@ -227,20 +229,11 @@ export const SettingModule = {
         if (!confirm(confirmTip)) {
           return;
         }
-        Toast.show('正在写入数据，请不要关闭页面，鸿蒙手机耐心等待...');
 
-        if (data._mediaAttach && typeof data._mediaAttach === "object") {
-          try {
-            await importMediaBase64Map(data._mediaAttach);
-          } catch (mediaErr) {
-            console.warn("媒体附件恢复失败", mediaErr);
-          }
-        }
-
-        const keys = Object.keys(data);
-                // 先恢复媒体附件（保留原有逻辑）
+        // --------媒体恢复--------
         let mediaOk = true;
         if (data._mediaAttach && typeof data._mediaAttach === "object") {
+          Toast.show("正在导入媒体图片/语音...");
           try {
             await importMediaBase64Map(data._mediaAttach);
           } catch (mediaErr) {
@@ -249,19 +242,20 @@ export const SettingModule = {
           }
         }
 
-        Toast.show("正在逐条写入数据，请不要关闭页面，手机耐心等待...");
+        const keys = Object.keys(data);
+        // 收集需要写入的任务列表，用于统计总条数，实现进度
+        const writeTasks = [];
 
-        // 逐条等待写入完成
         if(importMode === "onlyChat"){
           for (const k of keys) {
             if (k === '_backupMeta' || k === '_mediaAttach') continue;
             if(k === "contactList"){
-              await Store.setAsync(k, data[k]);
+              writeTasks.push({type:'kv', key:k});
             }
             else if(k === "_chatContactRecords" && data._chatContactRecords){
               const chatRec = data._chatContactRecords;
               for(const chatKey of Object.keys(chatRec)){
-                await Store.setAsync(chatKey, chatRec[chatKey]);
+                writeTasks.push({type:'chat', key:chatKey});
               }
             }
           }
@@ -271,21 +265,37 @@ export const SettingModule = {
             if(k === "_chatContactRecords" && data._chatContactRecords){
               const chatRec = data._chatContactRecords;
               for(const chatKey of Object.keys(chatRec)){
-                await Store.setAsync(chatKey, chatRec[chatKey]);
+                writeTasks.push({type:'chat', key:chatKey});
               }
             }else{
-              await Store.setAsync(k, data[k]);
+              writeTasks.push({type:'kv', key:k});
             }
           }
         }
 
-        // 全部写入结束之后
-        if (!mediaOk) {
-          Toast.show("✅ 文字数据写入完成，但媒体图片/语音恢复失败！请手动刷新");
-        } else {
-          Toast.show("✅ 全部数据导入完成！现在可以刷新页面了");
+        const totalTasks = writeTasks.length;
+        Toast.show(`开始写入数据，总任务：${totalTasks} 条`);
+
+        // 逐条串行执行写入 + 实时进度提示
+        for(let i = 0; i < writeTasks.length; i++){
+          const task = writeTasks[i];
+          Toast.show(`导入写入进度：${i+1}/${totalTasks}`);
+          if(task.type === 'kv'){
+            await Store.setAsync(task.key, data[task.key]);
+          }else if(task.type === 'chat'){
+            await Store.setAsync(task.key, data._chatContactRecords[task.key]);
+          }
         }
-        // 删掉自动刷新！改成人工确认，避免手机还没落盘就刷新丢数据
+
+        // ✅【关键点】所有Promise全部await执行完毕，这里才走到，没有写死任何毫秒定时器
+        if (!mediaOk) {
+          Toast.show("✅文字数据写入完成，但媒体图片/语音恢复失败，即将刷新页面");
+        } else {
+          Toast.show("✅全部数据导入完成，即将刷新页面");
+        }
+        // 全部写入完成之后才刷新，没有固定延时
+        location.reload();
+
       };
       input.click();
     } catch (err) {
