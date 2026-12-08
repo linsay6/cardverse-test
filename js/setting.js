@@ -685,9 +685,9 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
     if(exportBtn){
       exportBtn.onclick = async ()=>{
         const mode = await this.showBackupModeSelect("选择导出范围",[
-          {label:"完整备份（全部数据，含音乐图片语音）",mode:"full"},
-          {label:"不含音乐（跳过上传歌曲，其余完整）",mode:"noMusic"},
-          {label:"仅聊天记录（只导出联系人与聊天）",mode:"onlyChat"}
+          {label:"完整备份【⚠会打包图片/语音，文件体积会明显变大】（全部数据，含音乐图片语音）",mode:"full"},
+          {label:"不含音乐（跳过上传歌曲，其余完整，仍打包图片语音）",mode:"noMusic"},
+          {label:"仅聊天记录（只导出联系人与聊天，不导出图片语音）",mode:"onlyChat"}
         ]);
         if(mode){
           await this.exportAllData(mode);
