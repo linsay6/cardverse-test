@@ -682,7 +682,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
       }
     }
     // 导入导出按钮绑定
-      const exportBtn = document.getElementById("btn-export-all");
+         const exportBtn = document.getElementById("btn-export-all");
     if(exportBtn){
       exportBtn.onclick = async ()=>{
         const mode = await this.showBackupModeSelect("选择导出范围",[
@@ -691,7 +691,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
           {label:"仅聊天记录（只导出联系人与聊天，不导出图片语音）",mode:"chat"}
         ]);
         if(mode){
-          // 调用原作者data‑backup.js全局导出，替换本文件简易exportAllData
+          // 调用data‑backup.js挂载在window上的原作者导出函数
           await window.runBackupExport(mode);
         }
       };
@@ -704,12 +704,11 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
           {label:"仅聊天记录（只恢复联系人与聊天，其余不动）",mode:"chat"}
         ]);
         if(mode){
-          // 调用原作者data‑backup.js全局导入，替换本文件简易importData
           await window.runChatAllImport(mode);
         }
       };
     }
-
+    
           // ===计算本地存储占用，更新备份大小提示===
     setTimeout(()=>{
       const sizeTipEl = document.getElementById("backup‑size‑tip");
