@@ -1,5 +1,5 @@
 /**
- * backup‑utils.js
+ * backup-utils.js
  * 从data‑backup.js剥离出来的纯工具，移除全部Mochi业务逻辑，Cardverse专用
  * 能力：流式JSON下载、微信QQ内置浏览器下载兼容、IDB游标遍历、localStorage全量扫描、备份元信息常量
  */
