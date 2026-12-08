@@ -228,9 +228,10 @@ export async function importMediaBase64Map(mediaMap) {
       console.warn("导入媒体跳过", mediaId, err);
     }
   }
-    //=====追加：挂载全局，供非ESM的data‑backup.js调用，原有逻辑完全不变====
-if(typeof window !== "undefined"){
+ }
+//====追加开始：挂载全局window，供非ESM的data‑backup.js调用，原有逻辑完全不变====
+if (typeof window !== "undefined") {
     window.exportAllMediaToBase64Map = exportAllMediaToBase64Map;
     window.importMediaBase64Map = importMediaBase64Map;
 }
-}
+//====追加结束====
