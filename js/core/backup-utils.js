@@ -49,7 +49,7 @@ export async function safeBlobDownload(blob, filename) {
 }
 
 /**
- * 流式JSON生成下载：根层级换行缩进，保留分片防内存溢出，兼容微信QQ浏览器
+ * 流式JSON生成下载：根层级换行缩进 \r\n 适配记事本，保留分片防内存溢出，兼容微信QQ浏览器
  * 注意：仅根对象层级添加换行缩进，嵌套对象/数组内部保持压缩，避免复杂递归引入bug
  * @param {object} obj 要导出的备份根对象
  * @param {string} fileName
@@ -68,13 +68,13 @@ export async function streamJsonDownload(obj, fileName) {
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     start(controller) {
-      controller.enqueue(encoder.encode('{\n')); // 根左大括号加换行
+      controller.enqueue(encoder.encode('{\r\n'));
       const entries = Object.entries(obj);
       let idx = 0;
 
       function pushNext() {
         if (idx >= entries.length) {
-          controller.enqueue(encoder.encode('\n}')); // 换行再闭合根大括号
+          controller.enqueue(encoder.encode('\r\n}'));
           controller.close();
           return;
         }
@@ -82,12 +82,10 @@ export async function streamJsonDownload(obj, fileName) {
         idx++;
         const keyJson = JSON.stringify(k);
         const valJson = JSON.stringify(v);
-        // 根层级：逗号 + 换行 + 两个空格缩进
-        const prefix = first ? '' : ',\n';
+        const prefix = first ? '' : ',\r\n';
         first = false;
         const chunk = `${prefix}  ${keyJson}:${valJson}`;
         controller.enqueue(encoder.encode(chunk));
-        // 让出事件循环，防止UI阻塞
         setTimeout(pushNext, 0);
       }
       pushNext();
