@@ -2,9 +2,21 @@ import { ThemeManager } from './core/css-theme.js';
 import { Toast } from './core/toast.js';
 import { Store } from './core/store.js';
 import { EventBus } from './core/context.js';
-import { exportAllMediaToBase64Map, importMediaBase64Map } from './core/media-idb.js';
+import {
+  exportAllMediaToBase64Map,
+  importMediaBase64Map,
+  exportAllMediaBlobMap,
+  importAllMediaBlobMap
+} from './core/media-idb.js';
+
 // 新增导入备份工具
-import { streamJsonDownload, scanAllLocalStorage, BACKUP_FORMAT_VERSION } from './core/backup-utils.js';
+import {
+  streamJsonDownload,
+  scanAllLocalStorage,
+  BACKUP_FORMAT_VERSION,
+  blobToSerializableObj,
+  serializableObjToBlob
+} from './core/backup-utils.js';
 
 export const SettingModule = {
   rootEl: null,
@@ -156,9 +168,14 @@ export const SettingModule = {
         }
       }
 
-      if(exportMode === "full" || exportMode === "noMusic"){
+         if(exportMode === "full" || exportMode === "noMusic"){
         try {
-          backupData._mediaAttach = await exportAllMediaToBase64Map();
+          const rawBlobMap = await exportAllMediaBlobMap();
+          const serialMediaMap = {};
+          for(const [mid, blob] of Object.entries(rawBlobMap)){
+            serialMediaMap[mid] = await blobToSerializableObj(blob);
+          }
+          backupData._mediaAttach = serialMediaMap;
         } catch (mediaErr) {
           console.warn("媒体附件导出失败，跳过媒体打包", mediaErr);
           backupData._mediaAttach = {};
@@ -230,22 +247,32 @@ export const SettingModule = {
           return;
         }
 
-        // --------媒体恢复--------
+               // ========== 媒体导入：区分备份版本 V3(二进制) / 旧版 base64 ==========
         let mediaOk = true;
+        let mediaResult = {success:0,fail:0};
         if (data._mediaAttach && typeof data._mediaAttach === "object") {
+          const backupVer = data._backupMeta?.version ?? 0;
           Toast.show("正在导入媒体图片/语音...");
           try {
-            await importMediaBase64Map(data._mediaAttach);
+            if(backupVer >= 3){
+              const rawBlobMap = {};
+              for(const [mid,serialObj] of Object.entries(data._mediaAttach)){
+                const blob = serializableObjToBlob(serialObj);
+                if(blob) rawBlobMap[mid] = blob;
+              }
+              mediaResult = await importAllMediaBlobMap(rawBlobMap);
+            }else{
+              await importMediaBase64Map(data._mediaAttach);
+            }
           } catch (mediaErr) {
             mediaOk = false;
             console.warn("媒体附件恢复失败", mediaErr);
           }
         }
 
+        // --------KV聊天配置数据任务收集--------
         const keys = Object.keys(data);
-        // 收集需要写入的任务列表，用于统计总条数，实现进度
         const writeTasks = [];
-
         if(importMode === "onlyChat"){
           for (const k of keys) {
             if (k === '_backupMeta' || k === '_mediaAttach') continue;
@@ -272,14 +299,11 @@ export const SettingModule = {
             }
           }
         }
-
         const totalTasks = writeTasks.length;
-        Toast.show(`开始写入数据，总任务：${totalTasks} 条`);
-
-        // 逐条串行执行写入 + 实时进度提示
+        Toast.show(`开始写入配置数据，总任务：${totalTasks} 条`);
         for(let i = 0; i < writeTasks.length; i++){
           const task = writeTasks[i];
-          Toast.show(`导入写入进度：${i+1}/${totalTasks}`);
+          Toast.show(`配置写入进度：${i+1}/${totalTasks}`);
           if(task.type === 'kv'){
             await Store.setAsync(task.key, data[task.key]);
           }else if(task.type === 'chat'){
@@ -287,15 +311,12 @@ export const SettingModule = {
           }
         }
 
-        // ✅【关键点】所有Promise全部await执行完毕，这里才走到，没有写死任何毫秒定时器
         if (!mediaOk) {
-          Toast.show("✅文字数据写入完成，但媒体图片/语音恢复失败，即将刷新页面");
+          Toast.show(`✅配置数据全部落盘完成；媒体导入异常，即将刷新页面`);
         } else {
-          Toast.show("✅全部数据导入完成，即将刷新页面");
+          Toast.show(`✅全部数据落盘完成！媒体成功${mediaResult.success}条，失败${mediaResult.fail}条，即将刷新页面`);
         }
-        // 全部写入完成之后才刷新，没有固定延时
         location.reload();
-
       };
       input.click();
     } catch (err) {
