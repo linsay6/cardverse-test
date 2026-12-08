@@ -120,9 +120,10 @@ export const SettingModule = {
     window.GLOBAL_CONTEXT.activeSessionId = id;
     EventBus.emit("session-changed", { sessionId: id });
   },
-    /**
+     /**
    * @param {string} exportMode full|noMusic|onlyChat
    * full完整备份；noMusic不含音乐；onlyChat仅聊天记录
+   * 重写：使用backup‑utils流式下载，兼容微信QQ浏览器，保留原有业务逻辑不变
    */
   async exportAllData(exportMode="full") {
     try {
@@ -134,15 +135,11 @@ export const SettingModule = {
           backupData[key] = Store.get(key, null);
         }
         if(exportMode === "noMusic"){
-          // 不含音乐模式：清空音乐相关字段（根据你的业务自行扩展key）
           delete backupData.musicList;
         }
-            }else if(exportMode === "onlyChat"){
-        // =========仅聊天记录模式：只导出联系人列表 + 全部联系人聊天会话，其余全部舍弃=====
+      }else if(exportMode === "onlyChat"){
         backupData.contactList = Store.get("contactList", null);
-        // 收集全部聊天会话key：chat-contact‑*
         backupData._chatContactRecords = {};
-        // 注意：Store是内存优先封装；我们直接读取底层localStorage拿到全部key名称（用于筛选chat‑contact‑前缀）
         for(const rawKey of Object.keys(localStorage)){
           if(rawKey.startsWith("chat-contact-")){
             backupData._chatContactRecords[rawKey] = Store.get(rawKey,null);
@@ -150,7 +147,6 @@ export const SettingModule = {
         }
       }
 
-      // ✅【重要】full / noMusic模式额外追加所有聊天会话（因为chat‑contact‑*是动态key，不在backupKeys静态列表）
       if(exportMode === "full" || exportMode === "noMusic"){
         backupData._chatContactRecords = {};
         for(const rawKey of Object.keys(localStorage)){
@@ -160,8 +156,6 @@ export const SettingModule = {
         }
       }
 
-      // ✅【媒体附件补丁】完整备份 / 不含音乐：把媒体库全部 Blob 转 base64 附加进备份，
-      // 换设备导入后头像、表情包、图片、语音可直接恢复；仅聊天记录模式不附带媒体附件，控制文件体积。
       if(exportMode === "full" || exportMode === "noMusic"){
         try {
           backupData._mediaAttach = await exportAllMediaToBase64Map();
@@ -174,6 +168,7 @@ export const SettingModule = {
       backupData._backupMeta = {
         createAt: new Date().toISOString(),
         appName: "Cardverse",
+        version: BACKUP_FORMAT_VERSION,
         exportMode: exportMode,
         note: "完整/不含音乐备份已附带媒体附件；仅聊天记录备份不含图片语音二进制"
       };
@@ -186,23 +181,15 @@ export const SettingModule = {
       if(exportMode === "onlyChat") suffix = "-仅聊天记录";
       const fileName = `Cardverse数据备份-${y}-${m}-${day}${suffix}.json`;
 
-      const jsonStr = JSON.stringify(backupData, null, 2);
-      const blob = new Blob([jsonStr], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
+      // 【核心改动】使用streamJsonDownload流式输出，不再JSON.stringify完整大对象，兼容微信QQ
+      await streamJsonDownload(backupData, fileName);
       Toast.show(`备份文件已下载：${fileName}`);
     } catch (err) {
       console.error('导出失败', err);
       Toast.show('导出失败：' + err.message);
     }
   },
-    /**
+     /**
    * @param {string} importMode full|onlyChat
    * full完整备份覆盖全部；onlyChat仅聊天记录，只恢复contactList和聊天会话，其他设置/字卡/审核配置不动
    */
@@ -215,12 +202,22 @@ export const SettingModule = {
         const file = ev.target.files[0];
         if (!file) return;
         Toast.show('正在读取备份文件...');
+        // 当前backup‑utils未实现流式解析，暂时使用file.text，后续再升级流式解析
         const text = await file.text();
         const data = JSON.parse(text);
+
+        // 校验备份元信息，拒绝Mochi备份
         if (!data._backupMeta || data._backupMeta.appName !== "Cardverse") {
           Toast.show('不是Cardverse合法备份文件！');
           return;
         }
+        // 简单版本兼容，后续扩展旧格式迁移逻辑
+        const backupVer = data._backupMeta.version ?? 0;
+        if(backupVer > BACKUP_FORMAT_VERSION){
+          Toast.show("备份文件版本高于当前程序版本，请更新程序！");
+          return;
+        }
+
         let confirmTip = "";
         if(importMode === "full"){
           confirmTip = '确认【完整备份导入】？导入后会覆盖当前全部本地数据，联系人、头像、聊天、字卡、配置全部替换！';
@@ -232,7 +229,6 @@ export const SettingModule = {
         }
         Toast.show('正在写入数据，请不要关闭页面，鸿蒙手机耐心等待...');
 
-        // ✅【媒体附件补丁】先恢复备份里附带的图片/语音/头像 Blob 到独立媒体库
         if (data._mediaAttach && typeof data._mediaAttach === "object") {
           try {
             await importMediaBase64Map(data._mediaAttach);
@@ -242,25 +238,20 @@ export const SettingModule = {
         }
 
         const keys = Object.keys(data);
-                // 区分模式处理导入
         if(importMode === "onlyChat"){
-          // 仅聊天记录模式：只恢复 contactList + _chatContactRecords 内全部会话
           for (const k of keys) {
             if (k === '_backupMeta' || k === '_mediaAttach') continue;
             if(k === "contactList"){
               await Store.setAsync(k, data[k]);
             }
-            // 处理打包好的全部聊天会话
             else if(k === "_chatContactRecords" && data._chatContactRecords){
               const chatRec = data._chatContactRecords;
               for(const chatKey of Object.keys(chatRec)){
                 await Store.setAsync(chatKey, chatRec[chatKey]);
               }
             }
-            // 其余所有key：字卡、设置、审核配置全部跳过，不覆盖本机
           }
         }else{
-          // full完整备份模式：全部key覆盖写入，包含 _chatContactRecords 拆解开写回聊天记录
           for (const k of keys) {
             if (k === '_backupMeta' || k === '_mediaAttach') continue;
             if(k === "_chatContactRecords" && data._chatContactRecords){
@@ -273,8 +264,7 @@ export const SettingModule = {
             }
           }
         }
-       Toast.show('✅ 导入完成，等待数据写入磁盘，请稍候，不要关闭页面...');
-        // 移动端修复：放大等待时长，给localStorage足够时间完成大批量写入；鸿蒙WebView写入速度慢
+        Toast.show('✅ 导入完成，等待数据写入磁盘，请稍候，不要关闭页面...');
         setTimeout(() => location.reload(), 2200);
       };
       input.click();
@@ -283,6 +273,7 @@ export const SettingModule = {
       Toast.show('导入失败，文件损坏或者格式错误');
     }
   },
+
   render() {
     if (!this.rootEl) return;
     // 新增：开关样式
