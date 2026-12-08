@@ -1,0 +1,138 @@
+/**
+ * backup‑utils.js
+ * 从data‑backup.js剥离出来的纯工具，移除全部Mochi业务逻辑，Cardverse专用
+ * 能力：流式JSON下载、微信QQ内置浏览器下载兼容、IDB游标遍历、localStorage全量扫描、备份元信息常量
+ */
+
+export const BACKUP_FORMAT_VERSION = 1;
+
+/**
+ * UA判断：是否微信/QQ内置浏览器
+ */
+export function isWechatOrQQBrowser() {
+  const ua = navigator.userAgent.toLowerCase();
+  return ua.includes('micromessenger') || ua.includes('qqbrowser') || ua.includes('mqqbrowser');
+}
+
+/**
+ * 安全Blob下载，针对微信QQ内置浏览器做降级
+ * @param {Blob} blob
+ * @param {string} filename
+ */
+export async function safeBlobDownload(blob, filename) {
+  if (!isWechatOrQQBrowser()) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    return;
+  }
+  // 微信/QQ内置浏览器降级：dataURL
+  const buf = await blob.arrayBuffer();
+  const bin = new Uint8Array(buf);
+  let binary = '';
+  for (let i = 0; i < bin.length; i++) {
+    binary += String.fromCharCode(bin[i]);
+  }
+  const base64 = btoa(binary);
+  const dataUrl = `data:application/json;base64,${base64}`;
+  const a = document.createElement('a');
+  a.href = dataUrl;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/**
+ * 流式JSON生成下载（ReadableStream分片输出，不把完整JSON字符串放内存）
+ * @param {object} obj 要导出的备份根对象
+ * @param {string} fileName
+ */
+export async function streamJsonDownload(obj, fileName) {
+  const { ReadableStream } = window;
+  if (!ReadableStream) {
+    // 环境不支持流，降级普通JSON.stringify
+    const str = JSON.stringify(obj, null, 2);
+    const blob = new Blob([str], { type: 'application/json' });
+    await safeBlobDownload(blob, fileName);
+    return;
+  }
+
+  let first = true;
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(encoder.encode('{'));
+      const entries = Object.entries(obj);
+      let idx = 0;
+
+      function pushNext() {
+        if (idx >= entries.length) {
+          controller.enqueue(encoder.encode('}'));
+          controller.close();
+          return;
+        }
+        const [k, v] = entries[idx];
+        idx++;
+        const keyJson = JSON.stringify(k);
+        const valJson = JSON.stringify(v);
+        const chunk = (first ? '' : ',') + `${keyJson}:${valJson}`;
+        first = false;
+        controller.enqueue(encoder.encode(chunk));
+        // 让出事件循环，防止阻塞UI
+        setTimeout(pushNext, 0);
+      }
+      pushNext();
+    }
+  });
+
+  const resp = new Response(stream, { headers: { 'Content‑Type': 'application/json' } });
+  const blob = await resp.blob();
+  await safeBlobDownload(blob, fileName);
+}
+
+/**
+ * 读取全部localStorage键值对返回plain object
+ */
+export function scanAllLocalStorage() {
+  const res = {};
+  for (const key of Object.keys(localStorage)) {
+    const raw = localStorage.getItem(key);
+    try {
+      res[key] = JSON.parse(raw);
+    } catch (e) {
+      res[key] = raw;
+    }
+  }
+  return res;
+}
+
+/**
+ * 使用游标扫描单个IDB objectStore全部数据
+ * @param {IDBDatabase} db
+ * @param {string} storeName
+ * @returns {Promise<Array>}
+ */
+export async function scanIDBStore(db, storeName) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, 'readonly');
+    const store = tx.objectStore(storeName);
+    const items = [];
+    const req = store.openCursor();
+    req.onsuccess = (e) => {
+      const cursor = e.target.result;
+      if (cursor) {
+        items.push(cursor.value);
+        cursor.continue();
+      } else {
+        resolve(items);
+      }
+    };
+    req.onerror = () => reject(req.error);
+  });
+}
