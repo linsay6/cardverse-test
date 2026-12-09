@@ -457,9 +457,9 @@ const AuditPanelModule = {
         const top = document.createElement("div");
         top.style.cssText = `display:flex;align-items:center;gap:6px;margin-bottom:6px;`;
 
-        const check = document.createElement("input");
+             const check = document.createElement("input");
         check.type = "checkbox";
-        check.checked = this.selectedIds.has(item.applyId);
+        check.checked = this.selectedIds.has(String(item.applyId));
             check.onchange = () => {
       if (check.checked) this.selectedIds.add(String(item.applyId));
       else this.selectedIds.delete(String(item.applyId));
@@ -582,12 +582,12 @@ const AuditPanelModule = {
   },
 
   singleApprove(item, result, remark) {
-    if (result === "agree") this.applyCardChange(item);
-    AuditCardModule.approveApply(item.applyId, result, remark || "");
-    this.selectedIds.delete(item.applyId);
-    Toast.show(result === "agree" ? "已同意" : "已驳回");
-    this.render(this.panelEl.firstElementChild);
-  },
+if (result === "agree") this.applyCardChange(item);
+AuditCardModule.approveApply(item.applyId, result, remark || "");
+this.selectedIds.delete(String(item.applyId));
+Toast.show(result === "agree" ? "已同意" : "已驳回");
+this.render(this.panelEl.firstElementChild);
+},
       batchApprove(result) {
     const list = AuditCardModule.pendingApply || [];
     // 这里加上 String() 统一转为字符串比对
@@ -929,11 +929,12 @@ batchDelCardsBtn.onclick = ()=>{
   if(!confirm(`确定要批量删除选中的 ${selArr.length} 张字卡？删除后不可恢复！`)){
     return;
   }
-  const M = AuditCardModule;
+   const M = AuditCardModule;
   const allCards = M.getAllAuditCards();
   let delCount = 0;
   selArr.forEach(cardId=>{
-    const info = allCards.find(x=>x.id === cardId);
+    // 核心修改在这里：加上 String() 统一格式比对
+    const info = allCards.find(x=> String(x.id) === String(cardId));
     if(info){
       M.deleteCard(info.categoryId, info.id);
       delCount += 1;
