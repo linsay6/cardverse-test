@@ -589,9 +589,9 @@ const AuditPanelModule = {
     Toast.show(result === "agree" ? "已同意" : "已驳回");
     this.render(this.panelEl.firstElementChild);
   },
-
-  batchApprove(result) {
+    batchApprove(result) {
     const list = AuditCardModule.pendingApply || [];
+    // 只拿当前待审列表里面真实存在、被勾选的申请
     const targets = list.filter(p => this.selectedIds.has(p.applyId));
     if (targets.length === 0) {
       Toast.show("请先勾选申请");
@@ -600,8 +600,9 @@ const AuditPanelModule = {
     targets.forEach(item => {
       if (result === "agree") this.applyCardChange(item);
       AuditCardModule.approveApply(item.applyId, result, "");
+      // 处理完成立刻从选中集合移除，防止脏数据
+      this.selectedIds.delete(item.applyId);
     });
-    this.selectedIds.clear();
     Toast.show(`已批量${result === "agree" ? "同意" : "驳回"} ${targets.length} 条`);
     this.render(this.panelEl.firstElementChild);
   },
@@ -843,11 +844,17 @@ const AuditPanelModule = {
       ? allCards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
       : allCards;
     allCheckInput.checked = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
-    allCheckInput.onchange = () => {
-      if (allCheckInput.checked) filteredCards.forEach(c => this._selectedCards.add(c.id));
-      else this._selectedCards.clear();
+        allCheckInput.onchange = () => {
+      if (allCheckInput.checked) {
+        // 只勾选当前过滤展示出来的卡片
+        filteredCards.forEach(c => this._selectedCards.add(c.id));
+      } else {
+        // 只取消当前过滤展示出来的卡片，保留不在当前列表里的勾选（可选，如果你想要“取消全部勾选”就换成 this._selectedCards.clear()）
+        filteredCards.forEach(c => this._selectedCards.delete(c.id));
+      }
       this.renderCardLib(body);
     };
+
     allCheck.appendChild(allCheckInput);
     allCheck.appendChild(document.createTextNode("全选"));
 
@@ -925,16 +932,19 @@ batchDelCardsBtn.onclick = ()=>{
   }
   const M = AuditCardModule;
   const allCards = M.getAllAuditCards();
+  let delCount = 0;
   selArr.forEach(cardId=>{
-    const info = allCards.find(x=>x.id===cardId);
+    const info = allCards.find(x=>x.id === cardId);
     if(info){
       M.deleteCard(info.categoryId, info.id);
+      delCount += 1;
+      this._selectedCards.delete(cardId);
     }
   });
-  this._selectedCards.clear();
-  Toast.show(`已批量删除 ${selArr.length} 张字卡`);
+  Toast.show(`已批量删除 ${delCount} 张字卡`);
   this.renderCardLib(body);
 };
+
 // ✅ 管理分组按钮
 const manageGroupBtn = document.createElement("button");
 manageGroupBtn.innerHTML = "⚙ 管理分组";
