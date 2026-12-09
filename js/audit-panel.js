@@ -410,8 +410,8 @@ const AuditPanelModule = {
     const checkInput = document.createElement("input");
     checkInput.type = "checkbox";
     checkInput.checked = list.length > 0 && this.selectedIds.size === list.length;
-    checkInput.onchange = () => {
-      if (checkInput.checked) list.forEach(p => this.selectedIds.add(p.applyId));
+     checkInput.onchange = () => {
+      if (checkInput.checked) list.forEach(p => this.selectedIds.add(p.applyId || p.id));
       else this.selectedIds.clear();
       this.render(this.panelEl.firstElementChild);
     };
@@ -457,12 +457,13 @@ const AuditPanelModule = {
         const top = document.createElement("div");
         top.style.cssText = `display:flex;align-items:center;gap:6px;margin-bottom:6px;`;
 
-        const check = document.createElement("input");
+               const check = document.createElement("input");
         check.type = "checkbox";
-        check.checked = this.selectedIds.has(item.applyId);
+        const applyId = item.applyId || item.id; // 兼容处理
+        check.checked = this.selectedIds.has(applyId);
         check.onchange = () => {
-          if (check.checked) this.selectedIds.add(item.applyId);
-          else this.selectedIds.delete(item.applyId);
+          if (check.checked) this.selectedIds.add(applyId);
+          else this.selectedIds.delete(applyId);
         };
 
         const tag = document.createElement("span");
@@ -584,22 +585,24 @@ const AuditPanelModule = {
 
   singleApprove(item, result, remark) {
     if (result === "agree") this.applyCardChange(item);
-    AuditCardModule.approveApply(item.applyId, result, remark || "");
-    this.selectedIds.delete(item.applyId);
+    const applyId = item.applyId || item.id;
+    AuditCardModule.approveApply(applyId, result, remark || "");
+    this.selectedIds.delete(applyId);
     Toast.show(result === "agree" ? "已同意" : "已驳回");
     this.render(this.panelEl.firstElementChild);
   },
 
-  batchApprove(result) {
+   batchApprove(result) {
     const list = AuditCardModule.pendingApply || [];
-    const targets = list.filter(p => this.selectedIds.has(p.applyId));
+    const targets = list.filter(p => this.selectedIds.has(p.applyId || p.id));
     if (targets.length === 0) {
       Toast.show("请先勾选申请");
       return;
     }
     targets.forEach(item => {
       if (result === "agree") this.applyCardChange(item);
-      AuditCardModule.approveApply(item.applyId, result, "");
+      const applyId = item.applyId || item.id;
+      AuditCardModule.approveApply(applyId, result, "");
     });
     this.selectedIds.clear();
     Toast.show(`已批量${result === "agree" ? "同意" : "驳回"} ${targets.length} 条`);
@@ -914,7 +917,7 @@ moveWrap.appendChild(moveBtn);
 const batchDelCardsBtn = document.createElement("button");
 batchDelCardsBtn.innerHTML = SVG_BATCH_DELETE + " 批量删除";
 batchDelCardsBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
-batchDelCardsBtn.onclick = ()=>{
+batchDelCardsBtn.onclick = async ()=>{  // 注意这里加了 async
   const selArr = Array.from(this._selectedCards);
   if(!selArr.length){
     Toast.show("请先勾选需要删除的字卡");
@@ -925,12 +928,21 @@ batchDelCardsBtn.onclick = ()=>{
   }
   const M = AuditCardModule;
   const allCards = M.getAllAuditCards();
+  
+  // 先收集所有要删除的卡片信息，避免在删除过程中数组动态变化导致跳过
+  const targetsToDelete = [];
   selArr.forEach(cardId=>{
     const info = allCards.find(x=>x.id===cardId);
     if(info){
-      M.deleteCard(info.categoryId, info.id);
+      targetsToDelete.push({ catId: info.categoryId, cardId: info.id });
     }
   });
+
+  // 逐个等待删除完成，防止并发导致数据覆盖
+  for (let t of targetsToDelete) {
+    await M.deleteCard(t.catId, t.cardId);
+  }
+
   this._selectedCards.clear();
   Toast.show(`已批量删除 ${selArr.length} 张字卡`);
   this.renderCardLib(body);
