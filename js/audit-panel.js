@@ -407,18 +407,14 @@ const AuditPanelModule = {
 
     const checkAll = document.createElement("label");
     checkAll.style.cssText = `font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;`;
-    const checkInput = document.createElement("input");
+       const checkInput = document.createElement("input");
 checkInput.type = "checkbox";
-// 和上面单条取 id 规则保持完全一致！
-const allIds = list.map(p => {
-  let aid = p.applyId;
-  if (!aid) {
-    if (!p._tempUniqueId) {
-      p._tempUniqueId = "apply_" + Date.now() + "_" + Math.random().toString(36).slice(2);
-    }
-    aid = p._tempUniqueId;
+// 【修复】：使用一个绝对唯一的内部UI ID，彻底摆脱底层 applyId 重复导致的勾选错乱
+const allIds = list.map((p, index) => {
+  if (!p.__uiUniqueId) {
+    p.__uiUniqueId = "ui_" + index + "_" + Date.now() + "_" + Math.random().toString(36).slice(2);
   }
-  return aid;
+  return p.__uiUniqueId;
 });
 const allSelected = list.length > 0 && allIds.every(id => this.selectedIds.has(id));
 const someSelected = list.length > 0 && allIds.some(id => this.selectedIds.has(id));
@@ -464,7 +460,13 @@ checkInput.onchange = () => {
     if (list.length === 0) {
       listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">暂无待审申请</div>`;
     } else {
-      list.forEach(item => {
+          list.forEach((item, index) => {
+        // 【修复】：给每条申请绑定一个唯一的内存标记，防止底层 applyId 重复互相干扰
+        if (!item.__uiUniqueId) {
+          item.__uiUniqueId = "ui_" + index + "_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+        }
+        const uiUniqueId = item.__uiUniqueId;
+        
         const meta = ACTION_META[item.action] || { label: item.action, color: "#888" };
         const card = document.createElement("div");
         card.style.cssText = `
@@ -475,22 +477,14 @@ checkInput.onchange = () => {
         const top = document.createElement("div");
         top.style.cssText = `display:flex;align-items:center;gap:6px;margin-bottom:6px;`;
 
-      const check = document.createElement("input");
+        const check = document.createElement("input");
         check.type = "checkbox";
-        // 【修复：强制保证 applyId 唯一，优先 applyId，没有就生成临时唯一标记，防止多条共用同一个id】
-        let applyId = item.applyId;
-        if (!applyId) {
-          if (!item._tempUniqueId) {
-            item._tempUniqueId = "apply_" + Date.now() + "_" + Math.random().toString(36).slice(2);
-          }
-          applyId = item._tempUniqueId;
-        }
-        check.checked = this.selectedIds.has(applyId);
+        check.checked = this.selectedIds.has(uiUniqueId);
         check.onchange = () => {
           if (check.checked) {
-            this.selectedIds.add(applyId);
+            this.selectedIds.add(uiUniqueId);
           } else {
-            this.selectedIds.delete(applyId);
+            this.selectedIds.delete(uiUniqueId);
           }
           this.render(this.panelEl.firstElementChild);
         };
@@ -614,24 +608,33 @@ checkInput.onchange = () => {
 
   singleApprove(item, result, remark) {
     if (result === "agree") this.applyCardChange(item);
-    const applyId = item.applyId || item.id;
-    AuditCardModule.approveApply(applyId, result, remark || "");
-    this.selectedIds.delete(applyId);
+    // 临时重写一个唯一的 applyId，防止底层误删其他时间相同的申请
+    item.applyId = "unique_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+    AuditCardModule.approveApply(item.applyId, result, remark || "");
+    if (item.__uiUniqueId) {
+      this.selectedIds.delete(item.__uiUniqueId);
+    }
     Toast.show(result === "agree" ? "已同意" : "已驳回");
     this.render(this.panelEl.firstElementChild);
   },
-
-   batchApprove(result) {
+    batchApprove(result) {
     const list = AuditCardModule.pendingApply || [];
-    const targets = list.filter(p => this.selectedIds.has(p.applyId || p.id));
+    // 【修复】：通过我们独立绑定的 UI 唯一ID 来查找勾选项，绝对不误选
+    const targets = list.filter((p, index) => {
+      if (!p.__uiUniqueId) {
+        p.__uiUniqueId = "ui_" + index + "_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+      }
+      return this.selectedIds.has(p.__uiUniqueId);
+    });
     if (targets.length === 0) {
       Toast.show("请先勾选申请");
       return;
     }
     targets.forEach(item => {
       if (result === "agree") this.applyCardChange(item);
-      const applyId = item.applyId || item.id;
-      AuditCardModule.approveApply(applyId, result, "");
+      // 临时重写一个唯一的 applyId，防止底层因为时间相同导致把同批次的也全删了
+      item.applyId = "unique_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+      AuditCardModule.approveApply(item.applyId, result, "");
     });
     this.selectedIds.clear();
     Toast.show(`已批量${result === "agree" ? "同意" : "驳回"} ${targets.length} 条`);
