@@ -411,10 +411,10 @@ const AuditPanelModule = {
     checkInput.type = "checkbox";
     checkInput.checked = list.length > 0 && this.selectedIds.size === list.length;
     checkInput.onchange = () => {
-      if (checkInput.checked) list.forEach(p => this.selectedIds.add(p.applyId));
-      else this.selectedIds.clear();
-      this.render(this.panelEl.firstElementChild);
-    };
+  if (checkInput.checked) list.forEach(p => this.selectedIds.add(String(p.applyId)));
+  else this.selectedIds.clear();
+  this.render(this.panelEl.firstElementChild);
+};
     checkAll.appendChild(checkInput);
     checkAll.appendChild(document.createTextNode("全选"));
 
@@ -460,11 +460,10 @@ const AuditPanelModule = {
         const check = document.createElement("input");
         check.type = "checkbox";
         check.checked = this.selectedIds.has(item.applyId);
-        check.onchange = () => {
-          if (check.checked) this.selectedIds.add(item.applyId);
-          else this.selectedIds.delete(item.applyId);
-        };
-
+            check.onchange = () => {
+      if (check.checked) this.selectedIds.add(String(item.applyId));
+      else this.selectedIds.delete(String(item.applyId));
+    };
         const tag = document.createElement("span");
         tag.textContent = meta.label;
         tag.style.cssText = `
@@ -589,10 +588,10 @@ const AuditPanelModule = {
     Toast.show(result === "agree" ? "已同意" : "已驳回");
     this.render(this.panelEl.firstElementChild);
   },
-    batchApprove(result) {
+      batchApprove(result) {
     const list = AuditCardModule.pendingApply || [];
-    // 只拿当前待审列表里面真实存在、被勾选的申请
-    const targets = list.filter(p => this.selectedIds.has(p.applyId));
+    // 这里加上 String() 统一转为字符串比对
+    const targets = list.filter(p => this.selectedIds.has(String(p.applyId)));
     if (targets.length === 0) {
       Toast.show("请先勾选申请");
       return;
