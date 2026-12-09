@@ -2605,9 +2605,11 @@ batchDelCardsBtn.onclick = async ()=>{
   const toDelete = selArr.map(cardId => allCards.find(x => x.id === cardId)).filter(Boolean);
 
   let deleteCount = 0;
+  // 顺序逐个 await，等上一张删完再处理下一张，防止数组索引错乱
   for(const info of toDelete){
+    if(!info) continue;
     if(_isMediaId(info.content)) await removeMedia(info.content);
-    M.deleteCard(info.categoryId, info.id);
+    await M.deleteCard(info.categoryId, info.id);
     deleteCount++;
   }
   this._selectedCards.clear();
