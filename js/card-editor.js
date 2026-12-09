@@ -2503,7 +2503,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       
       const batchBar = document.createElement("div");
       batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;flex-grow:0;background:var(--color-bg);position:relative;z-index:11;`;
-      const allCheck = document.createElement("label");
+     const allCheck = document.createElement("label");
 allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
 const allCheckInput = document.createElement("input");
 allCheckInput.type = "checkbox";
@@ -2587,6 +2587,10 @@ moveBtn.onclick = ()=>{
 };
 moveWrap.appendChild(moveSel);
 moveWrap.appendChild(moveBtn);
+// ========== 新增：定义批量删除按钮 batchDelCardsBtn ==========
+const batchDelCardsBtn = document.createElement("button");
+batchDelCardsBtn.innerHTML = SVG_BATCH_DELETE + " 批量删除";
+batchDelCardsBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
 batchDelCardsBtn.onclick = async ()=>{
   const selArr = Array.from(this._selectedCards);
   if(!selArr.length){
@@ -2597,12 +2601,10 @@ batchDelCardsBtn.onclick = async ()=>{
     return;
   }
   const M = window.AuditCardModule;
-  // 先一次性取出选中卡片完整信息快照（分类id + 卡片id + 内容）
   const allCards = M.getAllAuditCards();
   const toDelete = selArr.map(cardId => allCards.find(x => x.id === cardId)).filter(Boolean);
 
   let deleteCount = 0;
-  // 顺序逐个 await，不要并发；并且用快照里的 categoryId、id
   for(const info of toDelete){
     if(_isMediaId(info.content)) await removeMedia(info.content);
     M.deleteCard(info.categoryId, info.id);
