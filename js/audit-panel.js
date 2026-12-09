@@ -409,9 +409,20 @@ const AuditPanelModule = {
     checkAll.style.cssText = `font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;`;
     const checkInput = document.createElement("input");
 checkInput.type = "checkbox";
-const allIds = list.map(p => p.applyId || p.id);
+// 和上面单条取 id 规则保持完全一致！
+const allIds = list.map(p => {
+  let aid = p.applyId;
+  if (!aid) {
+    if (!p._tempUniqueId) {
+      p._tempUniqueId = "apply_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+    }
+    aid = p._tempUniqueId;
+  }
+  return aid;
+});
 const allSelected = list.length > 0 && allIds.every(id => this.selectedIds.has(id));
 const someSelected = list.length > 0 && allIds.some(id => this.selectedIds.has(id));
+    
 checkInput.checked = allSelected;
 checkInput.indeterminate = !allSelected && someSelected;
 checkInput.onchange = () => {
@@ -464,15 +475,26 @@ checkInput.onchange = () => {
         const top = document.createElement("div");
         top.style.cssText = `display:flex;align-items:center;gap:6px;margin-bottom:6px;`;
 
-               const check = document.createElement("input");
+      const check = document.createElement("input");
         check.type = "checkbox";
-        const applyId = item.applyId || item.id; // 兼容处理
+        // 【修复：强制保证 applyId 唯一，优先 applyId，没有就生成临时唯一标记，防止多条共用同一个id】
+        let applyId = item.applyId;
+        if (!applyId) {
+          if (!item._tempUniqueId) {
+            item._tempUniqueId = "apply_" + Date.now() + "_" + Math.random().toString(36).slice(2);
+          }
+          applyId = item._tempUniqueId;
+        }
         check.checked = this.selectedIds.has(applyId);
         check.onchange = () => {
-  if (check.checked) this.selectedIds.add(applyId);
-  else this.selectedIds.delete(applyId);
-  this.render(this.panelEl.firstElementChild);
-};
+          if (check.checked) {
+            this.selectedIds.add(applyId);
+          } else {
+            this.selectedIds.delete(applyId);
+          }
+          this.render(this.panelEl.firstElementChild);
+        };
+
         const tag = document.createElement("span");
         tag.textContent = meta.label;
         tag.style.cssText = `
