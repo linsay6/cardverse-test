@@ -408,13 +408,20 @@ const AuditPanelModule = {
     const checkAll = document.createElement("label");
     checkAll.style.cssText = `font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;`;
     const checkInput = document.createElement("input");
-    checkInput.type = "checkbox";
-    checkInput.checked = list.length > 0 && this.selectedIds.size === list.length;
-     checkInput.onchange = () => {
-      if (checkInput.checked) list.forEach(p => this.selectedIds.add(p.applyId || p.id));
-      else this.selectedIds.clear();
-      this.render(this.panelEl.firstElementChild);
-    };
+checkInput.type = "checkbox";
+const allIds = list.map(p => p.applyId || p.id);
+const allSelected = list.length > 0 && allIds.every(id => this.selectedIds.has(id));
+const someSelected = list.length > 0 && allIds.some(id => this.selectedIds.has(id));
+checkInput.checked = allSelected;
+checkInput.indeterminate = !allSelected && someSelected;
+checkInput.onchange = () => {
+  if (checkInput.checked) {
+    allIds.forEach(id => this.selectedIds.add(id));
+  } else {
+    allIds.forEach(id => this.selectedIds.delete(id));
+  }
+  this.render(this.panelEl.firstElementChild);
+};
     checkAll.appendChild(checkInput);
     checkAll.appendChild(document.createTextNode("全选"));
 
@@ -462,10 +469,10 @@ const AuditPanelModule = {
         const applyId = item.applyId || item.id; // 兼容处理
         check.checked = this.selectedIds.has(applyId);
         check.onchange = () => {
-          if (check.checked) this.selectedIds.add(applyId);
-          else this.selectedIds.delete(applyId);
-        };
-
+  if (check.checked) this.selectedIds.add(applyId);
+  else this.selectedIds.delete(applyId);
+  this.render(this.panelEl.firstElementChild);
+};
         const tag = document.createElement("span");
         tag.textContent = meta.label;
         tag.style.cssText = `
@@ -1938,6 +1945,10 @@ btnWrap.appendChild(delBtn);
         reader.onload = async () => {
           try {
             const data = JSON.parse(reader.result);
+          if (!data || typeof data !== "object") {
+  Toast.show("备份文件无效");
+  return;
+}
             if (!confirm("导入将覆盖当前字卡、待审与历史数据，确定继续？\n新版本备份会自动恢复图片语音媒体。")) return;
             
             // 增强补丁：优先恢复媒体附件
@@ -1948,15 +1959,17 @@ btnWrap.appendChild(delBtn);
             }
 
             M.cardGroups.custom.list = data.customCards || [];
-            M.cardGroups.auditReport.categories = data.auditReportCategories || [
-              { id: "default", name: "默认分类", sort: 0, isDisabled: false, expanded: true, cards: [] }
-            ];
+            M.cardGroups.auditReport.categories = Array.isArray(data.auditReportCategories)
+  ? data.auditReportCategories
+  : [
+      { id: "default", name: "默认分类", sort: 0, isDisabled: false, expanded: true, cards: [] }
+    ];
             M.pendingApply = data.pendingApply || [];
             M.auditHistory = data.auditHistory || [];
             if (data.auditConfig) M.auditConfig = { ...M.auditConfig, ...data.auditConfig };
             await M.saveToStorage();
             Toast.show("导入成功，媒体附件已恢复");
-            this.renderSettings(body);
+this.render(this.panelEl.firstElementChild);
           } catch (e) {
             Toast.show("导入失败：文件格式错误");
             console.error(e);
