@@ -411,10 +411,10 @@ const AuditPanelModule = {
     checkInput.type = "checkbox";
     checkInput.checked = list.length > 0 && this.selectedIds.size === list.length;
     checkInput.onchange = () => {
-  if (checkInput.checked) list.forEach(p => this.selectedIds.add(String(p.applyId)));
-  else this.selectedIds.clear();
-  this.render(this.panelEl.firstElementChild);
-};
+      if (checkInput.checked) list.forEach(p => this.selectedIds.add(p.applyId));
+      else this.selectedIds.clear();
+      this.render(this.panelEl.firstElementChild);
+    };
     checkAll.appendChild(checkInput);
     checkAll.appendChild(document.createTextNode("全选"));
 
@@ -457,13 +457,14 @@ const AuditPanelModule = {
         const top = document.createElement("div");
         top.style.cssText = `display:flex;align-items:center;gap:6px;margin-bottom:6px;`;
 
-             const check = document.createElement("input");
+        const check = document.createElement("input");
         check.type = "checkbox";
-        check.checked = this.selectedIds.has(String(item.applyId));
-            check.onchange = () => {
-      if (check.checked) this.selectedIds.add(String(item.applyId));
-      else this.selectedIds.delete(String(item.applyId));
-    };
+        check.checked = this.selectedIds.has(item.applyId);
+        check.onchange = () => {
+          if (check.checked) this.selectedIds.add(item.applyId);
+          else this.selectedIds.delete(item.applyId);
+        };
+
         const tag = document.createElement("span");
         tag.textContent = meta.label;
         tag.style.cssText = `
@@ -582,16 +583,16 @@ const AuditPanelModule = {
   },
 
   singleApprove(item, result, remark) {
-if (result === "agree") this.applyCardChange(item);
-AuditCardModule.approveApply(item.applyId, result, remark || "");
-this.selectedIds.delete(String(item.applyId));
-Toast.show(result === "agree" ? "已同意" : "已驳回");
-this.render(this.panelEl.firstElementChild);
-},
-      batchApprove(result) {
+    if (result === "agree") this.applyCardChange(item);
+    AuditCardModule.approveApply(item.applyId, result, remark || "");
+    this.selectedIds.delete(item.applyId);
+    Toast.show(result === "agree" ? "已同意" : "已驳回");
+    this.render(this.panelEl.firstElementChild);
+  },
+
+  batchApprove(result) {
     const list = AuditCardModule.pendingApply || [];
-    // 这里加上 String() 统一转为字符串比对
-    const targets = list.filter(p => this.selectedIds.has(String(p.applyId)));
+    const targets = list.filter(p => this.selectedIds.has(p.applyId));
     if (targets.length === 0) {
       Toast.show("请先勾选申请");
       return;
@@ -599,9 +600,8 @@ this.render(this.panelEl.firstElementChild);
     targets.forEach(item => {
       if (result === "agree") this.applyCardChange(item);
       AuditCardModule.approveApply(item.applyId, result, "");
-      // 处理完成立刻从选中集合移除，防止脏数据
-      this.selectedIds.delete(item.applyId);
     });
+    this.selectedIds.clear();
     Toast.show(`已批量${result === "agree" ? "同意" : "驳回"} ${targets.length} 条`);
     this.render(this.panelEl.firstElementChild);
   },
@@ -843,17 +843,11 @@ this.render(this.panelEl.firstElementChild);
       ? allCards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
       : allCards;
     allCheckInput.checked = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
-        allCheckInput.onchange = () => {
-      if (allCheckInput.checked) {
-        // 只勾选当前过滤展示出来的卡片
-        filteredCards.forEach(c => this._selectedCards.add(c.id));
-      } else {
-        // 只取消当前过滤展示出来的卡片，保留不在当前列表里的勾选（可选，如果你想要“取消全部勾选”就换成 this._selectedCards.clear()）
-        filteredCards.forEach(c => this._selectedCards.delete(c.id));
-      }
+    allCheckInput.onchange = () => {
+      if (allCheckInput.checked) filteredCards.forEach(c => this._selectedCards.add(c.id));
+      else this._selectedCards.clear();
       this.renderCardLib(body);
     };
-
     allCheck.appendChild(allCheckInput);
     allCheck.appendChild(document.createTextNode("全选"));
 
@@ -929,22 +923,18 @@ batchDelCardsBtn.onclick = ()=>{
   if(!confirm(`确定要批量删除选中的 ${selArr.length} 张字卡？删除后不可恢复！`)){
     return;
   }
-   const M = AuditCardModule;
+  const M = AuditCardModule;
   const allCards = M.getAllAuditCards();
-  let delCount = 0;
   selArr.forEach(cardId=>{
-    // 核心修改在这里：加上 String() 统一格式比对
-    const info = allCards.find(x=> String(x.id) === String(cardId));
+    const info = allCards.find(x=>x.id===cardId);
     if(info){
       M.deleteCard(info.categoryId, info.id);
-      delCount += 1;
-      this._selectedCards.delete(cardId);
     }
   });
-  Toast.show(`已批量删除 ${delCount} 张字卡`);
+  this._selectedCards.clear();
+  Toast.show(`已批量删除 ${selArr.length} 张字卡`);
   this.renderCardLib(body);
 };
-
 // ✅ 管理分组按钮
 const manageGroupBtn = document.createElement("button");
 manageGroupBtn.innerHTML = "⚙ 管理分组";
