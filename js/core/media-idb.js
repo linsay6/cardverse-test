@@ -262,27 +262,43 @@ export async function exportAllMediaBlobMap() {
  * @param {Object<string, Blob>} blobMap
  * @returns {Promise<{success:number,fail:number}>}
  */
+/**
+ * 【新接口】批量导入Blob媒体映射，使用单个readwrite事务，等待事务oncomplete全部提交完成再resolve
+ * @param {Object<string, Blob>} blobMap
+ * @returns {Promise<{success:number,fail:number}>}
+ */
 export async function importAllMediaBlobMap(blobMap) {
   if (!blobMap || typeof blobMap !== "object") return { success: 0, fail: 0 };
   const db = await initMediaDB();
+  const entries = Object.entries(blobMap);
   let success = 0;
   let fail = 0;
-  const entries = Object.entries(blobMap);
+
+  // ✅全部复用同一个事务，不再循环内反复new事务
+  const tx = db.transaction(STORE_MEDIA, "readwrite");
+  const store = tx.objectStore(STORE_MEDIA);
+
   for (const [mediaId, blob] of entries) {
     try {
-      const tx = db.transaction(STORE_MEDIA, "readwrite");
-      const store = tx.objectStore(STORE_MEDIA);
-      await new Promise((res) => {
-        const req = store.put({ mediaId, blob, createAt: Date.now() });
-        req.onsuccess = res;
-        req.onerror = res;
-      });
-      success++;
+      const req = store.put({ mediaId, blob, createAt: Date.now() });
+      req.onsuccess = () => { success++; };
+      req.onerror = (ev) => {
+        fail++;
+        console.warn("导入媒体跳过", mediaId, ev.target.error);
+      };
     } catch (err) {
-      console.warn("导入媒体跳过", mediaId, err);
+      console.warn("导入媒体捕获异常跳过", mediaId, err);
       fail++;
     }
   }
+
+  // 必须等待整个事务oncomplete，代表这批记录全部提交
+  await new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onerror = (e) => reject(e.target.error);
+    tx.onabort = (e) => reject(new Error("媒体导入事务被中止"));
+  });
+
   return { success, fail };
 }
 //====追加开始：挂载全局window，供非ESM的data‑backup.js调用，原有逻辑完全不变====
