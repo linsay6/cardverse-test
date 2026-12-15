@@ -1076,15 +1076,15 @@ groupToggleBtn.onclick = ()=>{
 
         const upBtn = document.createElement("button");
 upBtn.textContent = "↑";
-upBtn.style = "padding:2px 6px;border:1px solid var(--color‑main);border‑radius:4px;background:var(--color‑bg);font‑size:11px;cursor:pointer;color:var(--color‑main);";
+upBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
 upBtn.onclick = () => { M.moveCategorySort(cat.id, "up"); this.renderCardLib(body); };
 const downBtn = document.createElement("button");
 downBtn.textContent = "↓";
-downBtn.style = "padding:2px 6px;border:1px solid var(--color‑main);border‑radius:4px;background:var(--color‑bg);font‑size:11px;cursor:pointer;color:var(--color‑main);";
+downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
 downBtn.onclick = () => { M.moveCategorySort(cat.id, "down"); this.renderCardLib(body); };
 const renameBtn = document.createElement("button");
 renameBtn.innerHTML = SVG_PENCIL;
-renameBtn.style = "padding:2px 6px;border:1px solid var(--color‑main);border‑radius:4px;background:var(--color‑bg);font‑size:11px;cursor:pointer;color:var(--color‑main);";
+renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
 renameBtn.onclick = () => {
   const name = prompt("输入新名称", cat.name);
   if (name) { M.renameCategory(cat.id, name.trim()); this.renderCardLib(body); }
@@ -1238,8 +1238,8 @@ textwrap.innerHTML += `
 
               const editBtn = document.createElement("button");
 editBtn.innerHTML = SVG_PENCIL;
-editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color‑main);border‑radius:4px;background:var(--color‑bg);color:var(--color‑main);font‑size:11px;cursor:pointer;";
-  editBtn.onclick = () => {
+editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-main);font-size:11px;cursor:pointer;";
+ editBtn.onclick = () => {
                 const newText = prompt("编辑字卡内容：", card.content);
                 if (newText && newText.trim()) {
                   M.updateCard(cat.id, card.id, { content: newText.trim() });
@@ -1431,7 +1431,7 @@ checkEl.style.cssText = "margin:0;";
         
       const upBtn = document.createElement("button");
 upBtn.textContent = "↑";
-upBtn.style.cssText = "padding:2px 6px;font‑size:11px;border:1px solid var(--color‑main);background:var(--color‑bg);border‑radius:4px;cursor:pointer;color:var(--color‑main);";
+upBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;color:var(--color-main);";
 upBtn.onclick = () => {
   M.moveCategorySort(c.id, "up");
   renderGroupList(searchInput.value);
@@ -1439,7 +1439,7 @@ upBtn.onclick = () => {
 };
 const downBtn = document.createElement("button");
 downBtn.textContent = "↓";
-downBtn.style.cssText = "padding:2px 6px;font‑size:11px;border:1px solid var(--color‑main);background:var(--color‑bg);border‑radius:4px;cursor:pointer;color:var(--color‑main);";
+downBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;color:var(--color-main);";
 downBtn.onclick = () => {
   M.moveCategorySort(c.id, "down");
   renderGroupList(searchInput.value);
@@ -1447,7 +1447,7 @@ downBtn.onclick = () => {
 };
 const renameGroupBtn = document.createElement("button");
 renameGroupBtn.innerHTML = SVG_PENCIL;
-renameGroupBtn.style.cssText = "padding:2px 6px;font‑size:11px;border:1px solid var(--color‑main);background:var(--color‑bg);border‑radius:4px;cursor:pointer;color:var(--color‑main);";
+renameGroupBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;color:var(--color-main);";
 
 renameGroupBtn.onclick = () => {
   const newName = prompt("输入新的分组名称", c.name);
@@ -1588,7 +1588,7 @@ btnWrap.appendChild(delBtn);
       <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${cat.name}」中的 ${cat.cards.length} 张字卡转移到：</div>`;
     
     const sel = document.createElement("select");
-  sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:color‑mix(in srgb, var(--color‑main) 8%, transparent);color:var(--color‑text);";
+sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
     categories.forEach(c => {
       if (c.id !== cat.id) {
         const opt = document.createElement("option");
