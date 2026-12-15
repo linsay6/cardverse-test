@@ -34,7 +34,8 @@ const AuditPanelModule = {
   _ballStartY: 0,
   _dragMoved: false,
   _touchSlop: 8,
-
+    _historySearchTimer: null,
+  _cardLibSearchTimer: null,
     init() {
      EventBus.on("open-panel", (payload) => {
       if (payload && payload.panel === "audit") this.open();
@@ -701,10 +702,13 @@ checkInput.onchange = () => {
     search.value = this.searchKeyword;
     search.style = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;";
     search.oninput = () => {
-      this.searchKeyword = search.value.trim();
-      this.renderHistory(body);
-    };
-
+  if(this._historySearchTimer) clearTimeout(this._historySearchTimer);
+  const val = search.value.trim();
+  this._historySearchTimer = setTimeout(()=>{
+    this.searchKeyword = val;
+    this.renderHistory(body);
+  },300);
+};
     const clearBtn = document.createElement("button");
     clearBtn.textContent = "清空全部";
     clearBtn.style = "padding:8px 10px;border:none;border-radius:8px;background:#ff3b30;color:#fff;font-size:12px;cursor:pointer;touch-action:manipulation;";
@@ -809,9 +813,13 @@ checkInput.onchange = () => {
       border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;
     `;
     searchInput.oninput = () => {
-      this._cardSearch = searchInput.value.trim();
-      this.renderCardLib(body);
-    };
+  if(this._cardLibSearchTimer) clearTimeout(this._cardLibSearchTimer);
+  const val = searchInput.value.trim();
+  this._cardLibSearchTimer = setTimeout(()=>{
+    this._cardSearch = val;
+    this.renderCardLib(body);
+  },300);
+};
 
     const textarea = document.createElement("textarea");
     textarea.rows = 3;
@@ -1067,20 +1075,20 @@ groupToggleBtn.onclick = ()=>{
 };
 
         const upBtn = document.createElement("button");
-        upBtn.textContent = "↑";
-        upBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-        upBtn.onclick = () => { M.moveCategorySort(cat.id, "up"); this.renderCardLib(body); };
-        const downBtn = document.createElement("button");
-        downBtn.textContent = "↓";
-        downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-        downBtn.onclick = () => { M.moveCategorySort(cat.id, "down"); this.renderCardLib(body); };
-        const renameBtn = document.createElement("button");
-       renameBtn.innerHTML = SVG_PENCIL;
-        renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-        renameBtn.onclick = () => {
-          const name = prompt("输入新名称", cat.name);
-          if (name) { M.renameCategory(cat.id, name.trim()); this.renderCardLib(body); }
-        };
+upBtn.textContent = "↑";
+upBtn.style = "padding:2px 6px;border:1px solid var(--color‑main);border‑radius:4px;background:var(--color‑bg);font‑size:11px;cursor:pointer;color:var(--color‑main);";
+upBtn.onclick = () => { M.moveCategorySort(cat.id, "up"); this.renderCardLib(body); };
+const downBtn = document.createElement("button");
+downBtn.textContent = "↓";
+downBtn.style = "padding:2px 6px;border:1px solid var(--color‑main);border‑radius:4px;background:var(--color‑bg);font‑size:11px;cursor:pointer;color:var(--color‑main);";
+downBtn.onclick = () => { M.moveCategorySort(cat.id, "down"); this.renderCardLib(body); };
+const renameBtn = document.createElement("button");
+renameBtn.innerHTML = SVG_PENCIL;
+renameBtn.style = "padding:2px 6px;border:1px solid var(--color‑main);border‑radius:4px;background:var(--color‑bg);font‑size:11px;cursor:pointer;color:var(--color‑main);";
+renameBtn.onclick = () => {
+  const name = prompt("输入新名称", cat.name);
+  if (name) { M.renameCategory(cat.id, name.trim()); this.renderCardLib(body); }
+};
         const delBtn = document.createElement("button");
         delBtn.innerHTML = SVG_TRASH;
         delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;";
@@ -1229,9 +1237,9 @@ textwrap.innerHTML += `
               };
 
               const editBtn = document.createElement("button");
-             editBtn.innerHTML = SVG_PENCIL;
-              editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
-              editBtn.onclick = () => {
+editBtn.innerHTML = SVG_PENCIL;
+editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color‑main);border‑radius:4px;background:var(--color‑bg);color:var(--color‑main);font‑size:11px;cursor:pointer;";
+  editBtn.onclick = () => {
                 const newText = prompt("编辑字卡内容：", card.content);
                 if (newText && newText.trim()) {
                   M.updateCard(cat.id, card.id, { content: newText.trim() });
@@ -1423,7 +1431,7 @@ checkEl.style.cssText = "margin:0;";
         
       const upBtn = document.createElement("button");
 upBtn.textContent = "↑";
-upBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+upBtn.style.cssText = "padding:2px 6px;font‑size:11px;border:1px solid var(--color‑main);background:var(--color‑bg);border‑radius:4px;cursor:pointer;color:var(--color‑main);";
 upBtn.onclick = () => {
   M.moveCategorySort(c.id, "up");
   renderGroupList(searchInput.value);
@@ -1431,7 +1439,7 @@ upBtn.onclick = () => {
 };
 const downBtn = document.createElement("button");
 downBtn.textContent = "↓";
-downBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+downBtn.style.cssText = "padding:2px 6px;font‑size:11px;border:1px solid var(--color‑main);background:var(--color‑bg);border‑radius:4px;cursor:pointer;color:var(--color‑main);";
 downBtn.onclick = () => {
   M.moveCategorySort(c.id, "down");
   renderGroupList(searchInput.value);
@@ -1439,7 +1447,8 @@ downBtn.onclick = () => {
 };
 const renameGroupBtn = document.createElement("button");
 renameGroupBtn.innerHTML = SVG_PENCIL;
-renameGroupBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;";
+renameGroupBtn.style.cssText = "padding:2px 6px;font‑size:11px;border:1px solid var(--color‑main);background:var(--color‑bg);border‑radius:4px;cursor:pointer;color:var(--color‑main);";
+
 renameGroupBtn.onclick = () => {
   const newName = prompt("输入新的分组名称", c.name);
   if (newName && newName.trim()) {
@@ -1579,7 +1588,7 @@ btnWrap.appendChild(delBtn);
       <div style="font-size:13px;color:var(--color-text-2);margin-bottom:8px;">将「${cat.name}」中的 ${cat.cards.length} 张字卡转移到：</div>`;
     
     const sel = document.createElement("select");
-    sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
+  sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:color‑mix(in srgb, var(--color‑main) 8%, transparent);color:var(--color‑text);";
     categories.forEach(c => {
       if (c.id !== cat.id) {
         const opt = document.createElement("option");
@@ -1628,47 +1637,49 @@ btnWrap.appendChild(delBtn);
       return el;
     };
     const toggle = (label, checked, onChange) => {
-      const wrap = document.createElement("label");
-      wrap.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;cursor:pointer;";
-      const input = document.createElement("input");
-      input.type = "checkbox";
-      input.checked = checked;
-      input.onchange = () => onChange(input.checked);
-      wrap.appendChild(input);
-      wrap.appendChild(document.createTextNode(label));
-      return wrap;
-    };
+  const wrap = document.createElement("label");
+  wrap.style.cssText = "display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;cursor:pointer;color:var(--color-text-2);";
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = checked;
+  input.onchange = () => onChange(input.checked);
+  wrap.appendChild(input);
+  wrap.appendChild(document.createTextNode(label));
+  return wrap;
+};
+
     // 输入框右对齐布局
     const numberInputMinute = (label, secValue, onChangeSec) => {
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;";
-      const span = document.createElement("span");
-      span.style.cssText = "color:var(--color-text-2);";
-      span.textContent = label;
-      const input = document.createElement("input");
-      input.type = "number";
-      input.value = Math.round(secValue / 60);
-      input.style = "width:90px;padding:7px 8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;text-align:right;";
-      input.onchange = () => onChangeSec(Number(input.value)*60);
-      wrap.appendChild(span);
-      wrap.appendChild(input);
-      return wrap;
-    };
-    const numberInputRaw = (label, value, onChange) => {
-      const wrap = document.createElement("div");
-      wrap.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;";
-      const span = document.createElement("span");
-      span.style.cssText = "color:var(--color-text-2);";
-      span.textContent = label;
-      const input = document.createElement("input");
-      input.type = "number";
-      input.value = value;
-      input.style = "width:90px;padding:7px 8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;text-align:right;";
-      input.onchange = () => onChange(Number(input.value));
-      wrap.appendChild(span);
-      wrap.appendChild(input);
-      return wrap;
-    };
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;";
+  const span = document.createElement("span");
+  span.style.cssText = "color:var(--color-text-2);";
+  span.textContent = label;
+  const input = document.createElement("input");
+  input.type = "number";
+  input.value = Math.round(secValue / 60);
+  input.style = "width:90px;padding:7px 8px;border:1px solid var(--color-main);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;text-align:right;";
+  input.onchange = () => onChangeSec(Number(input.value)*60);
+  wrap.appendChild(span);
+  wrap.appendChild(input);
+  return wrap;
+};
+const numberInputRaw = (label, value, onChange) => {
+  const wrap = document.createElement("div");
+  wrap.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;";
+  const span = document.createElement("span");
+  span.style.cssText = "color:var(--color-text-2);";
+  span.textContent = label;
+  const input = document.createElement("input");
+  input.type = "number";
+  input.value = value;
+  input.style = "width:90px;padding:7px 8px;border:1px solid var(--color-main);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;text-align:right;";
+  input.onchange = () => onChange(Number(input.value));
+  wrap.appendChild(span);
+  wrap.appendChild(input);
+  return wrap;
+};
+
     body.style.padding = "16px 18px";
     body.style.overflowY = "auto";
     body.style.minHeight = "0";
@@ -1703,9 +1714,9 @@ btnWrap.appendChild(delBtn);
       M.saveToStorage();
     };
     const resetColorBtn = document.createElement("button");
-    resetColorBtn.textContent = "恢复默认";
-    resetColorBtn.style = "padding:4px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-    resetColorBtn.onclick = () => {
+resetColorBtn.textContent = "恢复默认";
+resetColorBtn.style = "padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;cursor:pointer;";
+ resetColorBtn.onclick = () => {
       float.color = "#7c68ee";
       colorInput.value = float.color;
       M.saveToStorage();
@@ -1739,9 +1750,9 @@ btnWrap.appendChild(delBtn);
       M.saveToStorage();
     };
     const resetSizeBtn = document.createElement("button");
-    resetSizeBtn.textContent = "恢复默认";
-    resetSizeBtn.style = "padding:4px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-    resetSizeBtn.onclick = () => {
+resetSizeBtn.textContent = "恢复默认";
+resetSizeBtn.style = "padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;cursor:pointer;";
+resetSizeBtn.onclick = () => {
       float.size = 48;
       sizeSlider.value = 48;
       sizeLabel.textContent = `大小 48px`;
@@ -1877,9 +1888,9 @@ btnWrap.appendChild(delBtn);
       fileInput.click();
     };
     const resetAvatarBtn = document.createElement("button");
-    resetAvatarBtn.textContent = "恢复默认";
-    resetAvatarBtn.style = "padding:4px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-    resetAvatarBtn.onclick = () => {
+resetAvatarBtn.textContent = "恢复默认";
+resetAvatarBtn.style = "padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;cursor:pointer;";
+ resetAvatarBtn.onclick = () => {
       float.avatarBase64 = "";
       M.saveToStorage();
       Toast.show("已恢复默认头像");
