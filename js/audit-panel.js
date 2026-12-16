@@ -407,8 +407,8 @@ const AuditPanelModule = {
     countTip.textContent = `共 ${list.length} 条待审`;
 
     const checkAll = document.createElement("label");
-    checkAll.style.cssText = `font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;`;
-       const checkInput = document.createElement("input");
+  checkAll.style.cssText = `font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--color-text);`;
+
 checkInput.type = "checkbox";
 // 【修复】：使用一个绝对唯一的内部UI ID，彻底摆脱底层 applyId 重复导致的勾选错乱
 const allIds = list.map((p, index) => {
@@ -831,14 +831,27 @@ checkInput.onchange = () => {
 
     const opRow = document.createElement("div");
     opRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
+       // 自定义下拉容器（对标一键去重按钮样式）
+    const catSelectWrap = document.createElement("div");
+    catSelectWrap.style.cssText = "position:relative;padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
     const catSelect = document.createElement("select");
+    catSelect.style.cssText = "position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;";
     categories.forEach(c => {
       const opt = document.createElement("option");
       opt.value = c.id;
       opt.textContent = c.name;
       catSelect.appendChild(opt);
     });
-    catSelect.style.cssText = "padding:6px 8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;";
+    const svgArrow = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"></polyline></svg>`;
+    const labelText = document.createElement("span");
+    labelText.textContent = catSelect.options[0].textContent;
+    // 下拉切换时更新显示文字
+    catSelect.onchange = ()=>{
+      labelText.textContent = catSelect.options[catSelect.selectedIndex].textContent;
+    };
+    catSelectWrap.appendChild(labelText);
+    catSelectWrap.innerHTML += svgArrow;
+    catSelectWrap.appendChild(catSelect);
 
     const batchAddBtn = document.createElement("button");
     batchAddBtn.textContent = "批量添加";
@@ -865,7 +878,7 @@ checkInput.onchange = () => {
       this.renderCardLib(body);
     };
 
-    opRow.appendChild(catSelect);
+    opRow.appendChild(catSelectWrap);
     opRow.appendChild(batchAddBtn);
     opRow.appendChild(submitAuditBtn);
     head.appendChild(searchInput);
@@ -878,7 +891,7 @@ checkInput.onchange = () => {
       font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;
     `;
     const allCheck = document.createElement("label");
-    allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
+allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--color-text);";
     const allCheckInput = document.createElement("input");
     allCheckInput.type = "checkbox";
     const allCards = M.getAllAuditCards();
@@ -1069,8 +1082,13 @@ const catGroupIsDisabled = cat.isDisabled;
 groupToggleBtn.innerHTML = catGroupIsDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
 groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (catGroupIsDisabled ? "color:#999;" : "color:var(--color-main);");
 groupToggleBtn.onclick = ()=>{
-  M.toggleCategoryDisable(cat.id, !cat.isDisabled);
-  Toast.show(cat.isDisabled ? `已启用分组「${cat.name}」` : `已禁用分组「${cat.name}」`);
+  const newDisableState = !cat.isDisabled;
+  M.toggleCategoryDisable(cat.id, newDisableState);
+  if(newDisableState){
+    Toast.show(`已禁用分组「${cat.name}」`);
+  }else{
+    Toast.show(`已启用分组「${cat.name}」`);
+  }
   this.renderCardLib(body);
 };
 
@@ -1423,11 +1441,16 @@ checkEl.style.cssText = "margin:0;";
       toggleEyeBtn.innerHTML = c.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
       toggleEyeBtn.style.cssText = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);background:var(--color-bg);border-radius:4px;cursor:pointer;" + (c.isDisabled ? "color:#999;" : "color:var(--color-main);");
       toggleEyeBtn.onclick = () => {
-        M.toggleCategoryDisable(c.id, !c.isDisabled);
-        Toast.show(c.isDisabled ? `已启用分组「${c.name}」` : `已禁用分组「${c.name}」`);
-        renderGroupList(searchInput.value);
-        if (self.panelEl) self.render(self.panelEl.firstElementChild);
-      };
+  const newDisableState = !c.isDisabled;
+  M.toggleCategoryDisable(c.id, newDisableState);
+  if(newDisableState){
+    Toast.show(`已禁用分组「${c.name}」`);
+  }else{
+    Toast.show(`已启用分组「${c.name}」`);
+  }
+  renderGroupList(searchInput.value);
+  if (self.panelEl) self.render(self.panelEl.firstElementChild);
+};
         
       const upBtn = document.createElement("button");
 upBtn.textContent = "↑";
@@ -1658,7 +1681,7 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   const input = document.createElement("input");
   input.type = "number";
   input.value = Math.round(secValue / 60);
-  input.style = "width:90px;padding:7px 8px;border:1px solid var(--color-main);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;text-align:right;";
+   input.style = "width:90px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
   input.onchange = () => onChangeSec(Number(input.value)*60);
   wrap.appendChild(span);
   wrap.appendChild(input);
@@ -1673,7 +1696,7 @@ const numberInputRaw = (label, value, onChange) => {
   const input = document.createElement("input");
   input.type = "number";
   input.value = value;
-  input.style = "width:90px;padding:7px 8px;border:1px solid var(--color-main);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;text-align:right;";
+   input.style = "width:90px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
   input.onchange = () => onChange(Number(input.value));
   wrap.appendChild(span);
   wrap.appendChild(input);
