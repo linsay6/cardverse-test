@@ -407,8 +407,8 @@ const AuditPanelModule = {
     countTip.textContent = `共 ${list.length} 条待审`;
 
     const checkAll = document.createElement("label");
-  checkAll.style.cssText = `font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--color-text);`;
-
+checkAll.style.cssText = `font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--color-text);`;
+const checkInput = document.createElement("input");
 checkInput.type = "checkbox";
 // 【修复】：使用一个绝对唯一的内部UI ID，彻底摆脱底层 applyId 重复导致的勾选错乱
 const allIds = list.map((p, index) => {
