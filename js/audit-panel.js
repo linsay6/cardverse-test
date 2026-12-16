@@ -1714,7 +1714,7 @@ const numberInputRaw = (label, value, onChange) => {
       M.saveToStorage();
     };
     const resetColorBtn = document.createElement("button");
-resetColorBtn.textContent = "恢复默认";
+resetColorBtn.textContent = "默认";
 resetColorBtn.style = "padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;cursor:pointer;";
  resetColorBtn.onclick = () => {
       float.color = "#7c68ee";
@@ -1750,7 +1750,7 @@ resetColorBtn.style = "padding:4px 8px;border:1px solid var(--color-main);border
       M.saveToStorage();
     };
     const resetSizeBtn = document.createElement("button");
-resetSizeBtn.textContent = "恢复默认";
+resetSizeBtn.textContent = "默认";
 resetSizeBtn.style = "padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;cursor:pointer;";
 resetSizeBtn.onclick = () => {
       float.size = 48;
@@ -1888,7 +1888,7 @@ resetSizeBtn.onclick = () => {
       fileInput.click();
     };
     const resetAvatarBtn = document.createElement("button");
-resetAvatarBtn.textContent = "恢复默认";
+resetAvatarBtn.textContent = "默认";
 resetAvatarBtn.style = "padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;cursor:pointer;";
  resetAvatarBtn.onclick = () => {
       float.avatarBase64 = "";
