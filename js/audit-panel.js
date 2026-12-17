@@ -974,7 +974,6 @@ allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer
       });
       M.saveToStorage();
       Toast.show(`跨分类去重完成，删除重复${removeCount}张，剩余${seenContent.size}张`);
-      this.renderCardLib(body);
     };
 
     const moveWrap = document.createElement("span");
@@ -1048,7 +1047,7 @@ batchDelCardsBtn.onclick = async ()=>{  // 注意这里加了 async
 // ✅ 管理分组按钮
 const manageGroupBtn = document.createElement("button");
 manageGroupBtn.innerHTML = "⚙ 管理分组";
-manageGroupBtn.style = "padding:5px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;margin-left:auto;";
+manageGroupBtn.style = "padding:4px 8px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;height:32px;box-sizing:border-box;display:flex;align-items:center;margin-left:auto;";
 manageGroupBtn.onclick = () => this.showManageGroupsModal(body);
 
 batchBar.appendChild(allCheck);
