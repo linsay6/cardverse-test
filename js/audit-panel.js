@@ -1468,16 +1468,16 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
       const kw = filterText.toLowerCase().trim();
       cats.forEach(c => {
   if(kw && !c.name.toLowerCase().includes(kw)) return;
-  const row = document.createElement("div");
+   const row = document.createElement("div");
  row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);justify-content:space-between;" + (c.isDisabled ? "opacity:0.6;" : "");
   //分组勾选框
   const checkEl = document.createElement("input");
 checkEl.type = "checkbox";
 checkEl.className = "group-check";
 checkEl.dataset.catid = c.id;
-checkEl.style.cssText = "margin:0;margin-left:auto;";
+checkEl.style.cssText = "margin:0;flex-shrink:0;";
     const nameSpan = document.createElement("span");
-  nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;" + (c.isDisabled ? "text-decoration:line-through;" : "");
+  nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;min-width:0;" + (c.isDisabled ? "text-decoration:line-through;" : "");
   nameSpan.textContent = c.name;
         const btnWrap = document.createElement("div");
         btnWrap.style.cssText = "display:flex;gap:6px;";
