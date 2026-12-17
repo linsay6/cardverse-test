@@ -1720,7 +1720,7 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
 };
 
     // 输入框右对齐布局
-    const numberInputMinute = (label, secValue, onChangeSec) => {
+     const numberInputMinute = (label, secValue, onChangeSec) => {
   const wrap = document.createElement("div");
   wrap.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;";
   const span = document.createElement("span");
@@ -1729,7 +1729,9 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   const input = document.createElement("input");
   input.type = "number";
   input.value = Math.round(secValue / 60);
-  input.style.cssText = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
+  input.style.cssText = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
+  // 移除上下增减箭头（Chrome/Edge/Safari + Firefox 全兼容）
+  input.style.appearance = "textfield";
   input.onchange = () => onChangeSec(Number(input.value)*60);
   wrap.appendChild(span);
   wrap.appendChild(input);
@@ -1744,7 +1746,9 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   const input = document.createElement("input");
   input.type = "number";
   input.value = value;
-  input.style.cssText = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
+  input.style.cssText = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
+  // 移除上下增减箭头（Chrome/Edge/Safari + Firefox 全兼容）
+  input.style.appearance = "textfield";
   input.onchange = () => onChange(Number(input.value));
   wrap.appendChild(span);
   wrap.appendChild(input);
