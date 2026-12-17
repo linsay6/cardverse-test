@@ -1720,7 +1720,7 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
 };
 
     // 输入框右对齐布局
-   const numberInputMinute = (label, secValue, onChangeSec) => {
+  const numberInputMinute = (label, secValue, onChangeSec) => {
   const wrap = document.createElement("div");
   wrap.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;";
   const span = document.createElement("span");
@@ -1729,9 +1729,7 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   const input = document.createElement("input");
   input.type = "number";
   input.value = Math.round(secValue / 60);
-  // 【修改】宽度改成和上方默认按钮输入框一致 110px；增加css去掉上下箭头
-  input.style = "width:110px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
-  // 【新增：清除原生增减按钮】
+  input.style = "width:110px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;box-sizing:border-box;text-align:right;";
   input.style.cssText += "::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
   input.onchange = () => onChangeSec(Number(input.value)*60);
   wrap.appendChild(span);
@@ -1747,15 +1745,14 @@ const numberInputRaw = (label, value, onChange) => {
   const input = document.createElement("input");
   input.type = "number";
   input.value = value;
-  // 【修改】宽度改成和上方默认按钮输入框一致 110px；增加css去掉上下箭头
-  input.style = "width:110px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
-  // 【新增：清除原生增减按钮】
+  input.style = "width:110px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;box-sizing:border-box;text-align:right;";
   input.style.cssText += "::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
   input.onchange = () => onChange(Number(input.value));
   wrap.appendChild(span);
   wrap.appendChild(input);
   return wrap;
 };
+
     body.style.padding = "16px 18px";
     body.style.overflowY = "auto";
     body.style.minHeight = "0";
