@@ -1729,7 +1729,7 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   const input = document.createElement("input");
   input.type = "number";
   input.value = Math.round(secValue / 60);
-  input.style = "width:72px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;box-sizing:border-box;text-align:right;";
+  input.style = "width:20px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;box-sizing:border-box;text-align:right;";
   input.style.cssText += "::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
   input.onchange = () => onChangeSec(Number(input.value)*60);
   wrap.appendChild(span);
@@ -1745,7 +1745,7 @@ const numberInputRaw = (label, value, onChange) => {
   const input = document.createElement("input");
   input.type = "number";
   input.value = value;
-  input.style = "width:72px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;box-sizing:border-box;text-align:right;";
+  input.style = "width:20px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;box-sizing:border-box;text-align:right;";
   input.style.cssText += "::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
   input.onchange = () => onChange(Number(input.value));
   wrap.appendChild(span);
