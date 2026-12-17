@@ -953,7 +953,7 @@ allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer
 
       const dedupBtn = document.createElement("button");
     dedupBtn.textContent = "一键去重";
-    dedupBtn.style = "padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;";
+    dedupBtn.style = "padding:4px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;height:32px;box-sizing:border-box;display:flex;align-items:center;";
     dedupBtn.onclick = () => {
       if(categories.length === 0){ Toast.show("暂无分类"); return; }
       if(!confirm("确定执行【跨全部分类】字卡去重？\n会按字卡content内容全局查重，保留第一次出现的卡片，删除后续重复项。")) return;
@@ -991,7 +991,7 @@ categories.forEach((c, idx) => {
   }
   moveSel.appendChild(opt);
 });
-moveSel.style.cssText = "font-size:11px;color:var(--color-text);background:var(--color-bg);padding:4px 6px;height:24px;box-sizing:border-box;border:1px solid var(--color-border);border-radius:6px;";
+moveSel.style.cssText = "font-size:11px;color:var(--color-text);background:var(--color-bg);padding:4px 6px;height:32px;box-sizing:border-box;border:1px solid var(--color-border);border-radius:6px;max-width:140px;";
 
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
@@ -1469,13 +1469,13 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
       cats.forEach(c => {
   if(kw && !c.name.toLowerCase().includes(kw)) return;
   const row = document.createElement("div");
-  row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);" + (c.isDisabled ? "opacity:0.6;" : "");
+ row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);justify-content:space-between;" + (c.isDisabled ? "opacity:0.6;" : "");
   //分组勾选框
   const checkEl = document.createElement("input");
 checkEl.type = "checkbox";
 checkEl.className = "group-check";
 checkEl.dataset.catid = c.id;
-checkEl.style.cssText = "margin:0;";
+checkEl.style.cssText = "margin:0;margin-left:auto;";
     const nameSpan = document.createElement("span");
   nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;" + (c.isDisabled ? "text-decoration:line-through;" : "");
   nameSpan.textContent = c.name;
