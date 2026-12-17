@@ -1729,7 +1729,8 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   const input = document.createElement("input");
   input.type = "number";
   input.value = Math.round(secValue / 60);
-  input.style = "width:20px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;box-sizing:border-box;text-align:right;";
+  input.style = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
+  // 【新增：清除原生增减按钮】
   input.style.cssText += "::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
   input.onchange = () => onChangeSec(Number(input.value)*60);
   wrap.appendChild(span);
@@ -1745,14 +1746,14 @@ const numberInputRaw = (label, value, onChange) => {
   const input = document.createElement("input");
   input.type = "number";
   input.value = value;
-  input.style = "width:20px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;box-sizing:border-box;text-align:right;";
+    input.style = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
+  // 【新增：清除原生增减按钮】
   input.style.cssText += "::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
   input.onchange = () => onChange(Number(input.value));
   wrap.appendChild(span);
   wrap.appendChild(input);
   return wrap;
 };
-
     body.style.padding = "16px 18px";
     body.style.overflowY = "auto";
     body.style.minHeight = "0";
