@@ -1558,7 +1558,8 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       }
       moveSel.appendChild(opt);
     });
-    moveSel.style.fontSize = "11px";
+    moveSel.style.cssText = "padding:6px 8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;";
+
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
     moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
@@ -1801,7 +1802,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
   `;
   const selTr = document.createElement("select");
   selTr.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
-  cats.forEach(otherCat=>{
+    cats.forEach(otherCat=>{
     if(otherCat.id !== cat.id){
       const opt = document.createElement("option");
       opt.value = otherCat.id;
@@ -2554,7 +2555,8 @@ categories.forEach((c, idx) => {
   }
   moveSel.appendChild(opt);
 });
-moveSel.style.fontSize = "11px";
+moveSel.style.cssText = "padding:6px 8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;";
+
 const moveBtn = document.createElement("button");
 moveBtn.textContent = "批量转移";
 moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
