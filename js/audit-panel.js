@@ -326,13 +326,15 @@ const AuditPanelModule = {
       if (e.target === mask) this.close();
     };
   },
-  _saveScroll(key){
-    const scroller = document.getElementById("scrollerHide");
+    _saveScroll(key){
+    let scroller = document.getElementById("scrollerHide");
+    if(!scroller) scroller = document.getElementById("settingScroller");
     if(scroller) this._lastScrollPos[key] = scroller.scrollTop;
   },
   _restoreScroll(key){
     setTimeout(()=>{
-      const scroller = document.getElementById("scrollerHide");
+      let scroller = document.getElementById("scrollerHide");
+      if(!scroller) scroller = document.getElementById("settingScroller");
       if(scroller && this._lastScrollPos[key]){
         scroller.scrollTop = this._lastScrollPos[key];
       }
@@ -1694,6 +1696,7 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
 
   // ========== Tab4 设置【已升级：导出导入附带媒体附件】 ==========
   renderSettings(body) {
+    this._saveScroll("settings");
     const M = AuditCardModule;
     const cfg = M.auditConfig;
     const engine = cfg.dreamEngine;
@@ -1717,7 +1720,7 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
 };
 
     // 输入框右对齐布局
-    const numberInputMinute = (label, secValue, onChangeSec) => {
+   const numberInputMinute = (label, secValue, onChangeSec) => {
   const wrap = document.createElement("div");
   wrap.style.cssText = "display:flex;align-items:center;justify-content:space-between;padding:6px 0;font-size:13px;";
   const span = document.createElement("span");
@@ -1726,7 +1729,10 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   const input = document.createElement("input");
   input.type = "number";
   input.value = Math.round(secValue / 60);
-   input.style = "width:90px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
+  // 【修改】宽度改成和上方默认按钮输入框一致 110px；增加css去掉上下箭头
+  input.style = "width:110px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
+  // 【新增：清除原生增减按钮】
+  input.style.cssText += "::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
   input.onchange = () => onChangeSec(Number(input.value)*60);
   wrap.appendChild(span);
   wrap.appendChild(input);
@@ -1741,13 +1747,15 @@ const numberInputRaw = (label, value, onChange) => {
   const input = document.createElement("input");
   input.type = "number";
   input.value = value;
-   input.style = "width:90px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
+  // 【修改】宽度改成和上方默认按钮输入框一致 110px；增加css去掉上下箭头
+  input.style = "width:110px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
+  // 【新增：清除原生增减按钮】
+  input.style.cssText += "::-webkit-outer-spin-button,::-webkit-inner-spin-button{appearance:none;margin:0;}";
   input.onchange = () => onChange(Number(input.value));
   wrap.appendChild(span);
   wrap.appendChild(input);
   return wrap;
 };
-
     body.style.padding = "16px 18px";
     body.style.overflowY = "auto";
     body.style.minHeight = "0";
@@ -2084,8 +2092,9 @@ this.render(this.panelEl.firstElementChild);
       };
       fileInput.click();
     };
-    body.appendChild(exportBtn);
+        body.appendChild(exportBtn);
     body.appendChild(importBtn);
+    this._restoreScroll("settings");
   }
 };
 
