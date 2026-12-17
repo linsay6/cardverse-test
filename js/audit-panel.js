@@ -34,8 +34,10 @@ const AuditPanelModule = {
   _ballStartY: 0,
   _dragMoved: false,
   _touchSlop: 8,
-    _historySearchTimer: null,
+      _historySearchTimer: null,
   _cardLibSearchTimer: null,
+  _isComposing: false,
+  _lastScrollPos: {},
     init() {
      EventBus.on("open-panel", (payload) => {
       if (payload && payload.panel === "audit") this.open();
@@ -324,6 +326,18 @@ const AuditPanelModule = {
       if (e.target === mask) this.close();
     };
   },
+  _saveScroll(key){
+    const scroller = document.getElementById("scrollerHide");
+    if(scroller) this._lastScrollPos[key] = scroller.scrollTop;
+  },
+  _restoreScroll(key){
+    setTimeout(()=>{
+      const scroller = document.getElementById("scrollerHide");
+      if(scroller && this._lastScrollPos[key]){
+        scroller.scrollTop = this._lastScrollPos[key];
+      }
+    },0);
+  },
 
   // ========== 主渲染 ==========
   render(box) {
@@ -392,11 +406,11 @@ const AuditPanelModule = {
   },
 
   // ========== Tab1 待审核 ==========
-  renderPending(body) {
+    renderPending(body) {
+    this._saveScroll("pending");
     const M = AuditCardModule;
     const list = M.pendingApply || [];
     const cats = M.getAuditCategories();
-
     const toolbar = document.createElement("div");
     toolbar.style.cssText = `
       display:flex;gap:6px;padding:12px 0;margin-bottom:8px;flex-wrap:wrap;align-items:center;
@@ -537,7 +551,9 @@ checkInput.onchange = () => {
           selectWrap.innerHTML = item.action === "move" ? `<span>源分类：</span>` : "";
           
           if (item.action === "move") {
-            const srcSel = document.createElement("select");
+             const srcSel = document.createElement("select");
+            srcSel.style.color = "var(--color-text)";
+            srcSel.style.background = "var(--color-bg)";
             cats.forEach(c => {
               const opt = document.createElement("option");
               opt.value = c.id; opt.textContent = c.name;
@@ -549,7 +565,9 @@ checkInput.onchange = () => {
             selectWrap.appendChild(document.createTextNode(" 目标分类："));
           }
 
-          const tgtSel = document.createElement("select");
+         const tgtSel = document.createElement("select");
+          tgtSel.style.color = "var(--color-text)";
+          tgtSel.style.background = "var(--color-bg)";
           cats.forEach(c => {
             const opt = document.createElement("option");
             opt.value = c.id; opt.textContent = c.name;
@@ -557,6 +575,7 @@ checkInput.onchange = () => {
             tgtSel.appendChild(opt);
           });
           tgtSel.onchange = () => { item.targetCatId = tgtSel.value; };
+
           selectWrap.appendChild(tgtSel);
           card.appendChild(selectWrap);
         }
@@ -605,6 +624,7 @@ checkInput.onchange = () => {
 
     body.appendChild(toolbar);
     body.appendChild(listWrap);
+    this._restoreScroll("pending");
   },
 
   singleApprove(item, result, remark) {
@@ -688,7 +708,8 @@ checkInput.onchange = () => {
   },
 
   // ========== Tab2 历史档案 ==========
-  renderHistory(body) {
+    renderHistory(body) {
+    this._saveScroll("history");
     const list = AuditCardModule.auditHistory || [];
 
     const bar = document.createElement("div");
@@ -701,14 +722,25 @@ checkInput.onchange = () => {
     search.placeholder = "搜索申请人 / 文本 / 类型";
     search.value = this.searchKeyword;
     search.style = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;";
-    search.oninput = () => {
-  if(this._historySearchTimer) clearTimeout(this._historySearchTimer);
-  const val = search.value.trim();
-  this._historySearchTimer = setTimeout(()=>{
-    this.searchKeyword = val;
-    this.renderHistory(body);
-  },300);
-};
+        search.oninput = () => {
+      if (this._isComposing) return;
+      if(this._historySearchTimer) clearTimeout(this._historySearchTimer);
+      const val = search.value.trim();
+      this._historySearchTimer = setTimeout(()=>{
+        this.searchKeyword = val;
+        this.renderHistory(body);
+      },300);
+    };
+    search.addEventListener("compositionstart", ()=>{ this._isComposing = true; });
+    search.addEventListener("compositionend", ()=>{
+      this._isComposing = false;
+      if(this._historySearchTimer) clearTimeout(this._historySearchTimer);
+      const val = search.value.trim();
+      this._historySearchTimer = setTimeout(()=>{
+        this.searchKeyword = val;
+        this.renderHistory(body);
+      },300);
+    });
     const clearBtn = document.createElement("button");
     clearBtn.textContent = "清空全部";
     clearBtn.style = "padding:8px 10px;border:none;border-radius:8px;background:#ff3b30;color:#fff;font-size:12px;cursor:pointer;touch-action:manipulation;";
@@ -777,10 +809,12 @@ checkInput.onchange = () => {
     body.innerHTML = "";
     body.appendChild(bar);
     body.appendChild(listWrap);
+    this._restoreScroll("history");
   },
 
   // ========== Tab3 字卡库【已改造媒体卡片DOM异步渲染】 ==========
-   renderCardLib(body) {
+     renderCardLib(body) {
+    this._saveScroll("cardlib");
     // 释放上一轮渲染遗留的 blob objectURL，避免内存泄漏
     revokeAllObjectUrls();
     const M = AuditCardModule;
@@ -812,14 +846,25 @@ checkInput.onchange = () => {
       width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);
       border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;
     `;
-    searchInput.oninput = () => {
-  if(this._cardLibSearchTimer) clearTimeout(this._cardLibSearchTimer);
-  const val = searchInput.value.trim();
-  this._cardLibSearchTimer = setTimeout(()=>{
-    this._cardSearch = val;
-    this.renderCardLib(body);
-  },300);
-};
+        searchInput.oninput = () => {
+      if (this._isComposing) return;
+      if(this._cardLibSearchTimer) clearTimeout(this._cardLibSearchTimer);
+      const val = searchInput.value.trim();
+      this._cardLibSearchTimer = setTimeout(()=>{
+        this._cardSearch = val;
+        this.renderCardLib(body);
+      },300);
+    };
+    searchInput.addEventListener("compositionstart", ()=>{ this._isComposing = true; });
+    searchInput.addEventListener("compositionend", ()=>{
+      this._isComposing = false;
+      if(this._cardLibSearchTimer) clearTimeout(this._cardLibSearchTimer);
+      const val = searchInput.value.trim();
+      this._cardLibSearchTimer = setTimeout(()=>{
+        this._cardSearch = val;
+        this.renderCardLib(body);
+      },300);
+    });
 
     const textarea = document.createElement("textarea");
     textarea.rows = 3;
@@ -833,9 +878,9 @@ checkInput.onchange = () => {
     opRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
        // 自定义下拉容器（对标一键去重按钮样式）
     const catSelectWrap = document.createElement("div");
-    catSelectWrap.style.cssText = "position:relative;padding:5px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
+    catSelectWrap.style.cssText = "position:relative;padding:4px 7px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;height:24px;box-sizing:border-box;";
     const catSelect = document.createElement("select");
-    catSelect.style.cssText = "position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;";
+     catSelect.style.cssText = "position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;color:var(--color-text);background:var(--color-bg);";
     categories.forEach(c => {
       const opt = document.createElement("option");
       opt.value = c.id;
@@ -948,6 +993,11 @@ categories.forEach((c, idx) => {
   moveSel.appendChild(opt);
 });
 moveSel.style.fontSize = "11px";
+moveSel.style.color = "var(--color-text)";
+moveSel.style.background = "var(--color-bg)";
+moveSel.style.padding = "4px 6px";
+moveSel.style.height = "24px";
+moveSel.style.boxSizing = "border-box";
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
     moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
@@ -1307,6 +1357,7 @@ editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);bo
     body.appendChild(head);
     body.appendChild(batchBar);
     body.appendChild(listWrap);
+    this._restoreScroll("cardlib");
   },
 
     // ✅ 管理分组模态框
