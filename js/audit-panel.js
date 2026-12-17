@@ -950,8 +950,7 @@ allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer
     };
     allCheck.appendChild(allCheckInput);
     allCheck.appendChild(document.createTextNode("全选"));
-
-      const dedupBtn = document.createElement("button");
+    const dedupBtn = document.createElement("button");
     dedupBtn.textContent = "一键去重";
     dedupBtn.style = "padding:4px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;height:32px;box-sizing:border-box;display:flex;align-items:center;";
     dedupBtn.onclick = () => {
@@ -991,11 +990,11 @@ categories.forEach((c, idx) => {
   }
   moveSel.appendChild(opt);
 });
-moveSel.style.cssText = "font-size:11px;color:var(--color-text);background:var(--color-bg);padding:4px 6px;height:32px;box-sizing:border-box;border:1px solid var(--color-border);border-radius:6px;max-width:140px;";
+moveSel.style.cssText = "font-size:11px;color:var(--color-text);background:var(--color-bg);padding:4px 6px;height:32px;box-sizing:border-box;border:1px solid var(--color-border);border-radius:6px;max-width:140px;display:flex;align-items:center;";
 
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
-    moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
+    moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;height:32px;box-sizing:border-box;display:flex;align-items:center;";
     moveBtn.onclick = ()=>{
       const targetCat = moveSel.value;
       const selArr = Array.from(this._selectedCards);
@@ -1014,7 +1013,7 @@ moveWrap.appendChild(moveBtn);
 // ==========批量删除选中字卡按钮 =========
 const batchDelCardsBtn = document.createElement("button");
 batchDelCardsBtn.innerHTML = SVG_BATCH_DELETE + " 批量删除";
-batchDelCardsBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;";
+batchDelCardsBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:#ff3b30;color:#fff;font-size:11px;cursor:pointer;height:32px;box-sizing:border-box;display:flex;align-items:center;gap:4px;";
 batchDelCardsBtn.onclick = async ()=>{  // 注意这里加了 async
   const selArr = Array.from(this._selectedCards);
   if(!selArr.length){
