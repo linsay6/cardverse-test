@@ -565,9 +565,8 @@ checkInput.onchange = () => {
             selectWrap.appendChild(document.createTextNode(" 目标分类："));
           }
 
-         const tgtSel = document.createElement("select");
-          tgtSel.style.color = "var(--color-text)";
-          tgtSel.style.background = "var(--color-bg)";
+          const tgtSel = document.createElement("select");
+          tgtSel.style.cssText = "color:var(--color-text);background:var(--color-bg);font-size:11px;padding:4px 6px;height:24px;box-sizing:border-box;border:1px solid var(--color-border);border-radius:6px;";
           cats.forEach(c => {
             const opt = document.createElement("option");
             opt.value = c.id; opt.textContent = c.name;
@@ -877,8 +876,8 @@ checkInput.onchange = () => {
     const opRow = document.createElement("div");
     opRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
        // 自定义下拉容器（对标一键去重按钮样式）
-    const catSelectWrap = document.createElement("div");
-    catSelectWrap.style.cssText = "position:relative;padding:4px 7px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;height:24px;box-sizing:border-box;";
+        const catSelectWrap = document.createElement("div");
+    catSelectWrap.style.cssText = "position:relative;padding:4px 7px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;height:32px;box-sizing:border-box;";
     const catSelect = document.createElement("select");
      catSelect.style.cssText = "position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;color:var(--color-text);background:var(--color-bg);";
     categories.forEach(c => {
@@ -992,12 +991,8 @@ categories.forEach((c, idx) => {
   }
   moveSel.appendChild(opt);
 });
-moveSel.style.fontSize = "11px";
-moveSel.style.color = "var(--color-text)";
-moveSel.style.background = "var(--color-bg)";
-moveSel.style.padding = "4px 6px";
-moveSel.style.height = "24px";
-moveSel.style.boxSizing = "border-box";
+moveSel.style.cssText = "font-size:11px;color:var(--color-text);background:var(--color-bg);padding:4px 6px;height:24px;box-sizing:border-box;border:1px solid var(--color-border);border-radius:6px;";
+
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
     moveBtn.style = "padding:4px 7px;border:none;border-radius:6px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;";
