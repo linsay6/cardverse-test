@@ -950,7 +950,7 @@ allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer
     };
     allCheck.appendChild(allCheckInput);
     allCheck.appendChild(document.createTextNode("全选"));
-    const dedupBtn = document.createElement("button");
+        const dedupBtn = document.createElement("button");
     dedupBtn.textContent = "一键去重";
     dedupBtn.style = "padding:4px 8px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;height:32px;box-sizing:border-box;display:flex;align-items:center;";
     dedupBtn.onclick = () => {
@@ -978,6 +978,7 @@ allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer
     };
 
     const moveWrap = document.createElement("span");
+    // 这里修改：gap统一4px，和外层工具栏保持一致
     moveWrap.style.cssText = "display:flex;gap:4px;align-items:center;";
     const moveSel = document.createElement("select");
 categories.forEach((c, idx) => {
@@ -1008,7 +1009,7 @@ moveSel.style.cssText = "font-size:11px;color:var(--color-text);background:var(-
       this.renderCardLib(body);
     };
    moveWrap.appendChild(moveSel);
-moveWrap.appendChild(moveBtn);
+   moveWrap.appendChild(moveBtn);
 
 // ==========批量删除选中字卡按钮 =========
 const batchDelCardsBtn = document.createElement("button");
