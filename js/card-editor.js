@@ -203,7 +203,7 @@ export const CardEditorModule = {
     const displayText = card.displayName || card.title || (isMediaData ? "" : rawContent) || "";
     return { nameText, contentText, matchText: (nameText + " " + contentText).trim(), displayText };
   },
-  _collectSearchableCards() {
+   _collectSearchableCards() {
     const M = window.AuditCardModule;
     const out = [];
     if (!M) return out;
@@ -218,18 +218,19 @@ export const CardEditorModule = {
           sg.innerMap.forEach(tab => {
             (tab.categories || []).forEach(cat => {
               (cat.cards || []).forEach(card => {
-                out.push({ card, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · " + tab.name });
+                // 每次搜索都浅拷贝一份，防止引用缓存旧数据
+                out.push({ card: {...card}, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · " + tab.name });
               });
             });
           });
         } 
-              // 专属字卡 innerMap
+        // 专属字卡 innerMap
         else if (sg.subgroupId === "custom-contact") {
           const innerMap = contactId ? this._ensureContactInnerMap(sg, contactId) : (sg.innerMap || []);
           innerMap.forEach(tab => {
             (tab.categories || []).forEach(cat => {
               (cat.cards || []).forEach(card => {
-                out.push({ card, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · 【专属】" + tab.name });
+                out.push({ card: {...card}, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · 【专属】" + tab.name });
               });
             });
           });
@@ -238,7 +239,7 @@ export const CardEditorModule = {
           let list = [];
           try { list = M.getSubgroupCards(tabKey, sg.subgroupId, contactId) || []; } catch (e) {}
           list.forEach(card => {
-            out.push({ card, loc: { tabKey, sgId: sg.subgroupId }, mod: modName[tabKey], catName: sg.name });
+            out.push({ card: {...card}, loc: { tabKey, sgId: sg.subgroupId }, mod: modName[tabKey], catName: sg.name });
           });
         }
       });
@@ -248,12 +249,13 @@ export const CardEditorModule = {
       const cats = M.getAuditCategories() || [];
       cats.forEach(cat => {
         (cat.cards || []).forEach(card => {
-          out.push({ card, loc: { tabKey: "auditReport", catId: cat.id }, mod: modName.auditReport, catName: cat.name });
+          out.push({ card: {...card}, loc: { tabKey: "auditReport", catId: cat.id }, mod: modName.auditReport, catName: cat.name });
         });
       });
     } catch (e) {}
     return out;
   },
+
   _renderTopSearchDropdown(kw, inputEl) {
     if (!inputEl) return;
     let panel = inputEl.parentElement.querySelector(".top-search-dropdown");
@@ -2119,14 +2121,27 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     document.body.appendChild(maskTr);
     maskTr.onclick = e=>{ if(e.target === maskTr) maskTr.remove(); };
     // 等待用户操作完这个弹窗，再处理下一个
-    await new Promise(resolve => {
-      maskTr.addEventListener("remove", resolve);
+        await new Promise(resolve => {
+      let confirmed = false;
+      // 确认按钮才标记成功
+      confirmTrBtn.addEventListener("click", ()=>{ confirmed = true; });
+      maskTr.addEventListener("remove", ()=>{
+        // 只有点【确认转移并删除】才resolve；点取消 / 点遮罩关闭 = 标记取消，直接跳过这个分类
+        resolve(confirmed);
+      });
       const oldRemove = maskTr.remove.bind(maskTr);
       maskTr.remove = function(){
         oldRemove();
         maskTr.dispatchEvent(new Event("remove"));
       }
-    })
+    });
+    // 如果是取消（遮罩/取消按钮），跳过当前这个分类，不继续处理
+    const ok = await thisPromise;
+    if(!ok) {
+      renderGroupList(searchInput.value);
+      self.render();
+      return;
+    }
   }
   M.saveToStorage();
   renderGroupList(searchInput.value);
@@ -2270,22 +2285,26 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     mask.onclick = (e) => { if (e.target === mask) { mask.remove(); self.render(); } };
   },
    // 首次启动：把老 innerMap 按 contactId 拆分到 innerMapByContact
-   _migrateContactData() {
+     _migrateContactData() {
     const M = window.AuditCardModule;
     if (!M || !M.cardGroups || !M.cardGroups.custom) return;
     const sg = M.cardGroups.custom.subgroups.find(s => s.subgroupId === "custom-contact");
-     if (!sg) return;
-    // 已有完整 innerMapByContact 则跳过，不覆盖数据
-    if(sg.innerMapByContact && Object.keys(sg.innerMapByContact).length>0) return;
+    if (!sg) return;
+    const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    if (!currentCid) return;
+
+    // 如果已经存在 innerMapByContact，只兜底：保证当前活跃联系人一定有结构，不再全量重写
+    if(sg.innerMapByContact && Object.keys(sg.innerMapByContact).length>0) {
+      this._ensureContactInnerMap(sg, currentCid);
+      return;
+    }
     
     const old = sg.innerMap || [];
-    const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-    if (!currentCid) return; // 没拿到当前联系人时不执行迁移，避免数据错乱
 
     const contactIds = new Set();
     old.forEach(tab => (tab.categories || []).forEach(cat => (cat.cards || []).forEach(c => { 
        if (c.contactId) contactIds.add(c.contactId); 
-       else contactIds.add(currentCid); // 如果老卡没带 contactId，归给当前联系人防止丢失
+       else contactIds.add(currentCid);
     })));
     if (contactIds.size === 0) contactIds.add(currentCid);
 
@@ -2299,7 +2318,6 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
           name: cat.name,
           expanded: cat.expanded !== false,
           isDisabled: !!cat.isDisabled,
-          // 过滤卡片：包含该联系人的，或者没有ID的老卡片
           cards: (cat.cards || []).filter(c => c.contactId === cid || (!c.contactId && cid === currentCid)).map(c => ({ ...c, contactId: cid }))
         }))
       }));
@@ -2307,6 +2325,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     sg.innerMapByContact = map;
     try { M.saveToStorage(); } catch (e) {}
   },
+
   init(containerSelector) {
     this.rootEl = document.querySelector(containerSelector);
     if (!this.rootEl) {
