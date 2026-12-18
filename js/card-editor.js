@@ -203,7 +203,7 @@ export const CardEditorModule = {
     const displayText = card.displayName || card.title || (isMediaData ? "" : rawContent) || "";
     return { nameText, contentText, matchText: (nameText + " " + contentText).trim(), displayText };
   },
-   _collectSearchableCards() {
+     _collectSearchableCards() {
     const M = window.AuditCardModule;
     const out = [];
     if (!M) return out;
@@ -218,8 +218,8 @@ export const CardEditorModule = {
           sg.innerMap.forEach(tab => {
             (tab.categories || []).forEach(cat => {
               (cat.cards || []).forEach(card => {
-                // 每次搜索都浅拷贝一份，防止引用缓存旧数据
-                out.push({ card: {...card}, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · " + tab.name });
+                // 每次搜索都全新浅拷贝，强制读取最新内存数据，修复编辑后搜索读旧数据
+                out.push({ card: JSON.parse(JSON.stringify(card)), loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · " + tab.name });
               });
             });
           });
@@ -230,7 +230,7 @@ export const CardEditorModule = {
           innerMap.forEach(tab => {
             (tab.categories || []).forEach(cat => {
               (cat.cards || []).forEach(card => {
-                out.push({ card: {...card}, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · 【专属】" + tab.name });
+                out.push({ card: JSON.parse(JSON.stringify(card)), loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · 【专属】" + tab.name });
               });
             });
           });
@@ -239,7 +239,7 @@ export const CardEditorModule = {
           let list = [];
           try { list = M.getSubgroupCards(tabKey, sg.subgroupId, contactId) || []; } catch (e) {}
           list.forEach(card => {
-            out.push({ card: {...card}, loc: { tabKey, sgId: sg.subgroupId }, mod: modName[tabKey], catName: sg.name });
+            out.push({ card: JSON.parse(JSON.stringify(card)), loc: { tabKey, sgId: sg.subgroupId }, mod: modName[tabKey], catName: sg.name });
           });
         }
       });
@@ -249,7 +249,7 @@ export const CardEditorModule = {
       const cats = M.getAuditCategories() || [];
       cats.forEach(cat => {
         (cat.cards || []).forEach(card => {
-          out.push({ card: {...card}, loc: { tabKey: "auditReport", catId: cat.id }, mod: modName.auditReport, catName: cat.name });
+          out.push({ card: JSON.parse(JSON.stringify(card)), loc: { tabKey: "auditReport", catId: cat.id }, mod: modName.auditReport, catName: cat.name });
         });
       });
     } catch (e) {}
@@ -2410,11 +2410,13 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
           tabHtml += `<button data-tab-key="${k}" style="padding:6px 10px;border-radius:99px;border:none;${active};display:flex;align-items:center">${tabNames[k]}${badge}</button>`;
         })
         tabHtml += `</div>`;
-        tabHtml += `
-        <div style="position:relative;">
-            <input id="top-main-search" placeholder="搜索全部字卡标题/内容（自定义 / 系统预设 / 审核报告）..." value="${this._cardSearch||""}"
-            style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg);color:var(--color-text);font-size:13px;">
-        </div>`;
+        if(this.activeTab !== "auditReport"){
+          tabHtml += `
+          <div style="position:relative;">
+              <input id="top-main-search" placeholder="搜索全部字卡标题/内容（自定义 / 系统预设 / 审核报告）..." value="${this._cardSearch||""}"
+              style="width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg);color:var(--color-text);font-size:13px;">
+          </div>`;
+        }
         tabHtml += `</div>`;
         wrap.innerHTML = tabHtml;
                           const topSearch = wrap.querySelector("#top-main-search");
