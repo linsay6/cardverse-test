@@ -1471,23 +1471,8 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
             }
         }
     };
-    const submitAuditBtn = document.createElement("button");
-    submitAuditBtn.textContent = "提交审核";
-    submitAuditBtn.style = "flex:1;padding:8px;border:1px solid var(--color-main);border-radius:8px;background:transparent;color:var(--color-main);font-size:12px;cursor:pointer;";
-    submitAuditBtn.onclick = () => {
-        if(isMediaTab){
-            return Toast.show("媒体（图片/表情包/语音）暂不支持提交审核");
-        }
-        const lines = inputEl.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
-        if (lines.length === 0) return Toast.show("请输入字卡内容");
-        lines.forEach(line => M.createPendingApply("add", { cardText: line, targetCatId: catSelect1.value }, M.getMyNick()));
-        Toast.show(`已提交 ${lines.length} 条审核申请`);
-        inputEl.value = "";
-        this.render();
-    };
     opRow1.appendChild(catSelect1);
     opRow1.appendChild(batchAddBtn);
-    opRow1.appendChild(submitAuditBtn);
     wrap.appendChild(opRow1);
     // 操作行2 批量工具栏
     const batchBar = document.createElement("div");
