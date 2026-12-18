@@ -2456,14 +2456,38 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       const selectedCards = this._selectedCards || new Set();
       const head = document.createElement("div");
       head.style.cssText = `padding:12px 0;flex-shrink:0;flex-grow:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;background:var(--color-bg);`;
-      const searchInput = document.createElement("input");
-      searchInput.placeholder = "搜索字卡内容...";
-      searchInput.value = kw;
-      searchInput.style.cssText = `width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;`;
-      searchInput.oninput = () => {
-          this._cardSearch = searchInput.value.trim();
-          this.render();
-      };
+     const searchInput = document.createElement("input");
+searchInput.placeholder = "搜索字卡内容...";
+searchInput.value = kw;
+searchInput.style.cssText = `width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;`;
+let composingAudit = false;
+let auditSearchTimer = null;
+const applyAuditSearch = () => {
+    this._cardSearch = searchInput.value.trim();
+    this.render();
+    setTimeout(() => {
+        const newSearch = document.querySelector("#audit-report-search-input");
+        if (newSearch) {
+            const len = newSearch.value.length;
+            newSearch.setSelectionRange(len, len);
+        }
+    }, 0);
+};
+const handleAuditSearch = () => {
+    if (composingAudit) return;
+    this._cardSearch = searchInput.value.trim();
+    clearTimeout(auditSearchTimer);
+    auditSearchTimer = setTimeout(applyAuditSearch, 280);
+};
+searchInput.id = "audit-report-search-input";
+searchInput.addEventListener("compositionstart", () => { composingAudit = true; });
+searchInput.addEventListener("compositionend", () => {
+    composingAudit = false;
+    clearTimeout(auditSearchTimer);
+    applyAuditSearch();
+});
+searchInput.addEventListener("input", handleAuditSearch);
+
       const textarea = document.createElement("textarea");
       textarea.rows = 3;
       textarea.placeholder = "逐行输入字卡，每行一条，可批量添加或提交审核";
