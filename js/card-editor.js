@@ -2456,17 +2456,17 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       const selectedCards = this._selectedCards || new Set();
       const head = document.createElement("div");
       head.style.cssText = `padding:12px 0;flex-shrink:0;flex-grow:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;background:var(--color-bg);`;
-     const searchInput = document.createElement("input");
+    const searchInput = document.createElement("input");
 searchInput.placeholder = "搜索字卡内容...";
 searchInput.value = kw;
 searchInput.style.cssText = `width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;`;
 let composingAudit = false;
 let auditSearchTimer = null;
 const applyAuditSearch = () => {
-    this._cardSearch = searchInput.value.trim();
+    this._cardSearch = searchInput.value;
     this.render();
     setTimeout(() => {
-        const newSearch = document.querySelector("#audit-report-search-input");
+        const newSearch = document.getElementById("audit-report-search-input");
         if (newSearch) {
             const len = newSearch.value.length;
             newSearch.setSelectionRange(len, len);
@@ -2475,7 +2475,7 @@ const applyAuditSearch = () => {
 };
 const handleAuditSearch = () => {
     if (composingAudit) return;
-    this._cardSearch = searchInput.value.trim();
+    this._cardSearch = searchInput.value;
     clearTimeout(auditSearchTimer);
     auditSearchTimer = setTimeout(applyAuditSearch, 280);
 };
