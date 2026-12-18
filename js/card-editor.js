@@ -60,10 +60,13 @@ export const CardEditorModule = {
   activeSg: null,
   inSubgroupDetail: false,
   _cardSearch: "",
-  _highlightCardId: null,
+    _highlightCardId: null,
   _highlightCard: null,
   _selectedCards: new Set(),
-   _currentInnerTabId: 'main',
+  _currentInnerTabId: 'main',
+  // 搜索缓存，优化加载速度
+  _cachedSearchCards: null,
+  _cacheSearchContactId: null,
   _innerSearchKeyword: "",
   _innerSelectedCards: new Set(),
   inInnerTabDetail: false,
@@ -153,7 +156,13 @@ export const CardEditorModule = {
       const sg = group.subgroups.find(s=>s.subgroupId === sgId);
       if(!sg) return 0;
       // innerMap 已经是当前联系人独立的 tab 数组，里面的卡片都属于该联系人，直接统计数量即可
-      const innerMap = cid ? this._ensureContactInnerMap(sg, cid) : (sg.innerMap || []);
+        // 先判断是否已经存在，只在不存在的时候才初始化，避免反复生成结构
+    let innerMap;
+    if(cid && sg.innerMapByContact && sg.innerMapByContact[cid]){
+      innerMap = sg.innerMapByContact[cid];
+    }else{
+      innerMap = this._ensureContactInnerMap(sg, cid);
+    }
       let total = 0;
       innerMap.forEach(tab=>{
           if(tab.categories){
@@ -219,7 +228,7 @@ export const CardEditorModule = {
             (tab.categories || []).forEach(cat => {
               (cat.cards || []).forEach(card => {
                 // 每次搜索都全新浅拷贝，强制读取最新内存数据，修复编辑后搜索读旧数据
-                out.push({ card: JSON.parse(JSON.stringify(card)), loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · " + tab.name });
+                out.push({ card, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · " + tab.name });
               });
             });
           });
@@ -230,7 +239,7 @@ export const CardEditorModule = {
           innerMap.forEach(tab => {
             (tab.categories || []).forEach(cat => {
               (cat.cards || []).forEach(card => {
-                out.push({ card: JSON.parse(JSON.stringify(card)), loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · 【专属】" + tab.name });
+               out.push({ card, loc: { tabKey, sgId: sg.subgroupId, innerTabId: tab.id, innerCatId: cat.id }, mod: modName[tabKey], catName: sg.name + " · 【专属】" + tab.name });
               });
             });
           });
@@ -249,7 +258,7 @@ export const CardEditorModule = {
       const cats = M.getAuditCategories() || [];
       cats.forEach(cat => {
         (cat.cards || []).forEach(card => {
-          out.push({ card: JSON.parse(JSON.stringify(card)), loc: { tabKey: "auditReport", catId: cat.id }, mod: modName.auditReport, catName: cat.name });
+          out.push({ card, loc: { tabKey: "auditReport", catId: cat.id }, mod: modName.auditReport, catName: cat.name });
         });
       });
     } catch (e) {}
@@ -268,9 +277,17 @@ export const CardEditorModule = {
            const rawKw = String(kw || "").trim();
         const terms = this._searchTerms(rawKw);
         if (!terms.length) { panel.hidden = true; panel.innerHTML = ""; return; }
-    const q = terms.join(" ");
+        const q = terms.join(" ");
     const all = [];
-    this._collectSearchableCards().forEach((item, index) => {
+    const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
+    // 缓存：联系人不变才复用，切换联系人自动刷新缓存
+    if (this._cachedSearchCards && this._cacheSearchContactId === contactId) {
+      const list = this._cachedSearchCards;
+    } else {
+      this._cachedSearchCards = this._collectSearchableCards();
+      this._cacheSearchContactId = contactId;
+    }
+    this._cachedSearchCards.forEach((item, index) => {
       const parts = this._cardMatchParts(item.card);
       const matchText = parts.matchText;
       const ok = terms.every(w => matchText.indexOf(w) >= 0);
@@ -279,6 +296,7 @@ export const CardEditorModule = {
       if (rank < 0) return;
       all.push({ ...item, matchText, displayText: parts.displayText || matchText, rank, index });
     });
+
     all.sort((a, b) => a.rank - b.rank || a.index - b.index);
     const RANK_NAME = ["精确命中", "开头命中", "包含命中"];
     if (!all.length) {
@@ -1306,7 +1324,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
         if (composing) return;
         this._innerSearchKeyword = searchInput.value; // 先同步值（不重建）
         clearTimeout(searchTimer);
-        searchTimer = setTimeout(applyInnerSearch, 280); // 防抖 280ms 后再重建
+      searchTimer = setTimeout(applyInnerSearch, 320);
     };
     searchInput.addEventListener("compositionstart", () => { composing = true; });
     searchInput.addEventListener("compositionend", () => {
@@ -2347,7 +2365,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
 
     // 2. 保底机制：如果框架没有抛出事件，通过轻量轮询监控当前联系人是否变化
     let lastCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-    setInterval(() => {
+        setInterval(() => {
       if (document.hidden) return; // 页面在后台时不处理，节省性能
       const currentCid = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
             if (currentCid !== lastCid) {
@@ -2359,7 +2377,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
           this.render();
         }
       }
-    }, 500);
+    }, 1200);
   },
   render() {
     if (!this.rootEl || !window.AuditCardModule) return;
@@ -3058,12 +3076,14 @@ if(this.activeTab === "custom"){
       }
     }
     this.rootEl.appendChild(wrap);
-    wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
+      wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
       btn.onclick = ()=>{
         this.activeTab = btn.dataset.tabKey;
         this.inSubgroupDetail = false;
         this.activeSubTab = null;
         this._cardSearch = "";
+        // 切换标签页清空搜索缓存
+        this._cachedSearchCards = null;
         if(this.activeTab === "auditReport"){
             this._selectedCards.clear();
         }
