@@ -280,13 +280,9 @@ export const CardEditorModule = {
         const q = terms.join(" ");
     const all = [];
     const contactId = window.GLOBAL_CONTEXT?.activeSessionId || Store.get("activeContactId");
-    // 缓存：联系人不变才复用，切换联系人自动刷新缓存
-    if (this._cachedSearchCards && this._cacheSearchContactId === contactId) {
-      const list = this._cachedSearchCards;
-    } else {
-      this._cachedSearchCards = this._collectSearchableCards();
-      this._cacheSearchContactId = contactId;
-    }
+    // 每次搜索都重新收集字卡，避免编辑字卡后仍读取旧缓存
+    this._cachedSearchCards = this._collectSearchableCards();
+    this._cacheSearchContactId = contactId;
     this._cachedSearchCards.forEach((item, index) => {
       const parts = this._cardMatchParts(item.card);
       const matchText = parts.matchText;
@@ -1307,17 +1303,18 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     
         let composing = false;
     let searchTimer = null;
-    const applyInnerSearch = () => {
+      const applyInnerSearch = () => {
+        const pos = searchInput.selectionStart ?? searchInput.value.length;
         this._innerSearchKeyword = searchInput.value;
         this.render();
-        setTimeout(() => {
+        requestAnimationFrame(() => {
             const newSearch = document.getElementById("inner-tab-search-input");
             if (newSearch) {
                 newSearch.focus();
-                const len = newSearch.value.length;
+                const len = Math.min(pos, newSearch.value.length);
                 newSearch.setSelectionRange(len, len);
             }
-        }, 0);
+        });
     };
     const handleInnerSearch = () => {
         // 中文输入法组合中：不重建 DOM，等待 compositionend
@@ -2379,8 +2376,29 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       }
     }, 1200);
   },
+   _captureScrollState() {
+    const state = { rootTop: this.rootEl ? this.rootEl.scrollTop : 0, innerTops: [] };
+    if (this.rootEl) {
+      this.rootEl.querySelectorAll(".panel-scroll, #innerTabListWrap, #scrollerHide").forEach(el => {
+        state.innerTops.push(el.scrollTop);
+      });
+    }
+    return state;
+  },
+  _restoreScrollState(state) {
+    if (!this.rootEl || !state) return;
+    requestAnimationFrame(() => {
+      if (!this.rootEl) return;
+      this.rootEl.scrollTop = state.rootTop || 0;
+      const els = this.rootEl.querySelectorAll(".panel-scroll, #innerTabListWrap, #scrollerHide");
+      els.forEach((el, i) => {
+        if (state.innerTops[i] != null) el.scrollTop = state.innerTops[i];
+      });
+    });
+  },
   render() {
     if (!this.rootEl || !window.AuditCardModule) return;
+    const _scrollState = this._captureScrollState();
         this.rootEl.style.display = "flex";
     this.rootEl.style.flexDirection = "column";
     this.rootEl.style.height = "100%";
@@ -2481,15 +2499,17 @@ searchInput.style.cssText = `width:100%;box-sizing:border-box;padding:8px;border
 let composingAudit = false;
 let auditSearchTimer = null;
 const applyAuditSearch = () => {
+    const pos = searchInput.selectionStart ?? searchInput.value.length;
     this._cardSearch = searchInput.value;
     this.render();
-    setTimeout(() => {
+    requestAnimationFrame(() => {
         const newSearch = document.getElementById("audit-report-search-input");
         if (newSearch) {
-            const len = newSearch.value.length;
+            newSearch.focus();
+            const len = Math.min(pos, newSearch.value.length);
             newSearch.setSelectionRange(len, len);
         }
-    }, 0);
+    });
 };
 const handleAuditSearch = () => {
     if (composingAudit) return;
