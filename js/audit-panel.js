@@ -47,9 +47,9 @@ const AuditPanelModule = {
       this.updateFloatBallStyle();
     });
            const self = this;
-         EventBus.on("my-audit-data-updated", () => {
-      // 弹窗面板存在则刷新弹窗页面
-      if (window.AuditPanelModule.panelEl) {
+             EventBus.on("my-audit-data-updated", () => {
+      // 弹窗面板存在则刷新弹窗页面；设置页保存时跳过整页重绘，防止跳顶和输入框失焦
+      if (window.AuditPanelModule.panelEl && window.AuditPanelModule.activeTab !== "settings") {
         window.AuditPanelModule.render(window.AuditPanelModule.panelEl.firstElementChild);
       }
       // ✅ 直接调用自身的更新角标方法，确保同步更新
@@ -326,19 +326,22 @@ const AuditPanelModule = {
       if (e.target === mask) this.close();
     };
   },
-    _saveScroll(key){
+       _saveScroll(key){
     let scroller = document.getElementById("scrollerHide");
     if(!scroller) scroller = document.getElementById("settingScroller");
     if(scroller) this._lastScrollPos[key] = scroller.scrollTop;
   },
   _restoreScroll(key){
-    setTimeout(()=>{
+    const targetPos = this._lastScrollPos[key] || 0;
+    const restoreNow = () => {
       let scroller = document.getElementById("scrollerHide");
       if(!scroller) scroller = document.getElementById("settingScroller");
-      if(scroller && this._lastScrollPos[key]){
-        scroller.scrollTop = this._lastScrollPos[key];
-      }
-    },0);
+      if(scroller) scroller.scrollTop = targetPos;
+    };
+    requestAnimationFrame(() => {
+      restoreNow();
+      setTimeout(restoreNow, 30);
+    });
   },
 
   // ========== 主渲染 ==========
@@ -397,6 +400,13 @@ const AuditPanelModule = {
       box-sizing:border-box;
     `;
 
+        // 清空DOM前先保存当前滚动位置（解决编辑/勾选/切换后跳回顶部）
+    const oldScroller = document.getElementById("scrollerHide") || document.getElementById("settingScroller");
+    const prevTab = box.dataset.currentTab || this.activeTab;
+    if (oldScroller && box.dataset.currentTab) {
+      this._lastScrollPos[prevTab] = oldScroller.scrollTop;
+    }
+    box.dataset.currentTab = this.activeTab;
     box.innerHTML = "";
     box.appendChild(tabBar);
     box.appendChild(body);
@@ -723,24 +733,30 @@ checkInput.onchange = () => {
     search.placeholder = "搜索申请人 / 文本 / 类型";
     search.value = this.searchKeyword;
     search.style = "flex:1;padding:8px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;box-sizing:border-box;";
-        search.oninput = () => {
-      if (this._isComposing) return;
-      if(this._historySearchTimer) clearTimeout(this._historySearchTimer);
-      const val = search.value.trim();
-      this._historySearchTimer = setTimeout(()=>{
-        this.searchKeyword = val;
-        this.renderHistory(body);
-      },300);
+               let composingHistory = false;
+    const applyHistorySearch = () => {
+      const pos = search.selectionStart ?? search.value.length;
+      this.searchKeyword = search.value;
+      this.renderHistory(body);
+      requestAnimationFrame(() => {
+        const newSearch = body.querySelector('input[placeholder="搜索申请人 / 文本 / 类型"]');
+        if (newSearch) {
+          newSearch.focus();
+          const len = Math.min(pos, newSearch.value.length);
+          newSearch.setSelectionRange(len, len);
+        }
+      });
     };
-    search.addEventListener("compositionstart", ()=>{ this._isComposing = true; });
-    search.addEventListener("compositionend", ()=>{
-      this._isComposing = false;
+    search.oninput = () => {
+      if (composingHistory) return;
       if(this._historySearchTimer) clearTimeout(this._historySearchTimer);
-      const val = search.value.trim();
-      this._historySearchTimer = setTimeout(()=>{
-        this.searchKeyword = val;
-        this.renderHistory(body);
-      },300);
+      this._historySearchTimer = setTimeout(applyHistorySearch, 300);
+    };
+    search.addEventListener("compositionstart", ()=>{ composingHistory = true; });
+    search.addEventListener("compositionend", ()=>{
+      composingHistory = false;
+      if(this._historySearchTimer) clearTimeout(this._historySearchTimer);
+      this._historySearchTimer = setTimeout(applyHistorySearch, 300);
     });
     const clearBtn = document.createElement("button");
     clearBtn.textContent = "清空全部";
@@ -766,7 +782,7 @@ checkInput.onchange = () => {
     listWrap.id = "scrollerHide";
     listWrap.appendChild(styleHideScroll);
 
-    const kw = this.searchKeyword.toLowerCase();
+     const kw = (this.searchKeyword || "").toLowerCase().trim();
     const filtered = list.filter(h => {
       if (!kw) return true;
       return [h.cardText, h.applicant, h.action, h.auditResult]
@@ -832,7 +848,7 @@ checkInput.onchange = () => {
       seenIds.add(c.id);
     });
     if (hasDuplicateIds) M.saveToStorage();
-    const kw = this._cardSearch || "";
+     const kw = (this._cardSearch || "").trim();
     const selectedCards = this._selectedCards || new Set();
 
     const head = document.createElement("div");
@@ -847,24 +863,22 @@ checkInput.onchange = () => {
       width:100%;box-sizing:border-box;padding:8px;border:1px solid var(--color-border);
       border-radius:8px;background:var(--color-bg);color:var(--color-text);font-size:12px;
     `;
-        searchInput.oninput = () => {
-      if (this._isComposing) return;
-      if(this._cardLibSearchTimer) clearTimeout(this._cardLibSearchTimer);
-      const val = searchInput.value.trim();
-      this._cardLibSearchTimer = setTimeout(()=>{
-        this._cardSearch = val;
-        this.renderCardLib(body);
-      },300);
+                let composingCardLib = false;
+    const applyCardLibFilter = () => {
+      this._applyCardLibFilter(body);
     };
-    searchInput.addEventListener("compositionstart", ()=>{ this._isComposing = true; });
-    searchInput.addEventListener("compositionend", ()=>{
-      this._isComposing = false;
+    searchInput.oninput = () => {
+      if (composingCardLib) return;
+      this._cardSearch = searchInput.value;
       if(this._cardLibSearchTimer) clearTimeout(this._cardLibSearchTimer);
-      const val = searchInput.value.trim();
-      this._cardLibSearchTimer = setTimeout(()=>{
-        this._cardSearch = val;
-        this.renderCardLib(body);
-      },300);
+      this._cardLibSearchTimer = setTimeout(applyCardLibFilter, 120);
+    };
+    searchInput.addEventListener("compositionstart", ()=>{ composingCardLib = true; });
+    searchInput.addEventListener("compositionend", ()=>{
+      composingCardLib = false;
+      this._cardSearch = searchInput.value;
+      if(this._cardLibSearchTimer) clearTimeout(this._cardLibSearchTimer);
+      this._cardLibSearchTimer = setTimeout(applyCardLibFilter, 120);
     });
 
     const textarea = document.createElement("textarea");
@@ -1073,6 +1087,7 @@ batchBar.appendChild(manageGroupBtn);
     } else {
               categories.forEach(cat => {
         const catEl = document.createElement("div");
+        catEl.className = "audit-lib-cat";
         catEl.style.cssText = `
           border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;overflow:hidden;
         `;
@@ -1178,21 +1193,22 @@ renameBtn.onclick = () => {
         catHead.appendChild(delBtn);
         catEl.appendChild(catHead);
 
-        if (cat.expanded) {
+               if (cat.expanded) {
           const cardList = document.createElement("div");
           cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""}`;
-          const showCards = kw
-            ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
-            : cat.cards;
-          if (showCards.length === 0) {
-            cardList.innerHTML = `<div style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
+          if (cat.cards.length === 0) {
+            cardList.innerHTML = `<div class="audit-lib-empty" style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
           } else {
-            showCards.forEach(card => {
+            cat.cards.forEach(card => {
               const cardEl = document.createElement("div");
+              cardEl.className = "audit-lib-card";
+              const searchText = ((card.displayName || card.title || "") + " " + (card.content || "") + " " + (card.mediaType ? "媒体卡" : "")).toLowerCase();
+              cardEl.dataset.searchText = searchText;
+              const hiddenBySearch = kw && !searchText.includes(kw.toLowerCase());
               cardEl.style.cssText = `
                 padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
                 ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
-                display:flex;align-items:flex-start;gap:6px;
+                display:${hiddenBySearch ? "none" : "flex"};align-items:flex-start;gap:6px;
               `;
               const ck = document.createElement("input");
               ck.type = "checkbox";
@@ -1342,21 +1358,51 @@ editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);bo
               cardEl.appendChild(textwrap);
               cardEl.appendChild(ops);
               cardList.appendChild(cardEl);
-            });
-          }
-          catEl.appendChild(cardList);
+                       });
+                const emptyDiv = document.createElement("div");
+                emptyDiv.className = "audit-lib-empty";
+                emptyDiv.style.cssText = "display:none;text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px";
+                emptyDiv.textContent = "该分类暂无匹配字卡";
+                cardList.appendChild(emptyDiv);
+              }
+            catEl.appendChild(cardList);
         }
         listWrap.appendChild(catEl);
       });
     }
     body.innerHTML = "";
-    body.appendChild(head);
+      body.appendChild(head);
     body.appendChild(batchBar);
     body.appendChild(listWrap);
+    this._applyCardLibFilter(body);
     this._restoreScroll("cardlib");
   },
 
-    // ✅ 管理分组模态框
+    _applyCardLibFilter(body) {
+    if (!body) return;
+    const listWrap = body.querySelector("#scrollerHide");
+    if (!listWrap) return;
+    const kw = (this._cardSearch || "").trim().toLowerCase();
+    listWrap.querySelectorAll(".audit-lib-cat").forEach(catEl => {
+      const cardEls = Array.from(catEl.querySelectorAll(".audit-lib-card"));
+      let visibleCount = 0;
+      cardEls.forEach(cardEl => {
+        const text = cardEl.dataset.searchText || "";
+        const show = !kw || text.includes(kw);
+        cardEl.style.display = show ? "" : "none";
+        if (show) visibleCount++;
+      });
+      const emptyEl = catEl.querySelector(".audit-lib-empty");
+      if (emptyEl) {
+        if (cardEls.length === 0) {
+          emptyEl.style.display = "";
+        } else {
+          emptyEl.style.display = (kw && visibleCount === 0) ? "" : "none";
+        }
+      }
+    });
+  },
+  // ✅ 管理分组模态框
     showManageGroupsModal(body) {
     const M = AuditCardModule;
     const self = this;
@@ -1695,8 +1741,9 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   },
 
   // ========== Tab4 设置【已升级：导出导入附带媒体附件】 ==========
-  renderSettings(body) {
+    renderSettings(body) {
     this._saveScroll("settings");
+    body.innerHTML = "";
     const M = AuditCardModule;
     const cfg = M.auditConfig;
     const engine = cfg.dreamEngine;
@@ -1728,9 +1775,11 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   span.textContent = label;
   const input = document.createElement("input");
   input.type = "number";
+  input.inputMode = "decimal";
   input.value = Math.round(secValue / 60);
-  input.style.cssText = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
-  // 移除上下增减箭头（Chrome/Edge/Safari + Firefox 全兼容）
+  input.style.cssText = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;-webkit-appearance:none;-moz-appearance:textfield;appearance:textfield;";
+  input.style.webkitAppearance = "none";
+  input.style.MozAppearance = "textfield";
   input.style.appearance = "textfield";
   input.onchange = () => onChangeSec(Number(input.value)*60);
   wrap.appendChild(span);
@@ -1745,9 +1794,11 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   span.textContent = label;
   const input = document.createElement("input");
   input.type = "number";
+  input.inputMode = "decimal";
   input.value = value;
-  input.style.cssText = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;";
-  // 移除上下增减箭头（Chrome/Edge/Safari + Firefox 全兼容）
+  input.style.cssText = "width:60px;padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:var(--color-bg);color:var(--color-main);font-size:12px;box-sizing:border-box;text-align:right;-webkit-appearance:none;-moz-appearance:textfield;appearance:textfield;";
+  input.style.webkitAppearance = "none";
+  input.style.MozAppearance = "textfield";
   input.style.appearance = "textfield";
   input.onchange = () => onChange(Number(input.value));
   wrap.appendChild(span);
@@ -1759,10 +1810,28 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
     body.style.minHeight = "0";
     body.style.scrollbarWidth = "none";
     body.style.msOverflowStyle = "none";
-    const styleSetScroll = document.createElement("style");
+        const styleSetScroll = document.createElement("style");
     styleSetScroll.textContent = `#settingScroller::-webkit-scrollbar{display:none !important}`;
     body.id = "settingScroller";
     body.appendChild(styleSetScroll);
+    if (!document.getElementById("audit-hide-number-spinner-style")) {
+      const spinStyle = document.createElement("style");
+      spinStyle.id = "audit-hide-number-spinner-style";
+      spinStyle.textContent = `
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+          -webkit-appearance: none !important;
+          margin: 0 !important;
+          display: none !important;
+        }
+        input[type="number"] {
+          -webkit-appearance: none !important;
+          -moz-appearance: textfield !important;
+          appearance: textfield !important;
+        }
+      `;
+      document.head.appendChild(spinStyle);
+    }
 
     // -------- 悬浮球设置 --------
     body.appendChild(sectionTitle("悬浮球"));
