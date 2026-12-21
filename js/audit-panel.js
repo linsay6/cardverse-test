@@ -975,11 +975,13 @@ checkInput.onchange = () => {
     head.appendChild(textarea);
     head.appendChild(opRow);
 
-    const batchBar = document.createElement("div");
+        const batchBar = document.createElement("div");
     batchBar.style.cssText = `
       display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;
       font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;
+      position:sticky;top:0;z-index:10;background:var(--color-bg);
     `;
+
     const allCheck = document.createElement("label");
 allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--color-text);";
     const allCheckInput = document.createElement("input");
@@ -1243,7 +1245,7 @@ renameBtn.onclick = () => {
               const searchText = ((card.displayName || card.title || "") + " " + (card.content || "") + " " + (card.mediaType ? "媒体卡" : "")).toLowerCase();
               cardEl.dataset.searchText = searchText;
               const hiddenBySearch = kw && !searchText.includes(kw.toLowerCase());
-                cardEl.style.cssText = `
+                  cardEl.style.cssText = `
                 padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
                 ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
                 display:${hiddenBySearch ? "none" : "flex"} !important;
