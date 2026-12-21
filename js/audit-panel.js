@@ -923,7 +923,7 @@ checkInput.onchange = () => {
     opRow.style.cssText = "display:flex;gap:8px;flex-wrap:wrap;";
        // 自定义下拉容器（对标一键去重按钮样式）
         const catSelectWrap = document.createElement("div");
-    catSelectWrap.style.cssText = "position:relative;padding:4px 7px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;height:32px;box-sizing:border-box;";
+   catSelectWrap.style.cssText = "position:relative;padding:4px 7px;border:1px solid var(--color-border);border-radius:6px;background:var(--color-bg) !important;color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;height:32px;box-sizing:border-box;z-index:2;";
     const catSelect = document.createElement("select");
      catSelect.style.cssText = "position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;color:var(--color-text);background:var(--color-bg);";
     categories.forEach(c => {
@@ -990,10 +990,15 @@ allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer
       : allCards;
     allCheckInput.checked = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
     allCheckInput.onchange = () => {
-      if (allCheckInput.checked) filteredCards.forEach(c => this._selectedCards.add(c.id));
-      else this._selectedCards.clear();
-      this.renderCardLib(body);
-    };
+  if (allCheckInput.checked) {
+    // 只勾选当前搜索过滤后、页面上能看到的卡片
+    filteredCards.forEach(c => this._selectedCards.add(c.id));
+  } else {
+    // 只取消当前搜索过滤后、页面上能看到的卡片
+    filteredCards.forEach(c => this._selectedCards.delete(c.id));
+  }
+  this.renderCardLib(body);
+};
     allCheck.appendChild(allCheckInput);
     allCheck.appendChild(document.createTextNode("全选"));
         const dedupBtn = document.createElement("button");
@@ -1036,7 +1041,7 @@ categories.forEach((c, idx) => {
   }
   moveSel.appendChild(opt);
 });
-moveSel.style.cssText = "font-size:11px;color:var(--color-text);background:var(--color-bg);padding:4px 6px;height:32px;box-sizing:border-box;border:1px solid var(--color-border);border-radius:6px;max-width:140px;display:flex;align-items:center;";
+moveSel.style.cssText = "font-size:11px;color:var(--color-text);background:var(--color-bg) !important;padding:4px 6px;height:32px;box-sizing:border-box;border:1px solid var(--color-border);border-radius:6px;max-width:140px;display:flex;align-items:center;z-index:2;";
 
     const moveBtn = document.createElement("button");
     moveBtn.textContent = "批量转移";
@@ -1339,7 +1344,7 @@ textwrap.innerHTML += `
   <div style="font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}">
     ${card.content}
   </div>
-  <div style="text-align:right;margin-top:3px;">
+  <div style="text-align:right;margin-top:3px;display:flex;gap:4px;justify-content:flex-end;">
     ${badgeHtml}${extraGroupBadge}
   </div>
 `;
