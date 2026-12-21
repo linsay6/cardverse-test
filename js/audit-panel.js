@@ -1240,41 +1240,41 @@ renameBtn.onclick = () => {
             cardList.innerHTML = `<div class="audit-lib-empty" style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
           } else {
             cat.cards.forEach(card => {
-                          const cardEl = document.createElement("div");
-              cardEl.className = "audit-lib-card";
-              const searchText = ((card.displayName || card.title || "") + " " + (card.content || "") + " " + (card.mediaType ? "媒体卡" : "")).toLowerCase();
-              cardEl.dataset.searchText = searchText;
-              const hiddenBySearch = kw && !searchText.includes(kw.toLowerCase());
-                  cardEl.style.cssText = `
-                padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
-                ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
-                display:${hiddenBySearch ? "none" : "flex"};
-                align-items:center;
-                justify-content:space-between;
-                gap:6px;
-              `;
+            const cardEl = document.createElement("div");
+cardEl.className = "audit-lib-card";
+const searchText = ((card.displayName || card.title || "") + " " + (card.content || "") + " " + (card.mediaType ? "媒体卡" : "")).toLowerCase();
+cardEl.dataset.searchText = searchText;
+const hiddenBySearch = kw && !searchText.includes(kw.toLowerCase());
+cardEl.style.cssText = `
+  padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
+  ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
+  display:${hiddenBySearch ? "none" : "flex"};
+  align-items:center;
+  gap:6px;
+`;
 
-             const ck = document.createElement("input");
-              ck.type = "checkbox";
-              ck.style.cssText = "margin:0;flex-shrink:0;";
-              ck.checked = this._selectedCards.has(card.id);
-              ck.onchange = ()=>{
-                if(ck.checked) this._selectedCards.add(card.id);
-                else this._selectedCards.delete(card.id);
-                const gCheckDom = catHead.querySelector('input[type="checkbox"][data-cat-id="'+cat.id+'"]');
-                if(gCheckDom){
-                  const curShow = kw
-                    ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
-                    : cat.cards;
-                  const allSel = curShow.length>0 && curShow.every(c=>this._selectedCards.has(c.id));
-                  const someSel = curShow.some(c=>this._selectedCards.has(c.id));
-                  gCheckDom.checked = allSel;
-                  gCheckDom.indeterminate = !allSel && someSel;
-                }
-              };
+const ck = document.createElement("input");
+ck.type = "checkbox";
+ck.style.cssText = "margin:0;flex-shrink:0;";
+ck.checked = this._selectedCards.has(card.id);
+ck.onchange = ()=>{
+  if(ck.checked) this._selectedCards.add(card.id);
+  else this._selectedCards.delete(card.id);
+  const gCheckDom = catHead.querySelector('input[type="checkbox"][data-cat-id="'+cat.id+'"]');
+  if(gCheckDom){
+    const curShow = kw
+      ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
+      : cat.cards;
+    const allSel = curShow.length>0 && curShow.every(c=>this._selectedCards.has(c.id));
+    const someSel = curShow.some(c=>this._selectedCards.has(c.id));
+    gCheckDom.checked = allSel;
+    gCheckDom.indeterminate = !allSel && someSel;
+  }
+};
 
-            const textwrap = document.createElement("div");
-              textwrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;";
+const textwrap = document.createElement("div");
+textwrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;";
+
               // =====================【改造点：媒体卡片DOM动态创建，异步加载media-idb】=====================
               if(card.mediaType === "image" || card.mediaType === "sticker"){
                 const imgWrap = document.createElement("div");
