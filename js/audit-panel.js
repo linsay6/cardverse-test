@@ -36,8 +36,9 @@ const AuditPanelModule = {
   _touchSlop: 8,
       _historySearchTimer: null,
   _cardLibSearchTimer: null,
-  _isComposing: false,
+   _isComposing: false,
   _lastScrollPos: {},
+  _lastRenderAt: 0,
     init() {
      EventBus.on("open-panel", (payload) => {
       if (payload && payload.panel === "audit") this.open();
@@ -90,14 +91,17 @@ const AuditPanelModule = {
       position:fixed;
       z-index:99999;
     `;
-    const ball = document.createElement("div");
+       const ball = document.createElement("div");
     ball.style.cssText = `
       position:relative;
       border-radius:50%;
-      background:${cfg.color || "#7c68ee"};
+      background:${cfg.avatarBase64 ? "transparent" : (cfg.color || "#7c68ee")};
       display:flex;align-items:center;justify-content:center;
       color:#fff;font-weight:bold;cursor:pointer;
-      user-select:none;overflow:hidden;box-shadow:0 4px 12px rgba(0,0,0,0.15);
+      user-select:none;overflow:hidden;
+      border:none !important;
+      outline:none !important;
+      box-shadow:none !important;
       touch-action:none;
       width:${cfg.size}px;height:${cfg.size}px;
       pointer-events:auto;
@@ -126,7 +130,7 @@ const AuditPanelModule = {
     wrapper.appendChild(ball);
     wrapper.appendChild(badge);
     if (cfg.avatarBase64) {
-      ball.innerHTML += `<img src="${cfg.avatarBase64}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`;
+      ball.innerHTML += `<img src="${cfg.avatarBase64}" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;border:none;outline:none;box-shadow:none;background:transparent;">`;
     } else {
       ball.innerHTML += `<svg xmlns="http://www.w3.org/2000/svg" width="${cfg.size*0.5}" height="${cfg.size*0.5}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`;
     }
@@ -261,13 +265,16 @@ const AuditPanelModule = {
     if(!ball) return;
     ball.style.width = cfg.size + "px";
     ball.style.height = cfg.size + "px";
-    ball.style.background = cfg.color || "#7c68ee";
+    ball.style.background = cfg.avatarBase64 ? "transparent" : (cfg.color || "#7c68ee");
+    ball.style.border = "none";
+    ball.style.outline = "none";
+    ball.style.boxShadow = "none";
     const oldImg = ball.querySelector("img");
     const oldSvg = ball.querySelector("svg");
     if(oldImg) oldImg.remove();
     if(oldSvg) oldSvg.remove();
     if(cfg.avatarBase64){
-      ball.insertAdjacentHTML("beforeend",`<img src="${cfg.avatarBase64}" style="width:100%;height:100%;object-fit:cover;border-radius:50%">`);
+      ball.insertAdjacentHTML("beforeend",`<img src="${cfg.avatarBase64}" style="display:block;width:100%;height:100%;object-fit:cover;border-radius:50%;border:none;outline:none;box-shadow:none;background:transparent;">`);
     }else{
       ball.insertAdjacentHTML("beforeend",`<svg xmlns="http://www.w3.org/2000/svg" width="${cfg.size*0.5}" height="${cfg.size*0.5}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`);
     }
@@ -326,10 +333,16 @@ const AuditPanelModule = {
       if (e.target === mask) this.close();
     };
   },
-       _saveScroll(key){
+          _saveScroll(key){
     let scroller = document.getElementById("scrollerHide");
     if(!scroller) scroller = document.getElementById("settingScroller");
-    if(scroller) this._lastScrollPos[key] = scroller.scrollTop;
+    if(scroller) {
+      const oldPos = this._lastScrollPos[key] || 0;
+      // 刚重建完的瞬间 scrollTop 会是 0，避免把原来的滚动位置覆盖成 0
+      if (!(scroller.scrollTop === 0 && Date.now() - (this._lastRenderAt || 0) < 80 && oldPos > 0)) {
+        this._lastScrollPos[key] = scroller.scrollTop;
+      }
+    }
   },
   _restoreScroll(key){
     const targetPos = this._lastScrollPos[key] || 0;
@@ -341,6 +354,7 @@ const AuditPanelModule = {
     requestAnimationFrame(() => {
       restoreNow();
       setTimeout(restoreNow, 30);
+      setTimeout(restoreNow, 80);
     });
   },
 
@@ -404,8 +418,12 @@ const AuditPanelModule = {
     const oldScroller = document.getElementById("scrollerHide") || document.getElementById("settingScroller");
     const prevTab = box.dataset.currentTab || this.activeTab;
     if (oldScroller && box.dataset.currentTab) {
-      this._lastScrollPos[prevTab] = oldScroller.scrollTop;
+      const oldPos = this._lastScrollPos[prevTab] || 0;
+      if (!(oldScroller.scrollTop === 0 && Date.now() - (this._lastRenderAt || 0) < 80 && oldPos > 0)) {
+        this._lastScrollPos[prevTab] = oldScroller.scrollTop;
+      }
     }
+    this._lastRenderAt = Date.now();
     box.dataset.currentTab = this.activeTab;
     box.innerHTML = "";
     box.appendChild(tabBar);
@@ -418,7 +436,8 @@ const AuditPanelModule = {
   },
 
   // ========== Tab1 待审核 ==========
-    renderPending(body) {
+        renderPending(body) {
+    if (!body || !body.isConnected) return;
     this._saveScroll("pending");
     const M = AuditCardModule;
     const list = M.pendingApply || [];
@@ -454,7 +473,13 @@ checkInput.onchange = () => {
   } else {
     allIds.forEach(id => this.selectedIds.delete(id));
   }
-  this.render(this.panelEl.firstElementChild);
+  const scroller = document.getElementById("scrollerHide");
+  if (scroller) {
+    scroller.querySelectorAll(".pending-item-check").forEach(cb => {
+      cb.checked = checkInput.checked;
+    });
+  }
+  checkInput.indeterminate = false;
 };
     checkAll.appendChild(checkInput);
     checkAll.appendChild(document.createTextNode("全选"));
@@ -504,8 +529,9 @@ checkInput.onchange = () => {
         const top = document.createElement("div");
         top.style.cssText = `display:flex;align-items:center;gap:6px;margin-bottom:6px;`;
 
-        const check = document.createElement("input");
+               const check = document.createElement("input");
         check.type = "checkbox";
+        check.className = "pending-item-check";
         check.checked = this.selectedIds.has(uiUniqueId);
         check.onchange = () => {
           if (check.checked) {
@@ -513,9 +539,11 @@ checkInput.onchange = () => {
           } else {
             this.selectedIds.delete(uiUniqueId);
           }
-          this.render(this.panelEl.firstElementChild);
+          const allSelNow = allIds.length > 0 && allIds.every(id => this.selectedIds.has(id));
+          const someSelNow = allIds.length > 0 && allIds.some(id => this.selectedIds.has(id));
+          checkInput.checked = allSelNow;
+          checkInput.indeterminate = !allSelNow && someSelNow;
         };
-
         const tag = document.createElement("span");
         tag.textContent = meta.label;
         tag.style.cssText = `
@@ -719,7 +747,8 @@ checkInput.onchange = () => {
   },
 
   // ========== Tab2 历史档案 ==========
-    renderHistory(body) {
+        renderHistory(body) {
+    if (!body || !body.isConnected) return;
     this._saveScroll("history");
     const list = AuditCardModule.auditHistory || [];
 
@@ -830,7 +859,8 @@ checkInput.onchange = () => {
   },
 
   // ========== Tab3 字卡库【已改造媒体卡片DOM异步渲染】 ==========
-     renderCardLib(body) {
+          renderCardLib(body) {
+    if (!body || !body.isConnected) return;
     this._saveScroll("cardlib");
     // 释放上一轮渲染遗留的 blob objectURL，避免内存泄漏
     revokeAllObjectUrls();
@@ -1200,7 +1230,7 @@ renameBtn.onclick = () => {
             cardList.innerHTML = `<div class="audit-lib-empty" style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
           } else {
             cat.cards.forEach(card => {
-              const cardEl = document.createElement("div");
+                          const cardEl = document.createElement("div");
               cardEl.className = "audit-lib-card";
               const searchText = ((card.displayName || card.title || "") + " " + (card.content || "") + " " + (card.mediaType ? "媒体卡" : "")).toLowerCase();
               cardEl.dataset.searchText = searchText;
@@ -1208,11 +1238,16 @@ renameBtn.onclick = () => {
               cardEl.style.cssText = `
                 padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
                 ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
-                display:${hiddenBySearch ? "none" : "flex"};align-items:flex-start;gap:6px;
+                display:${hiddenBySearch ? "none" : "flex"} !important;
+                flex-direction:row !important;
+                align-items:center !important;
+                justify-content:space-between !important;
+                flex-wrap:nowrap !important;
+                gap:6px !important;
               `;
-              const ck = document.createElement("input");
+             const ck = document.createElement("input");
               ck.type = "checkbox";
-              ck.style.cssText = "margin-top:2px";
+              ck.style.cssText = "margin:0;flex-shrink:0;";
               ck.checked = this._selectedCards.has(card.id);
               ck.onchange = ()=>{
                 if(ck.checked) this._selectedCards.add(card.id);
@@ -1229,9 +1264,8 @@ renameBtn.onclick = () => {
                 }
               };
 
-              const textwrap = document.createElement("div");
-              textwrap.style.cssText = "flex:1;min-width:0;";
-
+            const textwrap = document.createElement("div");
+              textwrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;";
               // =====================【改造点：媒体卡片DOM动态创建，异步加载media-idb】=====================
               if(card.mediaType === "image" || card.mediaType === "sticker"){
                 const imgWrap = document.createElement("div");
@@ -1307,8 +1341,8 @@ textwrap.innerHTML += `
 `;
 
               // ========= 全部4个操作按钮：发送、编辑、启用/禁用、删除 =========
-              const ops = document.createElement("div");
-              ops.style.cssText = "display:flex;gap:4px;flex-wrap:wrap;";
+             const ops = document.createElement("div");
+              ops.style.cssText = "display:flex;gap:4px;flex-wrap:nowrap;flex-shrink:0;align-items:center;";
                 const sendBtn = document.createElement("button");
               sendBtn.innerHTML = SVG_SEND;
               sendBtn.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
@@ -1741,7 +1775,8 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
   },
 
   // ========== Tab4 设置【已升级：导出导入附带媒体附件】 ==========
-    renderSettings(body) {
+        renderSettings(body) {
+    if (!body || !body.isConnected) return;
     this._saveScroll("settings");
     body.innerHTML = "";
     const M = AuditCardModule;
