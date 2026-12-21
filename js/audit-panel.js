@@ -1116,18 +1116,19 @@ batchBar.appendChild(manageGroupBtn);
       listWrap.innerHTML = `<div style="text-align:center;padding:24px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
     } else {
               categories.forEach(cat => {
-        const catEl = document.createElement("div");
+         const catEl = document.createElement("div");
         catEl.className = "audit-lib-cat";
         catEl.style.cssText = `
-          border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;overflow:hidden;
+          border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;
         `;
-                const catHead = document.createElement("div");
+            const catHead = document.createElement("div");
         catHead.style.cssText = `
           padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-          background:color-mix(in srgb, var(--color-main) 8%, transparent);
-          font-size:13px;font-weight:bold;color:var(--color-text);
-          position:sticky;top:0;z-index:2;
+          background:var(--color‑bg);
+          font‑size:13px;font‑weight:bold;color:var(--color‑text);
+          position:sticky;top:0;z‑index:10;
         `;
+
         const expandBtn = document.createElement("span");
         expandBtn.textContent = cat.expanded ? "▼" : "▶";
         expandBtn.style.cssText = "cursor:pointer;font-size:11px;";
@@ -1225,8 +1226,9 @@ renameBtn.onclick = () => {
         catEl.appendChild(catHead);
 
                if (cat.expanded) {
-          const cardList = document.createElement("div");
-          cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""}`;
+            const cardList = document.createElement("div");
+          cardList.style.cssText = `padding:6px 10px;max‑height:320px;overflow‑y:auto;${cat.isDisabled ? "opacity:0.6;" : ""}`;
+
           if (cat.cards.length === 0) {
             cardList.innerHTML = `<div class="audit-lib-empty" style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
           } else {
