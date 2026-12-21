@@ -1127,9 +1127,9 @@ batchBar.appendChild(manageGroupBtn);
           border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;
         `;
             const catHead = document.createElement("div");
-        catHead.style.cssText = `
+                catHead.style.cssText = `
           padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-          background:var(--color‑bg);
+          background:var(--color‑bg) !important;
           font‑size:13px;font‑weight:bold;color:var(--color‑text);
           position:sticky;top:0;z‑index:10;
         `;
@@ -1243,12 +1243,12 @@ renameBtn.onclick = () => {
               const searchText = ((card.displayName || card.title || "") + " " + (card.content || "") + " " + (card.mediaType ? "媒体卡" : "")).toLowerCase();
               cardEl.dataset.searchText = searchText;
               const hiddenBySearch = kw && !searchText.includes(kw.toLowerCase());
-              cardEl.style.cssText = `
+                cardEl.style.cssText = `
                 padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
                 ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
                 display:${hiddenBySearch ? "none" : "flex"} !important;
                 flex-direction:row !important;
-                align-items:center !important;
+                align-items:flex-start !important;
                 justify-content:space-between !important;
                 flex-wrap:nowrap !important;
                 gap:8px !important;
