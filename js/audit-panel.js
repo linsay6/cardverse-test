@@ -1129,12 +1129,12 @@ batchBar.appendChild(manageGroupBtn);
           border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;
         `;
             const catHead = document.createElement("div");
-                catHead.style.cssText = `
-          padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
-          background:var(--color‑bg) !important;
-          font‑size:13px;font‑weight:bold;color:var(--color‑text);
-          position:sticky;top:0;z‑index:10;
-        `;
+    catHead.style.cssText = `
+      padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
+      background:var(--color-bg) !important;
+      font-size:13px;font-weight:bold;color:var(--color-text);
+      position:sticky;top:0;z-index:10;
+    `;
 
         const expandBtn = document.createElement("span");
         expandBtn.textContent = cat.expanded ? "▼" : "▶";
@@ -1248,12 +1248,9 @@ renameBtn.onclick = () => {
                   cardEl.style.cssText = `
                 padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
                 ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
-                display:${hiddenBySearch ? "none" : "flex"} !important;
-                flex-direction:row !important;
-                align-items:flex-start !important;
-                justify-content:space-between !important;
-                flex-wrap:nowrap !important;
-                gap:8px !important;
+                display:${hiddenBySearch ? "none" : "flex"};
+                align-items:flex-start;
+                gap:6px;
               `;
 
              const ck = document.createElement("input");
@@ -1353,7 +1350,7 @@ textwrap.innerHTML += `
 
               // ========= 全部4个操作按钮：发送、编辑、启用/禁用、删除 =========
              const ops = document.createElement("div");
-              ops.style.cssText = "display:flex;gap:4px;flex-wrap:nowrap;flex-shrink:0;align-items:center;";
+             ops.style.cssText = "display:flex;gap:4px;flex-shrink:0;align-items:flex-start;";
                 const sendBtn = document.createElement("button");
               sendBtn.innerHTML = SVG_SEND;
               sendBtn.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
@@ -1363,7 +1360,7 @@ textwrap.innerHTML += `
 
               const editBtn = document.createElement("button");
 editBtn.innerHTML = SVG_PENCIL;
-editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-main);font-size:11px;cursor:pointer;";
+editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;";
  editBtn.onclick = () => {
                 const newText = prompt("编辑字卡内容：", card.content);
                 if (newText && newText.trim()) {
