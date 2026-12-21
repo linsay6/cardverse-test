@@ -1249,7 +1249,8 @@ renameBtn.onclick = () => {
                 padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
                 ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
                 display:${hiddenBySearch ? "none" : "flex"};
-                align-items:flex-start;
+                align-items:center;
+                justify-content:space-between;
                 gap:6px;
               `;
 
@@ -1350,7 +1351,7 @@ textwrap.innerHTML += `
 
               // ========= 全部4个操作按钮：发送、编辑、启用/禁用、删除 =========
              const ops = document.createElement("div");
-             ops.style.cssText = "display:flex;gap:4px;flex-shrink:0;align-items:flex-start;";
+             ops.style.cssText = "display:flex;gap:4px;flex-shrink:0;align-items:center;";
                 const sendBtn = document.createElement("button");
               sendBtn.innerHTML = SVG_SEND;
               sendBtn.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:var(--color-main);color:#fff;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
