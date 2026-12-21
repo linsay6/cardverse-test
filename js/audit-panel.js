@@ -1121,11 +1121,12 @@ batchBar.appendChild(manageGroupBtn);
         catEl.style.cssText = `
           border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;overflow:hidden;
         `;
-        const catHead = document.createElement("div");
+                const catHead = document.createElement("div");
         catHead.style.cssText = `
           padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;
           background:color-mix(in srgb, var(--color-main) 8%, transparent);
           font-size:13px;font-weight:bold;color:var(--color-text);
+          position:sticky;top:0;z-index:2;
         `;
         const expandBtn = document.createElement("span");
         expandBtn.textContent = cat.expanded ? "▼" : "▶";
@@ -1243,8 +1244,9 @@ renameBtn.onclick = () => {
                 align-items:center !important;
                 justify-content:space-between !important;
                 flex-wrap:nowrap !important;
-                gap:6px !important;
+                gap:8px !important;
               `;
+
              const ck = document.createElement("input");
               ck.type = "checkbox";
               ck.style.cssText = "margin:0;flex-shrink:0;";
