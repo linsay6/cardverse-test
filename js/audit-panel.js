@@ -333,31 +333,31 @@ const AuditPanelModule = {
       if (e.target === mask) this.close();
     };
   },
-          _saveScroll(key){
+     _saveScroll(key){
     let scroller = document.getElementById("scrollerHide");
     if(!scroller) scroller = document.getElementById("settingScroller");
     if(scroller) {
       const oldPos = this._lastScrollPos[key] || 0;
       // 刚重建完的瞬间 scrollTop 会是 0，避免把原来的滚动位置覆盖成 0
-      if (!(scroller.scrollTop === 0 && Date.now() - (this._lastRenderAt || 0) < 80 && oldPos > 0)) {
+      if (!(scroller.scrollTop === 0 && Date.now() - (this._lastRenderAt || 0) < 500 && oldPos > 0)) {
         this._lastScrollPos[key] = scroller.scrollTop;
       }
     }
   },
-  _restoreScroll(key){
+    _restoreScroll(key){
     const targetPos = this._lastScrollPos[key] || 0;
     const restoreNow = () => {
       let scroller = document.getElementById("scrollerHide");
       if(!scroller) scroller = document.getElementById("settingScroller");
-      if(scroller) scroller.scrollTop = targetPos;
+      if(scroller && targetPos >= 0) scroller.scrollTop = targetPos;
     };
     requestAnimationFrame(() => {
       restoreNow();
       setTimeout(restoreNow, 30);
       setTimeout(restoreNow, 80);
+      setTimeout(restoreNow, 200);
     });
   },
-
   // ========== 主渲染 ==========
   render(box) {
     const tabs = [
@@ -414,12 +414,12 @@ const AuditPanelModule = {
       box-sizing:border-box;
     `;
 
-        // 清空DOM前先保存当前滚动位置（解决编辑/勾选/切换后跳回顶部）
+                // 清空DOM前先保存当前滚动位置（解决编辑/勾选/切换后跳回顶部）
     const oldScroller = document.getElementById("scrollerHide") || document.getElementById("settingScroller");
     const prevTab = box.dataset.currentTab || this.activeTab;
     if (oldScroller && box.dataset.currentTab) {
       const oldPos = this._lastScrollPos[prevTab] || 0;
-      if (!(oldScroller.scrollTop === 0 && Date.now() - (this._lastRenderAt || 0) < 80 && oldPos > 0)) {
+      if (!(oldScroller.scrollTop === 0 && Date.now() - (this._lastRenderAt || 0) < 500 && oldPos > 0)) {
         this._lastScrollPos[prevTab] = oldScroller.scrollTop;
       }
     }
@@ -436,9 +436,10 @@ const AuditPanelModule = {
   },
 
   // ========== Tab1 待审核 ==========
-        renderPending(body) {
+            renderPending(body) {
     if (!body || !body.isConnected) return;
     this._saveScroll("pending");
+    this._lastRenderAt = Date.now();
     const M = AuditCardModule;
     const list = M.pendingApply || [];
     const cats = M.getAuditCategories();
@@ -747,9 +748,10 @@ checkInput.onchange = () => {
   },
 
   // ========== Tab2 历史档案 ==========
-        renderHistory(body) {
+     renderHistory(body) {
     if (!body || !body.isConnected) return;
     this._saveScroll("history");
+    this._lastRenderAt = Date.now();
     const list = AuditCardModule.auditHistory || [];
 
     const bar = document.createElement("div");
@@ -859,9 +861,10 @@ checkInput.onchange = () => {
   },
 
   // ========== Tab3 字卡库【已改造媒体卡片DOM异步渲染】 ==========
-          renderCardLib(body) {
+              renderCardLib(body) {
     if (!body || !body.isConnected) return;
     this._saveScroll("cardlib");
+    this._lastRenderAt = Date.now();
     // 释放上一轮渲染遗留的 blob objectURL，避免内存泄漏
     revokeAllObjectUrls();
     const M = AuditCardModule;
@@ -1367,7 +1370,7 @@ textwrap.appendChild(textDiv);
 
               const editBtn = document.createElement("button");
 editBtn.innerHTML = SVG_PENCIL;
-editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;";
+editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-main) !important;border-radius:4px;background:var(--color-bg);color:var(--color-main) !important;font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
  editBtn.onclick = () => {
                 const newText = prompt("编辑字卡内容：", card.content);
                 if (newText && newText.trim()) {
@@ -1574,7 +1577,8 @@ checkEl.dataset.catid = c.id;
 checkEl.style.cssText = "margin:0;flex-shrink:0;";
     const nameSpan = document.createElement("span");
   nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;min-width:0;" + (c.isDisabled ? "text-decoration:line-through;" : "");
-  nameSpan.textContent = c.name;
+  const cardCountNum = Array.isArray(c.cards) ? c.cards.length : 0;
+  nameSpan.textContent = `${c.name} (${cardCountNum})`;
         const btnWrap = document.createElement("div");
         btnWrap.style.cssText = "display:flex;gap:6px;";
 
