@@ -1248,10 +1248,11 @@ const hiddenBySearch = kw && !searchText.includes(kw.toLowerCase());
 cardEl.style.cssText = `
   padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
   ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
-  display:${hiddenBySearch ? "none" : "flex"};
-  flex-direction:row;
-  flex-wrap:nowrap;
-  align-items:center;
+  display:${hiddenBySearch ? "none" : "flex"} !important;
+  flex-direction:row !important;
+  flex-wrap:nowrap !important;
+  align-items:center !important;
+  justify-content:flex-start !important;
   gap:6px;
 `;
 const ck = document.createElement("input");
@@ -1274,8 +1275,7 @@ ck.onchange = ()=>{
 };
 
 const textwrap = document.createElement("div");
-textwrap.style.cssText = "flex:1;min-width:0;overflow:hidden;";
-
+textwrap.style.cssText = "flex:1 1 0%;min-width:0;overflow:hidden;display:flex;flex-direction:column;justify-content:center;";
               // =====================【改造点：媒体卡片DOM动态创建，异步加载media-idb】=====================
               if(card.mediaType === "image" || card.mediaType === "sticker"){
                 const imgWrap = document.createElement("div");
@@ -1342,8 +1342,17 @@ if(groupDisabled && !card.isDisabled){
   extraGroupBadge = `<span style="font-size:10px;padding:1px 4px;border-radius:4px;background:#ff9500;color:#fff;margin-left:4px;white-space:nowrap;">分组禁用</span>`;
 }
 const textDiv = document.createElement("div");
-textDiv.style.cssText = `display:flex;align-items:center;gap:4px;font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}`;
-textDiv.innerHTML = `${card.content}${badgeHtml}${extraGroupBadge}`;
+textDiv.style.cssText = `display:flex;align-items:center;gap:4px;font-size:12px;color:var(--color-text-2);width:100%;min-width:0;overflow:hidden;white-space:nowrap;${finalLineThrough}`;
+const contentSpan = document.createElement("span");
+contentSpan.style.cssText = "overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:0 1 auto;min-width:0;";
+contentSpan.textContent = card.content;
+textDiv.appendChild(contentSpan);
+if (badgeHtml || extraGroupBadge) {
+  const badgeSpan = document.createElement("span");
+  badgeSpan.style.cssText = "display:inline-flex;align-items:center;gap:4px;flex-shrink:0;";
+  badgeSpan.innerHTML = `${badgeHtml}${extraGroupBadge}`;
+  textDiv.appendChild(badgeSpan);
+}
 textwrap.appendChild(textDiv);
 
               // ========= 全部4个操作按钮：发送、编辑、启用/禁用、删除 =========
@@ -1426,12 +1435,12 @@ editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);bo
     listWrap.querySelectorAll(".audit-lib-cat").forEach(catEl => {
       const cardEls = Array.from(catEl.querySelectorAll(".audit-lib-card"));
       let visibleCount = 0;
-      cardEls.forEach(cardEl => {
-        const text = cardEl.dataset.searchText || "";
-        const show = !kw || text.includes(kw);
-        cardEl.style.display = show ? "" : "none";
-        if (show) visibleCount++;
-      });
+                cardEls.forEach(cardEl => {
+            const text = cardEl.dataset.searchText || "";
+            const show = !kw || text.includes(kw);
+            cardEl.style.setProperty("display", show ? "flex" : "none", "important");
+            if (show) visibleCount++;
+          });
       const emptyEl = catEl.querySelector(".audit-lib-empty");
       if (emptyEl) {
         if (cardEls.length === 0) {
