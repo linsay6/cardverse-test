@@ -1249,10 +1249,11 @@ cardEl.style.cssText = `
   padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;
   ${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}
   display:${hiddenBySearch ? "none" : "flex"};
+  flex-direction:row;
+  flex-wrap:nowrap;
   align-items:center;
   gap:6px;
 `;
-
 const ck = document.createElement("input");
 ck.type = "checkbox";
 ck.style.cssText = "margin:0;flex-shrink:0;";
@@ -1273,7 +1274,7 @@ ck.onchange = ()=>{
 };
 
 const textwrap = document.createElement("div");
-textwrap.style.cssText = "flex:1;min-width:0;display:flex;align-items:center;";
+textwrap.style.cssText = "flex:1;min-width:0;overflow:hidden;";
 
               // =====================【改造点：媒体卡片DOM动态创建，异步加载media-idb】=====================
               if(card.mediaType === "image" || card.mediaType === "sticker"){
@@ -1340,12 +1341,10 @@ let extraGroupBadge = "";
 if(groupDisabled && !card.isDisabled){
   extraGroupBadge = `<span style="font-size:10px;padding:1px 4px;border-radius:4px;background:#ff9500;color:#fff;margin-left:4px;white-space:nowrap;">分组禁用</span>`;
 }
-textwrap.innerHTML += `
-  <div style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}">
-    ${card.content}
-    ${badgeHtml}${extraGroupBadge}
-  </div>
-`;
+const textDiv = document.createElement("div");
+textDiv.style.cssText = `display:flex;align-items:center;gap:4px;font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}`;
+textDiv.innerHTML = `${card.content}${badgeHtml}${extraGroupBadge}`;
+textwrap.appendChild(textDiv);
 
               // ========= 全部4个操作按钮：发送、编辑、启用/禁用、删除 =========
              const ops = document.createElement("div");
