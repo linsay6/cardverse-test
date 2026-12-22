@@ -1273,7 +1273,7 @@ ck.onchange = ()=>{
 };
 
 const textwrap = document.createElement("div");
-textwrap.style.cssText = "flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;";
+textwrap.style.cssText = "flex:1;min-width:0;display:flex;align-items:center;";
 
               // =====================【改造点：媒体卡片DOM动态创建，异步加载media-idb】=====================
               if(card.mediaType === "image" || card.mediaType === "sticker"){
@@ -1341,10 +1341,8 @@ if(groupDisabled && !card.isDisabled){
   extraGroupBadge = `<span style="font-size:10px;padding:1px 4px;border-radius:4px;background:#ff9500;color:#fff;margin-left:4px;white-space:nowrap;">分组禁用</span>`;
 }
 textwrap.innerHTML += `
-  <div style="font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}">
+  <div style="display:flex;align-items:center;gap:4px;font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}">
     ${card.content}
-  </div>
-  <div style="text-align:right;margin-top:3px;display:flex;gap:4px;justify-content:flex-end;">
     ${badgeHtml}${extraGroupBadge}
   </div>
 `;
