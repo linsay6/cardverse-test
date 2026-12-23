@@ -68,9 +68,15 @@ export const CardEditorModule = {
   _cachedSearchCards: null,
   _cacheSearchContactId: null,
   _innerSearchKeyword: "",
-  _innerSelectedCards: new Set(),
+    _innerSelectedCards: new Set(),
   inInnerTabDetail: false,
   _innerActiveCategoryId: null,
+  // ✅新增保存滚动位置，修复操作后跳回顶部
+  _scrollMemory:{
+    key:"",
+    value:0
+  },
+
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
     { subgroupId:"custom-contact", name:"专属字卡", type:"A", desc:"专属字卡\n只有当前桌面绑定的联系人才能使用" },
@@ -178,6 +184,34 @@ export const CardEditorModule = {
     const list = M.getSubgroupCards(tabKey, sgId, cid);
     return list.length;
   },
+    // ✅保存滚动位置
+  _saveScrollMemory(key){
+    let scrollEl = null;
+    // 查找当前页面滚动容器
+    const root = this.rootEl;
+    if(!root) return;
+    scrollEl = root.querySelector('[style*="overflow‑y:auto"]') || root;
+    if(scrollEl){
+      this._scrollMemory.key = key;
+      this._scrollMemory.value = scrollEl.scrollTop || 0;
+    }
+  },
+  // ✅恢复滚动位置，渲染完成后执行
+  _restoreScrollMemory(key){
+    if(this._scrollMemory.key !== key) return;
+    const root = this.rootEl;
+    if(!root) return;
+    const scrollEl = root.querySelector('[style*="overflow‑y:auto"]') || root;
+    if(!scrollEl) return;
+    requestAnimationFrame(()=>{
+      scrollEl.scrollTop = this._scrollMemory.value;
+      // 二次保险，防止DOM还没绘制完
+      setTimeout(()=>{
+        scrollEl.scrollTop = this._scrollMemory.value;
+      },40);
+    });
+  },
+
   // ========== 搜索相关 ==========
   _searchEsc(s) {
     return String(s == null ? "" : s)
@@ -1008,11 +1042,12 @@ export const CardEditorModule = {
         eyeBtn.innerHTML = c.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         eyeBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);display:flex;align-items:center;" + (c.isDisabled ? "color:#999;" : "color:var(--color-main);");
         eyeBtn.onclick = () => { c.isDisabled = !c.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); };
-        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);";
+        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);color:var(--color‑main);";
 upBtn.onclick = () => { M.moveCategorySort(c.id, "up"); renderGroupList(searchInput.value); };
-const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);";
+const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);color:var(--color‑main);";
 downBtn.onclick = () => { M.moveCategorySort(c.id, "down"); renderGroupList(searchInput.value); };
-const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
+const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);color:var(--color‑main);";
+
 editBtn.onclick = () => { const n = prompt("输入新的分组名称", c.name); if (n && n.trim()) { c.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
 const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
         delBtn.onclick = () => {
@@ -1194,7 +1229,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       }
       cardItem.innerHTML = `
         <div>
-          <div style="font-weight:bold;color:var(--color-text);font-size:15px;">${tab.name}</div>
+          <div style="font-weight:bold;color:var(--color-text-2);font-size:15px;">${tab.name}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <div style="padding:2px 8px;border-radius:99px;background:var(--color-main);color:#fff;font-size:11px">${totalCards}</div>
@@ -1251,7 +1286,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       }
       cardItem.innerHTML = `
         <div>
-          <div style="font-weight:bold;color:var(--color-text);font-size:15px;">【专属】${tab.name}</div>
+          <div style="font-weight:bold;color:var(--color-text-2);font-size:15px;">【专属】${tab.name}</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <div style="padding:2px 8px;border-radius:99px;background:var(--color-main);color:#fff;font-size:11px">${totalCards}</div>
@@ -1281,7 +1316,14 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     const cats = currentGroup.categories;
     // 顶部返回
     const topBar = document.createElement("div");
-    topBar.style.cssText = "display:flex;align-items:center;gap:10px;margin-bottom:12px;";
+topBar.style.cssText = `
+display:flex;align-items:center;gap:10px;margin-bottom:12px;
+position:sticky;
+top:0;
+z-index:10;
+background:var(--color‑bg) !important;
+padding:8px 0;
+`;
     const backBtn = document.createElement("button");
     backBtn.innerHTML = "← 返回分类列表";
     backBtn.style.cssText = "padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;";
@@ -2136,12 +2178,10 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     document.body.appendChild(maskTr);
     maskTr.onclick = e=>{ if(e.target === maskTr) maskTr.remove(); };
     // 等待用户操作完这个弹窗，再处理下一个
-        await new Promise(resolve => {
+        const ok = await new Promise(resolve => {
       let confirmed = false;
-      // 确认按钮才标记成功
       confirmTrBtn.addEventListener("click", ()=>{ confirmed = true; });
       maskTr.addEventListener("remove", ()=>{
-        // 只有点【确认转移并删除】才resolve；点取消 / 点遮罩关闭 = 标记取消，直接跳过这个分类
         resolve(confirmed);
       });
       const oldRemove = maskTr.remove.bind(maskTr);
@@ -2151,7 +2191,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       }
     });
     // 如果是取消（遮罩/取消按钮），跳过当前这个分类，不继续处理
-    const ok = await thisPromise;
+
     if(!ok) {
       renderGroupList(searchInput.value);
       self.render();
@@ -2176,8 +2216,9 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
         
         const checkEl = document.createElement("input"); checkEl.type = "checkbox"; checkEl.className = "group-check"; checkEl.dataset.catid = g.id;
         const nameSpan = document.createElement("span");
-        nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;" + (g.isDisabled ? "text-decoration:line-through;" : "");
-        nameSpan.textContent = g.name;
+nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;display:flex;gap:6px;align-items:center;" + (g.isDisabled ? "text-decoration:line-through;" : "");
+const cardCount = (g.cards && Array.isArray(g.cards)) ? g.cards.length : 0;
+nameSpan.innerHTML = `${g.name}<span style="font-size:11px;opacity:0.7;">(${cardCount}张)</span>`;
         const btnWrap = document.createElement("div");
         btnWrap.style.cssText = "display:flex;gap:6px;align-items:center;";
         const eyeBtn = document.createElement("button");
@@ -2973,7 +3014,7 @@ textwrap.innerHTML = `
           cardItem.innerHTML = `
             <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
               <div>
-                <div style="font-weight:bold;color:var(--color-text)">${sg.name}</div>
+                <div style="font-weight:bold;color:var(--color-text-2)">${sg.name}</div>
                 <div style="font-size:12px;color:var(--color-text-2);margin-top:3px">
                   ${sg.scope === "global" ? "全局公用，所有联系人可用" : "仅当前联系人专属"}
                 </div>
@@ -3096,6 +3137,10 @@ if(this.activeTab === "custom"){
       }
     }
     this.rootEl.appendChild(wrap);
+    // ========== 这里插入上面那两行恢复滚动代码 ==========
+    requestAnimationFrame(()=>{
+        this._restoreScrollState(_scrollState);
+    });
       wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
       btn.onclick = ()=>{
         this.activeTab = btn.dataset.tabKey;
