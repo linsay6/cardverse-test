@@ -880,7 +880,28 @@ checkInput.onchange = () => {
       }
       seenIds.add(c.id);
     });
-    if (hasDuplicateIds) M.saveToStorage();
+        if (hasDuplicateIds) M.saveToStorage();
+
+    // 【新增补丁】：自动修复历史遗留的重复/空字卡 ID，避免全选少卡、跨分组错选
+    let hasDupCardIds = false;
+    const seenCardIds = new Set();
+    let cardFixSeq = 0;
+    categories.forEach(c => {
+      if (Array.isArray(c.cards)) {
+        c.cards.forEach(card => {
+          if (!card.id || seenCardIds.has(card.id)) {
+            card.id = "card_" + Date.now() + "_" + (++cardFixSeq) + "_" + Math.random().toString(36).slice(2, 8);
+            hasDupCardIds = true;
+          }
+          seenCardIds.add(card.id);
+        });
+      }
+    });
+    if (hasDupCardIds) {
+      this._selectedCards.clear();
+      M.saveToStorage();
+    }
+
      const kw = (this._cardSearch || "").trim();
     const selectedCards = this._selectedCards || new Set();
 
