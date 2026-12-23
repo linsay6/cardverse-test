@@ -989,17 +989,16 @@ checkInput.onchange = () => {
 allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--color-text);";
     const allCheckInput = document.createElement("input");
     allCheckInput.type = "checkbox";
-    const allCards = M.getAllAuditCards();
-    const filteredCards = kw
-      ? allCards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
-      : allCards;
-    allCheckInput.checked = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
-    allCheckInput.onchange = () => {
+  const allCards = M.getAllAuditCards();
+const filteredCards = kw
+  ? allCards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
+  : allCards;
+const allFilteredSelected = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
+allCheckInput.checked = allFilteredSelected;
+allCheckInput.onchange = () => {
   if (allCheckInput.checked) {
-    // 只勾选当前搜索过滤后、页面上能看到的卡片
     filteredCards.forEach(c => this._selectedCards.add(c.id));
   } else {
-    // 只取消当前搜索过滤后、页面上能看到的卡片
     filteredCards.forEach(c => this._selectedCards.delete(c.id));
   }
   this.renderCardLib(body);
@@ -1158,26 +1157,36 @@ batchBar.appendChild(manageGroupBtn);
         const groupCheck = document.createElement("input");
         groupCheck.type = "checkbox";
         groupCheck.dataset.catId = cat.id;
-        const showCardsGroup = kw
-          ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
-          : cat.cards;
-        const allSelectedInGroup = showCardsGroup.length>0 && showCardsGroup.every(c=>this._selectedCards.has(c.id));
-        const someSelectedInGroup = showCardsGroup.some(c=>this._selectedCards.has(c.id));
-        groupCheck.checked = allSelectedInGroup;
-        groupCheck.indeterminate = !allSelectedInGroup && someSelectedInGroup;
+        // 本分组内，经过搜索过滤、页面上实际展示出来的卡片
+const showCardsGroup = kw
+  ? cat.cards.filter(c => {
+      const searchText = ((c.displayName || c.title || "") + " " + (c.content || "") + " " + (c.mediaType ? "媒体卡" : "")).toLowerCase();
+      return searchText.includes(kw.toLowerCase());
+    })
+  : cat.cards;
+const allSelectedInGroup = showCardsGroup.length > 0 && showCardsGroup.every(c => this._selectedCards.has(c.id));
+const someSelectedInGroup = showCardsGroup.some(c => this._selectedCards.has(c.id));
+groupCheck.checked = allSelectedInGroup;
+groupCheck.indeterminate = !allSelectedInGroup && someSelectedInGroup;
 
-        groupCheck.onchange = ()=>{
-          if(groupCheck.checked){
-            showCardsGroup.forEach(c=>this._selectedCards.add(c.id));
-          }else{
-            showCardsGroup.forEach(c=>this._selectedCards.delete(c.id));
-          }
-          this.renderCardLib(body);
-        };
+groupCheck.onchange = () => {
+  if (groupCheck.checked) {
+    showCardsGroup.forEach(c => this._selectedCards.add(c.id));
+  } else {
+    showCardsGroup.forEach(c => this._selectedCards.delete(c.id));
+  }
+  this.renderCardLib(body);
+};
 
-        const catName = document.createElement("span");
-        catName.textContent = `${cat.name} (${cat.cards.length})`;
-        catName.style.flex = "1";
+        const visibleInCat = kw
+  ? cat.cards.filter(c => {
+      const searchText = ((c.displayName || c.title || "") + " " + (c.content || "") + " " + (c.mediaType ? "媒体卡" : "")).toLowerCase();
+      return searchText.includes(kw.toLowerCase());
+    }).length
+  : cat.cards.length;
+const catName = document.createElement("span");
+catName.textContent = `${cat.name} (${visibleInCat})`;
+catName.style.flex = "1";
 
         //=====整组状态切换按钮=====
                const groupToggleBtn = document.createElement("button");
@@ -1268,7 +1277,10 @@ ck.onchange = ()=>{
   const gCheckDom = catHead.querySelector('input[type="checkbox"][data-cat-id="'+cat.id+'"]');
   if(gCheckDom){
     const curShow = kw
-      ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
+      ? cat.cards.filter(c => {
+          const searchText = ((c.displayName || c.title || "") + " " + (c.content || "") + " " + (c.mediaType ? "媒体卡" : "")).toLowerCase();
+          return searchText.includes(kw.toLowerCase());
+        })
       : cat.cards;
     const allSel = curShow.length>0 && curShow.every(c=>this._selectedCards.has(c.id));
     const someSel = curShow.some(c=>this._selectedCards.has(c.id));
