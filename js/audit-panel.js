@@ -2201,7 +2201,9 @@ resetAvatarBtn.style = "padding:4px 8px;border:1px solid var(--color-main);borde
             M.auditHistory = data.auditHistory || [];
             if (data.auditConfig) M.auditConfig = { ...M.auditConfig, ...data.auditConfig };
             await M.saveToStorage();
-            Toast.show("导入成功，媒体附件已恢复");
+Toast.show("导入成功，媒体附件已恢复");
+// 导入完成后立刻刷新悬浮球样式（头像、颜色、大小）
+this.updateFloatBallStyle();
 this.render(this.panelEl.firstElementChild);
           } catch (e) {
             Toast.show("导入失败：文件格式错误");
