@@ -991,7 +991,10 @@ allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer
     allCheckInput.type = "checkbox";
   const allCards = M.getAllAuditCards();
 const filteredCards = kw
-  ? allCards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase()))
+  ? allCards.filter(c => {
+      const searchText = ((c.displayName || c.title || "") + " " + (c.content || "") + " " + (c.mediaType ? "媒体卡" : "")).toLowerCase();
+      return searchText.includes(kw.toLowerCase());
+    })
   : allCards;
 const allFilteredSelected = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
 allCheckInput.checked = allFilteredSelected;
