@@ -185,30 +185,58 @@ export const CardEditorModule = {
     const list = M.getSubgroupCards(tabKey, sgId, cid);
     return list.length;
   },
-    // ✅保存滚动位置
-  _saveScrollMemory(key){
-    let scrollEl = null;
-    // 查找当前页面滚动容器
+     // ✅ 获取主题背景对应的实色 rgb，避免 var(--color-bg) 半透明透字
+  _getSolidBgColor() {
+    const tmp = document.createElement("div");
+    tmp.style.cssText = "position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;background:var(--color-bg);";
+    document.body.appendChild(tmp);
+    const computed = getComputedStyle(tmp).backgroundColor;
+    tmp.remove();
+    const m = computed && computed.match(/rgba?\(([^)]+)\)/);
+    if (m) {
+      const parts = m[1].split(",").map(s => s.trim());
+      if (parts.length >= 3) return `rgb(${parts[0]}, ${parts[1]}, ${parts[2]})`;
+    }
+    return computed || "#ffffff";
+  },
+
+    // ✅ 统一查找当前真正滚动容器
+  _getActiveScrollEl() {
     const root = this.rootEl;
-    if(!root) return;
-    scrollEl = root.querySelector('[style*="overflow‑y:auto"]') || root;
+    if (!root) return null;
+    return (
+      root.querySelector("#innerTabListWrap") ||
+      root.querySelector("#scrollerHide") ||
+      root.querySelector("#settingScroller") ||
+      root.querySelector('[style*="overflow-y:auto"]') ||
+      root
+    );
+  },
+
+  // ✅保存滚动位置
+  _saveScrollMemory(key){
+    const scrollEl = this._getActiveScrollEl();
     if(scrollEl){
       this._scrollMemory.key = key;
       this._scrollMemory.value = scrollEl.scrollTop || 0;
     }
   },
-  // ✅恢复滚动位置，渲染完成后执行
-    _restoreScrollMemory(key){
+
+  // ✅恢复滚动位置，渲染完成后执行（同步先恢复一次，避免第一帧闪动震动）
+  _restoreScrollMemory(key){
     if(this._scrollMemory.key !== key) return;
-    const root = this.rootEl;
-    if(!root) return;
-    const scrollEl = root.querySelector('[style*="overflow‑y:auto"]') || root;
-    if(!scrollEl) return;
-    requestAnimationFrame(()=>{
-      scrollEl.scrollTop = this._scrollMemory.value;
+    const restore = () => {
+      const scrollEl = this._getActiveScrollEl();
+      if (scrollEl && typeof this._scrollMemory.value === "number") {
+        scrollEl.scrollTop = this._scrollMemory.value;
+      }
+    };
+    restore();
+    requestAnimationFrame(() => {
+      restore();
+      requestAnimationFrame(restore);
     });
   },
-
   // ========== 搜索相关 ==========
   _searchEsc(s) {
     return String(s == null ? "" : s)
@@ -1017,8 +1045,12 @@ export const CardEditorModule = {
     };
     batchOpWrap.appendChild(batchEnableBtn); batchOpWrap.appendChild(batchDisableBtn); batchOpWrap.appendChild(batchDelBtn);
     modal.appendChild(batchOpWrap);
-    const listContainer = document.createElement("div");
-    listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:14px;min-height:120px;";
+        const listContainer = document.createElement("div");
+    listContainer.id = "cardEditorManageGroupsScroller";
+    listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:14px;min-height:120px;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;";
+    const hideManageGroupScrollStyle = document.createElement("style");
+    hideManageGroupScrollStyle.textContent = `#cardEditorManageGroupsScroller::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;}`;
+    modal.appendChild(hideManageGroupScrollStyle);
     
     const renderGroupList = (filterText="") => {
       listContainer.innerHTML = "";
@@ -1310,7 +1342,28 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       : (sg.innerMap || []);
     const currentGroup = innerMap.find(g => g.id === this._currentInnerTabId);
     if (!currentGroup || !currentGroup.categories) return;
-    const cats = currentGroup.categories;
+         const cats = currentGroup.categories;
+    const solidBg = this._getSolidBgColor();
+
+    // 【新增补丁】：自动修复重复或空字卡ID，解决全选少卡、单分组全选串到其他分组
+    let hasDupCardIds = false;
+    const seenCardIds = new Set();
+    let cardFixSeq = 0;
+    cats.forEach(cat => {
+      if (Array.isArray(cat.cards)) {
+        cat.cards.forEach(card => {
+          if (!card.id || seenCardIds.has(card.id)) {
+            card.id = "card_" + Date.now() + "_" + (++cardFixSeq) + "_" + Math.random().toString(36).slice(2, 8);
+            hasDupCardIds = true;
+          }
+          seenCardIds.add(card.id);
+        });
+      }
+    });
+    if (hasDupCardIds) {
+      this._innerSelectedCards.clear();
+      M.saveToStorage();
+    }
     // 顶部返回
         const topBar = document.createElement("div");
 topBar.style.cssText = `
@@ -1318,10 +1371,9 @@ display:flex;align-items:center;gap:10px;margin-bottom:12px;
 position:sticky;
 top:0;
 z-index:20;
-background:var(--color-bg);
+background:${solidBg};
 padding:8px 0;
 `;
-
     const backBtn = document.createElement("button");
     backBtn.innerHTML = "← 返回分类列表";
     backBtn.style.cssText = "padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;";
@@ -1457,9 +1509,9 @@ padding:8px 0;
             const lines = inputEl.value.split(/\r?\n/).map(s => s.trim()).filter(s => !!s);
             if (lines.length === 0) return Toast.show("请输入内容");
             const mediaType = tabId === "emoji" ? "emoji" : "text";
-            lines.forEach(line => {
+                    lines.forEach(line => {
                 const newCard = {
-                    id: Date.now() + Math.floor(Math.random()*1000),
+                    id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
                     title: line.slice(0,10),
                     content: line,
                     side: "bot",
@@ -1490,8 +1542,8 @@ padding:8px 0;
                 for(const item of nameList){
                     // 音频直接存原始 Blob 到独立媒体库，卡片只保存 mediaId，不再写 base64
                     const mediaId = await saveMediaBlob(item.file);
-                    const newCard = {
-                        id: Date.now()+Math.floor(Math.random()*1000),
+                                        const newCard = {
+                        id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
                         title: item.showName.slice(0,12),
                         content: mediaId,
                         side:"bot",
@@ -1510,8 +1562,8 @@ padding:8px 0;
                 for(const f of fileList){
                     // 图片直接存 Blob 到独立媒体库，卡片只保存 mediaId，不再写 base64
                     const mediaId = await saveMediaBlob(f);
-                    const newCard = {
-                        id: Date.now()+Math.floor(Math.random()*1000),
+                                        const newCard = {
+                        id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
                         title: f.name.slice(0,12),
                         content: mediaId,
                         side:"bot",
@@ -1533,8 +1585,7 @@ padding:8px 0;
     wrap.appendChild(opRow1);
     // 操作行2 批量工具栏
         const batchBar = document.createElement("div");
-    batchBar.style.cssText = "display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;position:sticky;top:42px;z-index:19;background:var(--color-bg);";
-
+    batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;position:sticky;top:42px;z-index:19;background:${solidBg};`;
     const allCheck = document.createElement("label");
     allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
     const allCheckInput = document.createElement("input"); allCheckInput.type = "checkbox";
@@ -1664,8 +1715,8 @@ padding:8px 0;
               for(const item of importData){
                 if(item.content){
                   const resolvedContent = await _importResolveContent(item.content);
-                  const newCard = {
-                    id: Date.now()+Math.random()*1000,
+                                   const newCard = {
+                    id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
                     title: item.title??resolvedContent.slice(0,10),
                     content: resolvedContent,
                     side: item.side??"bot",
@@ -1702,8 +1753,8 @@ padding:8px 0;
                 for(const card of importCat.cards){
                   if(card.content){
                     const resolvedContent = await _importResolveContent(card.content);
-                    const newCard = {
-                      id: Date.now()+Math.random()*1000,
+                                        const newCard = {
+                      id: "card_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8),
                       title: card.title??resolvedContent.slice(0,10),
                       content: resolvedContent,
                       side: card.side??"bot",
@@ -1774,11 +1825,11 @@ padding:8px 0;
       listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
     } else {
       cats.forEach(cat => {
-        const catEl = document.createElement("div");
-        catEl.style.cssText = `border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;overflow:hidden;`;
+                const catEl = document.createElement("div");
+        catEl.style.cssText = `border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;`;
         
         const catHead = document.createElement("div");
-        catHead.style.cssText = `padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:color-mix(in srgb, var(--color-main) 8%, transparent);font-size:13px;font-weight:bold;color:var(--color-text);`;
+        catHead.style.cssText = `padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:${solidBg};font-size:13px;font-weight:bold;color:var(--color-text);position:sticky;top:0;z-index:18;border-bottom:1px solid var(--color-border);`;
         
         const expandBtn = document.createElement("span");
         expandBtn.textContent = cat.expanded ? "▼" : "▶";
@@ -2205,8 +2256,12 @@ editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);bo
 };
     batchOpWrap.appendChild(batchEnableBtn); batchOpWrap.appendChild(batchDisableBtn); batchOpWrap.appendChild(batchDelBtn);
     modal.appendChild(batchOpWrap);
-    const listContainer = document.createElement("div");
-    listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:14px;min-height:120px;";
+        const listContainer = document.createElement("div");
+    listContainer.id = "cardEditorInnerGroupsScroller";
+    listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:14px;min-height:120px;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;";
+    const hideInnerGroupScrollStyle = document.createElement("style");
+    hideInnerGroupScrollStyle.textContent = `#cardEditorInnerGroupsScroller::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;}`;
+    modal.appendChild(hideInnerGroupScrollStyle);
     const renderGroupList = (filterText="") => {
       listContainer.innerHTML = "";
       const kw = filterText.toLowerCase().trim();
@@ -2324,7 +2379,7 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       const name = singleAddInput.value.trim();
       if(!name) return Toast.show("请输入分组名称");
       if(currentGroup.categories.some(g => g.name === name)) return Toast.show("名称已存在");
-      currentGroup.categories.push({ id: "inner_cat_" + Date.now(), name: name, expanded: true, isDisabled: false, cards: [] });
+      currentGroup.categories.push({ id: "inner_cat_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8), name: name, expanded: true, isDisabled: false, cards: [] });
       singleAddInput.value = ""; M.saveToStorage(); renderGroupList(searchInput.value);
     };
     const batchAddBtn = document.createElement("button"); batchAddBtn.textContent = "批量解析新增"; batchAddBtn.style = "padding:8px 12px;border:none;border-radius:8px;background:var(--color-main);color:#fff;font-size:12px;cursor:pointer;";
@@ -2533,12 +2588,30 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
         wrap.innerHTML = "";
     }
     const M = window.AuditCardModule;
-    if(this.activeTab === "auditReport"){
+       if(this.activeTab === "auditReport"){
       const categories = M.getAuditCategories();
+      const _solidBg = this._getSolidBgColor();
+      // 【修复重复/空字卡ID】
+      let _hasDupId = false;
+      const _seenCardIds = new Set();
+      let _fixSeq = 0;
+      categories.forEach(cat => {
+        (cat.cards || []).forEach(card => {
+          if (!card.id || _seenCardIds.has(card.id)) {
+            card.id = "card_" + Date.now() + "_" + (++_fixSeq) + "_" + Math.random().toString(36).slice(2, 8);
+            _hasDupId = true;
+          }
+          _seenCardIds.add(card.id);
+        });
+      });
+      if (_hasDupId) {
+        this._selectedCards.clear();
+        M.saveToStorage();
+      }
       const kw = this._cardSearch || "";
       const selectedCards = this._selectedCards || new Set();
       const head = document.createElement("div");
-      head.style.cssText = `padding:12px 0;flex-shrink:0;flex-grow:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;background:var(--color-bg);`;
+      head.style.cssText = `padding:12px 0;flex-shrink:0;flex-grow:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;background:${_solidBg};`;
     const searchInput = document.createElement("input");
 searchInput.placeholder = "搜索字卡内容...";
 searchInput.value = kw;
@@ -2618,7 +2691,7 @@ searchInput.addEventListener("input", handleAuditSearch);
       head.appendChild(opRow);
       
          const batchBar = document.createElement("div");
-      batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;flex-grow:0;background:var(--color-bg);position:sticky;top:0;z-index:11;`;
+         batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;flex-grow:0;background:${_solidBg};position:sticky;top:0;z-index:11;`;
      const allCheck = document.createElement("label");
 allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
 const allCheckInput = document.createElement("input");
@@ -2753,10 +2826,10 @@ batchBar.appendChild(manageGroupBtn);
         listWrap.innerHTML = `<div style="text-align:center;padding:24px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
       } else {
         categories.forEach(cat => {
-          const catEl = document.createElement("div");
-          catEl.style.cssText = `border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;overflow:hidden;`;
+                   const catEl = document.createElement("div");
+          catEl.style.cssText = `border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;`;
           const catHead = document.createElement("div");
-          catHead.style.cssText = `padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:color-mix(in srgb, var(--color-main) 8%, transparent);font-size:13px;font-weight:bold;color:var(--color-text);`;
+          catHead.style.cssText = `padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:${_solidBg};font-size:13px;font-weight:bold;color:var(--color-text);position:sticky;top:0;z-index:18;border-radius:12px 12px 0 0;border-bottom:1px solid var(--color-border);`;
           const expandBtn = document.createElement("span");
           expandBtn.textContent = cat.expanded ? "▼" : "▶";
           expandBtn.style.cssText = "cursor:pointer;font-size:11px;";
@@ -3145,9 +3218,17 @@ if(this.activeTab === "custom"){
         wrap.appendChild(listWrap);
       }
     }
-    this.rootEl.appendChild(wrap);
-    // ========== 这里插入上面那两行恢复滚动代码 ==========
-        requestAnimationFrame(()=>{
+       this.rootEl.appendChild(wrap);
+    // 强制 layout 后再同步恢复一次滚动，消除清空-重建造成的“先跳到顶部再回来”的震动
+    try { void this.rootEl.offsetHeight; } catch(e) {}
+    if (this._lastRenderAt === renderTs) {
+      this.rootEl.scrollTop = _scrollState.rootTop || 0;
+      const _els = this.rootEl.querySelectorAll(".panel-scroll, #innerTabListWrap, #scrollerHide");
+      _els.forEach((el, i) => {
+        if (_scrollState.innerTops[i] != null) el.scrollTop = _scrollState.innerTops[i];
+      });
+    }
+    requestAnimationFrame(()=>{
         this._restoreScrollState(_scrollState, renderTs);
     });
 
