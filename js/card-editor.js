@@ -197,7 +197,7 @@ export const CardEditorModule = {
     }
   },
   // ✅恢复滚动位置，渲染完成后执行
-  _restoreScrollMemory(key){
+    _restoreScrollMemory(key){
     if(this._scrollMemory.key !== key) return;
     const root = this.rootEl;
     if(!root) return;
@@ -205,10 +205,6 @@ export const CardEditorModule = {
     if(!scrollEl) return;
     requestAnimationFrame(()=>{
       scrollEl.scrollTop = this._scrollMemory.value;
-      // 二次保险，防止DOM还没绘制完
-      setTimeout(()=>{
-        scrollEl.scrollTop = this._scrollMemory.value;
-      },40);
     });
   },
 
@@ -1315,15 +1311,16 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     if (!currentGroup || !currentGroup.categories) return;
     const cats = currentGroup.categories;
     // 顶部返回
-    const topBar = document.createElement("div");
+        const topBar = document.createElement("div");
 topBar.style.cssText = `
 display:flex;align-items:center;gap:10px;margin-bottom:12px;
 position:sticky;
 top:0;
-z-index:10;
-background:var(--color‑bg) !important;
+z-index:20;
+background:var(--color-bg);
 padding:8px 0;
 `;
+
     const backBtn = document.createElement("button");
     backBtn.innerHTML = "← 返回分类列表";
     backBtn.style.cssText = "padding:4px 8px;background:transparent;border:none;color:var(--color-main);cursor:pointer;";
@@ -1534,8 +1531,9 @@ padding:8px 0;
     opRow1.appendChild(batchAddBtn);
     wrap.appendChild(opRow1);
     // 操作行2 批量工具栏
-    const batchBar = document.createElement("div");
-    batchBar.style.cssText = "display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;position:sticky;top:0;z-index:10;background:var(--color-bg);";
+        const batchBar = document.createElement("div");
+    batchBar.style.cssText = "display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;position:sticky;top:42px;z-index:19;background:var(--color-bg);";
+
     const allCheck = document.createElement("label");
     allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
     const allCheckInput = document.createElement("input"); allCheckInput.type = "checkbox";
@@ -2612,8 +2610,8 @@ searchInput.addEventListener("input", handleAuditSearch);
       head.appendChild(textarea);
       head.appendChild(opRow);
       
-      const batchBar = document.createElement("div");
-      batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;flex-grow:0;background:var(--color-bg);position:relative;z-index:11;`;
+         const batchBar = document.createElement("div");
+      batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);flex-shrink:0;flex-grow:0;background:var(--color-bg);position:sticky;top:0;z-index:11;`;
      const allCheck = document.createElement("label");
 allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
 const allCheckInput = document.createElement("input");
