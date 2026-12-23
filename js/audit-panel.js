@@ -1588,9 +1588,13 @@ if (self.panelEl) self.render(self.panelEl.firstElementChild);
     batchOpWrap.appendChild(batchDisableBtn);
     batchOpWrap.appendChild(batchDelBtn);
     modal.appendChild(batchOpWrap);
-    // 分组列表容器
+        // 分组列表容器
     const listContainer = document.createElement("div");
-    listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:14px;min-height:120px;";
+    listContainer.id = "manageGroupsScroller";
+    listContainer.style.cssText = "flex:1;overflow-y:auto;margin-bottom:14px;min-height:120px;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;";
+    const styleHideManageScroll = document.createElement("style");
+    styleHideManageScroll.textContent = `#manageGroupsScroller::-webkit-scrollbar{display:none !important;width:0 !important;height:0 !important;}`;
+    modal.appendChild(styleHideManageScroll);
     
     // 渲染列表函数（支持搜索过滤）
     function renderGroupList(filterText="") {
