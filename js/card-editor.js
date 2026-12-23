@@ -1042,11 +1042,11 @@ export const CardEditorModule = {
         eyeBtn.innerHTML = c.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         eyeBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);display:flex;align-items:center;" + (c.isDisabled ? "color:#999;" : "color:var(--color-main);");
         eyeBtn.onclick = () => { c.isDisabled = !c.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); };
-        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);color:var(--color‑main);";
+       const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);color:var(--color-main);";
 upBtn.onclick = () => { M.moveCategorySort(c.id, "up"); renderGroupList(searchInput.value); };
-const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);color:var(--color‑main);";
+const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);color:var(--color-main);";
 downBtn.onclick = () => { M.moveCategorySort(c.id, "down"); renderGroupList(searchInput.value); };
-const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);color:var(--color‑main);";
+const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);color:var(--color-main);";
 
 editBtn.onclick = () => { const n = prompt("输入新的分组名称", c.name); if (n && n.trim()) { c.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
 const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
@@ -1814,15 +1814,15 @@ padding:8px 0;
         groupToggleBtn.innerHTML = cat.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (cat.isDisabled ? "color:#999;" : "color:var(--color-main);");
         groupToggleBtn.onclick = () => { cat.isDisabled = !cat.isDisabled; M.saveToStorage(); this.render(); };
-        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-        upBtn.onclick = () => {
-          const idx = cats.indexOf(cat); if(idx > 0) { [cats[idx], cats[idx-1]] = [cats[idx-1], cats[idx]]; M.saveToStorage(); this.render(); }
-        };
-        const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-        downBtn.onclick = () => {
-          const idx = cats.indexOf(cat); if(idx < cats.length - 1) { [cats[idx], cats[idx+1]] = [cats[idx+1], cats[idx]]; M.saveToStorage(); this.render(); }
-        };
-        const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PENCIL; renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;";
+        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
+upBtn.onclick = () => {
+  const idx = cats.indexOf(cat); if(idx > 0) { [cats[idx], cats[idx-1]] = [cats[idx-1], cats[idx]]; M.saveToStorage(); this.render(); }
+};
+const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
+downBtn.onclick = () => {
+  const idx = cats.indexOf(cat); if(idx < cats.length - 1) { [cats[idx], cats[idx+1]] = [cats[idx+1], cats[idx]]; M.saveToStorage(); this.render(); }
+};
+const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PENCIL; renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;color:var(--color-main);";
         renameBtn.onclick = () => { const n = prompt("输入新名称", cat.name); if(n && n.trim()) { cat.name = n.trim(); M.saveToStorage(); this.render(); } };
         const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;display:flex;align-items:center;";
       delBtn.onclick = () => {
@@ -1926,8 +1926,8 @@ padding:8px 0;
               const text = document.createElement("div");
               text.style.cssText = "flex:1;min-width:0;" + (card.isDisabled || cat.isDisabled ? "opacity:0.6;" : "");
               if(!card.mediaType || card.mediaType === "text" || card.mediaType === "emoji"){
-                  text.style.cssText += "font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
-                  text.textContent = card.content;
+                  text.style.cssText += "font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--color-text-2);";
+text.textContent = card.content;
              }else if(card.mediaType === "sticker"){
               const name = card.displayName || card.title || "";
               text.innerHTML = `
@@ -1985,8 +1985,8 @@ padding:8px 0;
               ops.appendChild(sendBtn);
               if(!["voice","sticker","image"].includes(tabId)){
                   const editBtn = document.createElement("button");
-                  editBtn.innerHTML = SVG_PENCIL;
-                  editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);cursor:pointer;display:flex;align-items:center;";
+editBtn.innerHTML = SVG_PENCIL;
+editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-main);cursor:pointer;display:flex;align-items:center;";
                   editBtn.onclick = () => {
                       const nt = prompt("编辑字卡内容：", card.content);
                       if(nt && nt.trim()) {
@@ -2218,20 +2218,21 @@ padding:8px 0;
         const nameSpan = document.createElement("span");
 nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;display:flex;gap:6px;align-items:center;" + (g.isDisabled ? "text-decoration:line-through;" : "");
 const cardCount = (g.cards && Array.isArray(g.cards)) ? g.cards.length : 0;
-nameSpan.innerHTML = `${g.name}<span style="font-size:11px;opacity:0.7;">(${cardCount}张)</span>`;
+nameSpan.innerHTML = `${g.name}<span style="font-size:11px;opacity:0.7;">(${cardCount})</span>`;
         const btnWrap = document.createElement("div");
         btnWrap.style.cssText = "display:flex;gap:6px;align-items:center;";
         const eyeBtn = document.createElement("button");
         eyeBtn.innerHTML = g.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         eyeBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);display:flex;align-items:center;" + (g.isDisabled ? "color:#999;" : "color:var(--color-main);");
         eyeBtn.onclick = () => { g.isDisabled = !g.isDisabled; M.saveToStorage(); renderGroupList(searchInput.value); };
-        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);";
+        const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);color:var(--color-main);";
 upBtn.onclick = () => { if (idx > 0) { [currentGroup.categories[idx], currentGroup.categories[idx-1]] = [currentGroup.categories[idx-1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
 
-const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);";
+const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;font-size:11px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;background:var(--color-bg);color:var(--color-main);";
 downBtn.onclick = () => { if (idx < currentGroup.categories.length - 1) { [currentGroup.categories[idx], currentGroup.categories[idx+1]] = [currentGroup.categories[idx+1], currentGroup.categories[idx]]; M.saveToStorage(); renderGroupList(searchInput.value); } };
 
-const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
+const editBtn = document.createElement("button"); editBtn.innerHTML = SVG_PENCIL; editBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);color:var(--color-main);";
+
 editBtn.onclick = () => { const n = prompt("输入新的分组名称", g.name); if (n && n.trim()) { g.name = n.trim(); M.saveToStorage(); renderGroupList(searchInput.value); } };
 
 const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;color:#ff3b30;border-radius:4px;cursor:pointer;display:flex;align-items:center;background:var(--color-bg);";
@@ -2793,16 +2794,17 @@ groupToggleBtn.onclick = ()=>{
   this.render();
 };
           const upBtn = document.createElement("button");
-          upBtn.textContent = "↑";
-          upBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-          upBtn.onclick = () => { M.moveCategorySort(cat.id, "up"); this.render(); };
-          const downBtn = document.createElement("button");
-          downBtn.textContent = "↓";
-          downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;";
-          downBtn.onclick = () => { M.moveCategorySort(cat.id, "down"); this.render(); };
-          const renameBtn = document.createElement("button");
-          renameBtn.innerHTML = SVG_PENCIL;
-          renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
+upBtn.textContent = "↑";
+upBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
+upBtn.onclick = () => { M.moveCategorySort(cat.id, "up"); this.render(); };
+const downBtn = document.createElement("button");
+downBtn.textContent = "↓";
+downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
+downBtn.onclick = () => { M.moveCategorySort(cat.id, "down"); this.render(); };
+const renameBtn = document.createElement("button");
+renameBtn.innerHTML = SVG_PENCIL;
+renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--color-main);";
+
           renameBtn.onclick = () => {
             const name = prompt("输入新名称", cat.name);
             if (name) { M.renameCategory(cat.id, name.trim()); this.render(); }
@@ -2894,8 +2896,8 @@ textwrap.innerHTML = `
                   if (M.sendCardToChat(card)) Toast.show("已发送到聊天");
                 };
                 const editBtn = document.createElement("button");
-                editBtn.innerHTML = SVG_PENCIL;
-                editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-text);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
+editBtn.innerHTML = SVG_PENCIL;
+editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-main);font-size:11px;cursor:pointer;display:flex;align-items:center;justify-content:center;";
                 editBtn.onclick = () => {
                   if (_isMediaCard) { Toast.show("媒体卡只能重命名，不能编辑媒体内容"); return; }
                   const newText = prompt("编辑字卡内容：", card.content);
