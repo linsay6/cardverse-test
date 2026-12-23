@@ -72,10 +72,11 @@ export const CardEditorModule = {
   inInnerTabDetail: false,
   _innerActiveCategoryId: null,
   // ✅新增保存滚动位置，修复操作后跳回顶部
-  _scrollMemory:{
+    _scrollMemory:{
     key:"",
     value:0
   },
+  _lastRenderAt: 0,
 
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
@@ -1553,11 +1554,12 @@ padding:8px 0;
         showCardsAll.push(...cCards);
     });
     allCheckInput.checked = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
-    allCheckInput.onchange = () => {
+        allCheckInput.onchange = () => {
         if (allCheckInput.checked) showCardsAll.forEach(c => this._innerSelectedCards.add(c.id));
         else this._innerSelectedCards.clear();
-        this.render();
+        // 只改勾选状态，不整页重渲染
     };
+
     allCheck.appendChild(allCheckInput); allCheck.appendChild(document.createTextNode("全选"));
         const dedupBtn = document.createElement("button");
     dedupBtn.textContent = "一键去重";
@@ -1800,11 +1802,12 @@ padding:8px 0;
         const someSelectedInGroup = showCardsGroup.some(c => this._innerSelectedCards.has(c.id));
         groupCheck.checked = allSelectedInGroup;
         groupCheck.indeterminate = !allSelectedInGroup && someSelectedInGroup;
-        groupCheck.onchange = () => {
+               groupCheck.onchange = () => {
           if(groupCheck.checked) showCardsGroup.forEach(c => this._innerSelectedCards.add(c.id));
           else showCardsGroup.forEach(c => this._innerSelectedCards.delete(c.id));
-          this.render();
+          // 只改勾选状态，不整页重渲染
         };
+
         const catName = document.createElement("span");
         catName.textContent = `${cat.name} (${cat.cards.length})`;
         catName.style.flex = "1";
@@ -2425,10 +2428,11 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     }
     return state;
   },
-  _restoreScrollState(state) {
-    if (!this.rootEl || !state) return;
+    _restoreScrollState(state, renderTs) {
+    if (!this.rootEl || !state || !renderTs) return;
     requestAnimationFrame(() => {
-      if (!this.rootEl) return;
+      // 只在这是最新一轮渲染时才恢复，旧的直接丢弃
+      if (!this.rootEl || this._lastRenderAt !== renderTs) return;
       this.rootEl.scrollTop = state.rootTop || 0;
       const els = this.rootEl.querySelectorAll(".panel-scroll, #innerTabListWrap, #scrollerHide");
       els.forEach((el, i) => {
@@ -2436,8 +2440,11 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       });
     });
   },
-  render() {
-    if (!this.rootEl || !window.AuditCardModule) return;
+
+    render() {
+    if (!this.rootEl || !this.rootEl.isConnected || !window.AuditCardModule) return;
+    const renderTs = Date.now();
+    this._lastRenderAt = renderTs;
     const _scrollState = this._captureScrollState();
         this.rootEl.style.display = "flex";
     this.rootEl.style.flexDirection = "column";
@@ -2622,8 +2629,9 @@ allCheckInput.checked = filteredCards.length > 0 && filteredCards.every(c => thi
 allCheckInput.onchange = () => {
   if (allCheckInput.checked) filteredCards.forEach(c => this._selectedCards.add(c.id));
   else this._selectedCards.clear();
-  this.render();
+  // 只改勾选状态，不整页重渲染
 };
+
 allCheck.appendChild(allCheckInput);
 allCheck.appendChild(document.createTextNode("全选"));
 const dedupBtn = document.createElement("button");
@@ -2771,14 +2779,15 @@ batchBar.appendChild(manageGroupBtn);
           const someSelectedInGroup = showCardsGroup.some(c=>this._selectedCards.has(c.id));
           groupCheck.checked = allSelectedInGroup;
           groupCheck.indeterminate = !allSelectedInGroup && someSelectedInGroup;
-          groupCheck.onchange = ()=>{
+                    groupCheck.onchange = ()=>{
             if(groupCheck.checked){
               showCardsGroup.forEach(c=>this._selectedCards.add(c.id));
             }else{
               showCardsGroup.forEach(c=>this._selectedCards.delete(c.id));
             }
-            this.render();
+            // 只改勾选状态，不整页重渲染
           };
+
           const catName = document.createElement("span");
           catName.textContent = `${cat.name} (${cat.cards.length})`;
           catName.style.flex = "1";
@@ -3138,9 +3147,10 @@ if(this.activeTab === "custom"){
     }
     this.rootEl.appendChild(wrap);
     // ========== 这里插入上面那两行恢复滚动代码 ==========
-    requestAnimationFrame(()=>{
-        this._restoreScrollState(_scrollState);
+        requestAnimationFrame(()=>{
+        this._restoreScrollState(_scrollState, renderTs);
     });
+
       wrap.querySelectorAll('[data-tab-key]').forEach(btn=>{
       btn.onclick = ()=>{
         this.activeTab = btn.dataset.tabKey;
