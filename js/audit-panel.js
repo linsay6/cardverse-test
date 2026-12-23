@@ -989,7 +989,7 @@ checkInput.onchange = () => {
 allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--color-text);";
     const allCheckInput = document.createElement("input");
     allCheckInput.type = "checkbox";
-  const allCards = M.getAllAuditCards();
+ const allCards = M.getAllAuditCards();
 const filteredCards = kw
   ? allCards.filter(c => {
       const searchText = ((c.displayName || c.title || "") + " " + (c.content || "") + " " + (c.mediaType ? "媒体卡" : "")).toLowerCase();
@@ -1006,6 +1006,7 @@ allCheckInput.onchange = () => {
   }
   this.renderCardLib(body);
 };
+
     allCheck.appendChild(allCheckInput);
     allCheck.appendChild(document.createTextNode("全选"));
         const dedupBtn = document.createElement("button");
@@ -1156,7 +1157,7 @@ batchBar.appendChild(manageGroupBtn);
           this.renderCardLib(body);
         };
 
-        //=====分类组内全选复选框 =====
+               //=====分类组内全选复选框 =====
         const groupCheck = document.createElement("input");
         groupCheck.type = "checkbox";
         groupCheck.dataset.catId = cat.id;
@@ -1166,13 +1167,14 @@ const showCardsGroup = kw
       const searchText = ((c.displayName || c.title || "") + " " + (c.content || "") + " " + (c.mediaType ? "媒体卡" : "")).toLowerCase();
       return searchText.includes(kw.toLowerCase());
     })
-  : cat.cards;
+  : [...cat.cards];
 const allSelectedInGroup = showCardsGroup.length > 0 && showCardsGroup.every(c => this._selectedCards.has(c.id));
 const someSelectedInGroup = showCardsGroup.some(c => this._selectedCards.has(c.id));
 groupCheck.checked = allSelectedInGroup;
 groupCheck.indeterminate = !allSelectedInGroup && someSelectedInGroup;
 
 groupCheck.onchange = () => {
+  // 只修改当前分组内、搜索匹配可见的卡片，绝对不碰其他分组
   if (groupCheck.checked) {
     showCardsGroup.forEach(c => this._selectedCards.add(c.id));
   } else {
@@ -1181,16 +1183,10 @@ groupCheck.onchange = () => {
   this.renderCardLib(body);
 };
 
-        const visibleInCat = kw
-  ? cat.cards.filter(c => {
-      const searchText = ((c.displayName || c.title || "") + " " + (c.content || "") + " " + (c.mediaType ? "媒体卡" : "")).toLowerCase();
-      return searchText.includes(kw.toLowerCase());
-    }).length
-  : cat.cards.length;
+        const visibleInCat = showCardsGroup.length;
 const catName = document.createElement("span");
 catName.textContent = `${cat.name} (${visibleInCat})`;
 catName.style.flex = "1";
-
         //=====整组状态切换按钮=====
                const groupToggleBtn = document.createElement("button");
 const catGroupIsDisabled = cat.isDisabled;
@@ -1284,7 +1280,7 @@ ck.onchange = ()=>{
           const searchText = ((c.displayName || c.title || "") + " " + (c.content || "") + " " + (c.mediaType ? "媒体卡" : "")).toLowerCase();
           return searchText.includes(kw.toLowerCase());
         })
-      : cat.cards;
+      : [...cat.cards];
     const allSel = curShow.length>0 && curShow.every(c=>this._selectedCards.has(c.id));
     const someSel = curShow.some(c=>this._selectedCards.has(c.id));
     gCheckDom.checked = allSel;
