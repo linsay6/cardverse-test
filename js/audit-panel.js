@@ -49,12 +49,44 @@ const AuditPanelModule = {
       this.updateFloatBallStyle();
     });
            const self = this;
-       EventBus.on("my-audit-data-updated", () => {
-      // 只更新角标，不自动整页重绘。
-      // 字卡库、待审核的各个操作函数会自己刷新当前列表；
-      // 如果这里再 render 一次，会连续重建 DOM，导致滚动位置被冲成 0，出现有时跳顶有时不跳。
+              EventBus.on("my-audit-data-updated", () => {
+      // 更新悬浮球角标
       this.updateBadge();
+      // 如果审核弹窗当前是打开状态，局部刷新顶部 tab 的数字，不重绘整个面板
+      if (this.panelEl && this.panelEl.firstElementChild) {
+        const box = this.panelEl.firstElementChild;
+        // 重新计算各个tab的数量
+        const tabData = [
+          { key: "pending",     count: AuditCardModule.pendingApply.length },
+          { key: "history",     count: AuditCardModule.auditHistory.length },
+          { key: "cardlib",     count: AuditCardModule.getAuditCardCount() },
+          { key: "settings",    count: 0 }
+        ];
+        // 找到全部tab按钮，更新里面的数字角标
+        const tabBtns = box.querySelectorAll('button[data-tab]');
+        tabBtns.forEach(btn => {
+          const tabKey = btn.dataset.tab;
+          const info = tabData.find(t => t.key === tabKey);
+          if (!info) return;
+          const active = this.activeTab === tabKey;
+          const numText = info.count > 0 ? `<span style="margin-left:4px;font-size:11px;opacity:0.8">${info.count}</span>` : "";
+          let tabName = "";
+          if (tabKey === "pending") tabName = "待审核";
+          if (tabKey === "history") tabName = "历史档案";
+          if (tabKey === "cardlib") tabName = "字卡库";
+          if (tabKey === "settings") tabName = "设置";
+          btn.innerHTML = `${tabName}${numText}`;
+          btn.style.cssText = `
+            flex:1;padding:8px 4px;border:none;border-radius:999px;cursor:pointer;
+            font-size:13px;min-height:36px;touch-action:manipulation;
+            ${active
+              ? "background:var(--color-main);color:#fff"
+              : "background:transparent;color:var(--color-text);border:1px solid var(--color-border)"}
+          `;
+        });
+      }
     });
+
     this.initFloatBall();
   },
 
