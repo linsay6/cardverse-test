@@ -77,7 +77,6 @@ export const CardEditorModule = {
     value:0
   },
   _lastRenderAt: 0,
-  _suppressEventRenderUntil: 0,
 
   moduleMeta: [
     { subgroupId:"custom-global", name:"公用字卡", type:"A", desc:"公用字卡\n以后每个桌面的联系人都能使用" },
@@ -186,16 +185,7 @@ export const CardEditorModule = {
     const list = M.getSubgroupCards(tabKey, sgId, cid);
     return list.length;
   },
-       // ✅ 本地保存数据，同时短时间屏蔽自身触发的 my-audit-data-updated 重绘，避免媒体卡片重建闪烁
-  _saveLocalNoRerender() {
-    const M = window.AuditCardModule;
-    this._suppressEventRenderUntil = Date.now() + 150;
-    if (M && typeof M.saveToStorage === "function") {
-      M.saveToStorage();
-    }
-  },
-
-  // ✅ 获取主题背景对应的实色 rgb，避免 var(--color-bg) 半透明透字
+     // ✅ 获取主题背景对应的实色 rgb，避免 var(--color-bg) 半透明透字
   _getSolidBgColor() {
     const tmp = document.createElement("div");
     tmp.style.cssText = "position:fixed;left:-9999px;top:-9999px;visibility:hidden;pointer-events:none;background:var(--color-bg);";
@@ -1870,30 +1860,11 @@ padding:8px 0;
         const expandBtn = document.createElement("span");
         expandBtn.textContent = cat.expanded ? "▼" : "▶";
         expandBtn.style.cssText = "cursor:pointer;font-size:11px;width:14px;";
-             expandBtn.onclick = () => {
-          cat.expanded = !cat.expanded;
-          expandBtn.textContent = cat.expanded ? "▼" : "▶";
-          if (catEl._cardList) catEl._cardList.style.display = cat.expanded ? "" : "none";
-          this._saveLocalNoRerender();
-        };
+        expandBtn.onclick = () => { cat.expanded = !cat.expanded; M.saveToStorage(); this.render(); };
                const catDisableCheck = document.createElement("input");
         catDisableCheck.type = "checkbox";
         catDisableCheck.checked = !cat.isDisabled;
-        catDisableCheck.onchange = () => {
-          cat.isDisabled = !catDisableCheck.checked;
-          groupToggleBtn.innerHTML = cat.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
-          groupToggleBtn.style.color = cat.isDisabled ? "#999" : "var(--color-main)";
-          if (catEl._cardList) catEl._cardList.style.opacity = cat.isDisabled ? "0.6" : "";
-          catEl.querySelectorAll(".inner-tab-card").forEach(cardDom => {
-            const cid = cardDom.dataset.cardId;
-            const cObj = cat.cards.find(x => String(x.id) === cid);
-            const isDis = !!(cObj && cObj.isDisabled) || cat.isDisabled;
-            cardDom.style.opacity = isDis ? "0.6" : "";
-            const txtDom = cardDom.querySelector(".inner-card-text");
-            if (txtDom) txtDom.style.textDecoration = isDis ? "line-through" : "";
-          });
-          this._saveLocalNoRerender();
-        };
+        catDisableCheck.onchange = () => { cat.isDisabled = !catDisableCheck.checked; M.saveToStorage(); this.render(); };
         const groupCheck = document.createElement("input");
         groupCheck.type = "checkbox";
         groupCheck.className = "inner-tab-group-ck";
@@ -1932,58 +1903,25 @@ padding:8px 0;
         const groupToggleBtn = document.createElement("button");
         groupToggleBtn.innerHTML = cat.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
         groupToggleBtn.style = "padding:2px 5px;display:flex;align-items:center;justify-content:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (cat.isDisabled ? "color:#999;" : "color:var(--color-main);");
-               groupToggleBtn.onclick = () => {
-          cat.isDisabled = !cat.isDisabled;
-          catDisableCheck.checked = !cat.isDisabled;
-          groupToggleBtn.innerHTML = cat.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
-          groupToggleBtn.style.color = cat.isDisabled ? "#999" : "var(--color-main)";
-          if (catEl._cardList) catEl._cardList.style.opacity = cat.isDisabled ? "0.6" : "";
-          catEl.querySelectorAll(".inner-tab-card").forEach(cardDom => {
-            const cid = cardDom.dataset.cardId;
-            const cObj = cat.cards.find(x => String(x.id) === cid);
-            const isDis = !!(cObj && cObj.isDisabled) || cat.isDisabled;
-            cardDom.style.opacity = isDis ? "0.6" : "";
-            const txtDom = cardDom.querySelector(".inner-card-text");
-            if (txtDom) txtDom.style.textDecoration = isDis ? "line-through" : "";
-          });
-          this._saveLocalNoRerender();
-        };
+        groupToggleBtn.onclick = () => { cat.isDisabled = !cat.isDisabled; M.saveToStorage(); this.render(); };
         const upBtn = document.createElement("button"); upBtn.textContent = "↑"; upBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
 upBtn.onclick = () => {
-  const idx = cats.indexOf(cat);
-  if (idx > 0) {
-    [cats[idx], cats[idx-1]] = [cats[idx-1], cats[idx]];
-    if (catEl.parentNode) catEl.parentNode.insertBefore(catEl, catEl.previousElementSibling);
-    this._saveLocalNoRerender();
-  }
+  const idx = cats.indexOf(cat); if(idx > 0) { [cats[idx], cats[idx-1]] = [cats[idx-1], cats[idx]]; M.saveToStorage(); this.render(); }
 };
 const downBtn = document.createElement("button"); downBtn.textContent = "↓"; downBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;color:var(--color-main);";
 downBtn.onclick = () => {
-  const idx = cats.indexOf(cat);
-  if (idx < cats.length - 1) {
-    [cats[idx], cats[idx+1]] = [cats[idx+1], cats[idx]];
-    if (catEl.parentNode && catEl.nextElementSibling) catEl.parentNode.insertBefore(catEl.nextElementSibling, catEl);
-    this._saveLocalNoRerender();
-  }
+  const idx = cats.indexOf(cat); if(idx < cats.length - 1) { [cats[idx], cats[idx+1]] = [cats[idx+1], cats[idx]]; M.saveToStorage(); this.render(); }
 };
 const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PENCIL; renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);font-size:11px;cursor:pointer;display:flex;align-items:center;color:var(--color-main);";
-              renameBtn.onclick = () => {
-          const n = prompt("输入新名称", cat.name);
-          if (n && n.trim()) {
-            cat.name = n.trim();
-            catName.textContent = `${cat.name} (${cat.cards.length})`;
-            this._saveLocalNoRerender();
-          }
-        };
+        renameBtn.onclick = () => { const n = prompt("输入新名称", cat.name); if(n && n.trim()) { cat.name = n.trim(); M.saveToStorage(); this.render(); } };
         const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; delBtn.style = "padding:2px 6px;border:1px solid #ff3b30;border-radius:4px;background:transparent;color:#ff3b30;font-size:11px;cursor:pointer;display:flex;align-items:center;";
-           delBtn.onclick = () => {
+      delBtn.onclick = () => {
   if(cats.length <= 1) return Toast.show("至少保留一个分类");
   if(cat.cards.length === 0){
     if(confirm(`确定删除空分类「${cat.name}」？`)) {
-      const idx = cats.findIndex(c => c.id === cat.id);
-      if (idx >= 0) cats.splice(idx, 1);
-      catEl.remove();
-      this._saveLocalNoRerender();
+      currentGroup.categories = cats.filter(c => c.id !== cat.id);
+      M.saveToStorage();
+      this.render();
     }
     return;
   }
@@ -1998,7 +1936,7 @@ const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PE
   `;
   const selTr = document.createElement("select");
   selTr.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid var(--color-border);border-radius:8px;background:var(--color-bg);color:var(--color-text);";
-  cats.forEach(otherCat=>{
+    cats.forEach(otherCat=>{
     if(otherCat.id !== cat.id){
       const opt = document.createElement("option");
       opt.value = otherCat.id;
@@ -2022,26 +1960,11 @@ const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PE
     const targetCat = cats.find(x=>x.id === targetId);
     if(!targetCat) return;
     targetCat.cards.push(...cat.cards);
-    const idx = cats.findIndex(c => c.id === cat.id);
-    if (idx >= 0) cats.splice(idx, 1);
-    // 就地移动卡片 DOM 到目标分组，避免整页重建造成媒体闪烁
-    const targetCatEl = Array.from(listWrap.children).find(el => {
-      const chk = el.querySelector(`input.inner-tab-group-ck[data-cat-id="${targetId}"]`);
-      return !!chk;
-    });
-    if (targetCatEl && targetCatEl._cardList) {
-      const targetCardList = targetCatEl._cardList;
-      Array.from(catEl.querySelectorAll(".inner-tab-card")).forEach(cDom => {
-        targetCardList.appendChild(cDom);
-      });
-      if (targetCatEl._catNameEl) {
-        targetCatEl._catNameEl.textContent = `${targetCat.name} (${targetCat.cards.length})`;
-      }
-    }
-    catEl.remove();
-    this._saveLocalNoRerender();
+    currentGroup.categories = cats.filter(item => item.id !== cat.id);
+    M.saveToStorage();
     Toast.show("分类已删除，字卡已转移");
     maskTr.remove();
+    this.render();
   };
   btnRowTr.appendChild(cancelTrBtn);
   btnRowTr.appendChild(confirmTrBtn);
@@ -2060,27 +1983,25 @@ const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PE
         catHead.appendChild(renameBtn);
         catHead.appendChild(delBtn);
         catEl.appendChild(catHead);
-               // 卡片列表（始终创建，用 display 控制显隐，展开/折叠不重建媒体 DOM）
-        const cardList = document.createElement("div");
-        cardList.className = "inner-cat-cardlist";
-        cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""};display:${cat.expanded ? "" : "none"};`;
-        catEl._cardList = cardList;
-        const showCards = kw ? baseCards.filter(c => {
-          const searchText = kw.toLowerCase();
-          const nameText = (c.displayName || c.title || "").toLowerCase();
-          const contentText = (c.content || "").toLowerCase();
-          return nameText.includes(searchText) || contentText.includes(searchText);
-        }) : baseCards;
-        if (kw && showCards.length === 0) {
-            return;
-        }
-        if (showCards.length === 0) {
-          cardList.innerHTML = `<div class="inner-empty-msg" style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
-        } else {
-          showCards.forEach(card => {
-                           const cardEl = document.createElement("div");
-              cardEl.className = "inner-tab-card";
-              cardEl.dataset.cardId = String(card.id);
+        // 卡片列表
+        if (cat.expanded) {
+          const cardList = document.createElement("div");
+          cardList.style.cssText = `padding:6px 10px;${cat.isDisabled ? "opacity:0.6;" : ""}`;
+          const showCards = kw ? baseCards.filter(c => {
+            const searchText = kw.toLowerCase();
+            const nameText = (c.displayName || c.title || "").toLowerCase();
+            const contentText = (c.content || "").toLowerCase();
+            return nameText.includes(searchText) || contentText.includes(searchText);
+          }) : baseCards;
+          
+          if (kw && showCards.length === 0) {
+              return;
+          }
+          if (showCards.length === 0) {
+            cardList.innerHTML = `<div style="text-align:center;padding:10px 0;color:var(--color-text-2);font-size:12px">该分类暂无匹配字卡</div>`;
+          } else {
+            showCards.forEach(card => {
+              const cardEl = document.createElement("div");
               cardEl.style.cssText = `padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}display:flex;align-items:center;gap:6px;`;
               
               const ck = document.createElement("input");
@@ -2103,84 +2024,77 @@ const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PE
               };
               const text = document.createElement("div");
               text.style.cssText = "flex:1;min-width:0;" + (card.isDisabled || cat.isDisabled ? "opacity:0.6;" : "");
-                            if(!card.mediaType || card.mediaType === "text" || card.mediaType === "emoji"){
+              if(!card.mediaType || card.mediaType === "text" || card.mediaType === "emoji"){
                   text.style.cssText += "font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--color-text-2);";
-                  text.className = "inner-card-text";
-                  text.textContent = card.content;
+text.textContent = card.content;
              }else if(card.mediaType === "sticker"){
               const name = card.displayName || card.title || "";
-                            text.innerHTML = `
+              text.innerHTML = `
               <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;" class="sticker-card-rename" data-card-id="${card.id}">
-                <img class="card-media-img" style="width:80px;height:80px;object-fit:contain;border-radius:6px;opacity:0;transition:opacity .12s;" alt="表情包">
-                <div class="inner-card-name" style="font-size:11px;color:var(--color-text-2);max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
+                <img class="card-media-img" style="width:80px;height:80px;object-fit:contain;border-radius:6px;" alt="表情包">
+                <div style="font-size:11px;color:var(--color-text-2);max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
               </div>
               `;
-              const stickerImg = text.querySelector(".card-media-img");
+              // mediaId 异步解析；老 dataURL 兼容
+                         const stickerImg = text.querySelector(".card-media-img");
               if (stickerImg) {
                 _resolveMediaUrl(card.content).then(url => {
                   if (url) {
                     stickerImg.onload = () => {
-                      stickerImg.style.opacity = "1";
                       const scroller = document.getElementById("innerTabListWrap");
                       const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
                       if (scroller && saved != null) scroller.scrollTop = saved;
                     };
-                    stickerImg.onerror = () => { stickerImg.style.opacity = "0"; };
                     stickerImg.src = url;
                   }
                 });
               }
            }else if(card.mediaType === "image"){
               const name = card.displayName || card.title || "";
-                           text.innerHTML = `
+              text.innerHTML = `
               <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;" class="image-card-rename" data-card-id="${card.id}">
-              <img class="card-media-img" style="max-width:100%;max-height:220px;min-height:120px;object-fit:contain;border-radius:6px;opacity:0;transition:opacity .12s;" alt="图片">
-                <div class="inner-card-name" style="font-size:11px;color:var(--color-text-2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
+              <img class="card-media-img" style="max-width:100%;max-height:220px;min-height:120px;object-fit:contain;border-radius:6px;" alt="图片">
+                <div style="font-size:11px;color:var(--color-text-2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
               </div>
               `;
-              const imageImg = text.querySelector(".card-media-img");
+                           const imageImg = text.querySelector(".card-media-img");
               if (imageImg) {
                 _resolveMediaUrl(card.content).then(url => {
                   if (url) {
                     imageImg.onload = () => {
-                      imageImg.style.opacity = "1";
                       const scroller = document.getElementById("innerTabListWrap");
                       const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
                       if (scroller && saved != null) scroller.scrollTop = saved;
                     };
-                    imageImg.onerror = () => { imageImg.style.opacity = "0"; };
                     imageImg.src = url;
                   }
                 });
               }
               }else if(card.mediaType === "voice"){
               const name = card.displayName || card.title || "";
-                           text.innerHTML = `
+              text.innerHTML = `
               <div style="display:flex;align-items:center;gap:10px;width:100%;" class="voice-card-rename" data-card-id="${card.id}">
                 <div class="voice-play-icon" style="width:36px;height:36px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
                 </div>
-                <div class="inner-card-name" style="flex:1;min-width:0;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</div>
-                <audio controls preload="metadata" style="width:130px;height:32px;flex-shrink:0;opacity:0;transition:opacity .12s;" class="voice-audio-tag">
+                <div style="flex:1;min-width:0;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</div>
+                <audio controls preload="metadata" style="width:130px;height:32px;flex-shrink:0;" class="voice-audio-tag">
               </div>
               `;
-                         const audioDomInText = text.querySelector(".voice-audio-tag");
-              if (audioDomInText) {
+                          const audioDom = text.querySelector(".voice-audio-tag");
+              if (audioDom) {
                 _resolveMediaUrl(card.content).then(url => {
                   if (url) {
-                    const showAudio = () => {
-                      audioDomInText.style.opacity = "1";
+                    audioDom.onloadedmetadata = () => {
                       const scroller = document.getElementById("innerTabListWrap");
                       const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
                       if (scroller && saved != null) scroller.scrollTop = saved;
                     };
-                    audioDomInText.onloadedmetadata = showAudio;
-                    audioDomInText.oncanplay = showAudio;
-                    audioDomInText.onerror = () => { audioDomInText.style.opacity = "1"; };
-                    audioDomInText.src = url;
+                    audioDom.src = url;
                   }
                 });
               }
+            }
               // 操作按钮组
               const ops = document.createElement("div");
               ops.style.cssText = "display:flex;gap:4px;";
@@ -2188,58 +2102,23 @@ const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PE
               sendBtn.onclick = () => { if (M.sendCardToChat(card)) Toast.show("已发送到聊天"); };
               const toggleDisableBtn = document.createElement("button"); toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
               toggleDisableBtn.style.cssText = "padding:4px 6px;display:flex;align-items:center;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);cursor:pointer;" + (card.isDisabled ? "color:#999;" : "color:var(--color-main);");
-                            toggleDisableBtn.onclick = () => {
-                card.isDisabled = !card.isDisabled;
-                toggleDisableBtn.innerHTML = card.isDisabled ? SVG_EYE_CLOSED : SVG_EYE_OPEN;
-                toggleDisableBtn.style.color = card.isDisabled ? "#999" : "var(--color-main)";
-                const isDis = card.isDisabled || cat.isDisabled;
-                cardEl.style.opacity = isDis ? "0.6" : "";
-                cardEl.style.background = card.isDisabled ? "var(--color-bg)" : "";
-                const txtDom = cardEl.querySelector(".inner-card-text");
-                if (txtDom) txtDom.style.textDecoration = isDis ? "line-through" : "";
-                this._saveLocalNoRerender();
-              };
+              toggleDisableBtn.onclick = () => { card.isDisabled = !card.isDisabled; M.saveToStorage(); this.render(); };
               const delBtnCard = document.createElement("button"); delBtnCard.innerHTML = SVG_TRASH; delBtnCard.style.cssText = "padding:4px 6px;border:none;border-radius:4px;background:#ff3b30;color:#fff;cursor:pointer;display:flex;align-items:center;";
-                            delBtnCard.onclick = async () => {
-                if (!confirm("确定删除这张字卡？")) return;
+              delBtnCard.onclick = async () => { if(confirm("确定删除这张字卡？")) {
+                // 同步清理独立媒体库中的图片/语音 Blob（仅 mediaId）
                 if (_isMediaId(card.content)) await removeMedia(card.content);
-                const delIdx = cat.cards.findIndex(c => c.id === card.id);
-                if (delIdx >= 0) cat.cards.splice(delIdx, 1);
-                const showIdx = showCardsAll.findIndex(c => c.id === card.id);
-                if (showIdx >= 0) showCardsAll.splice(showIdx, 1);
-                this._innerSelectedCards.delete(card.id);
-                cardEl.remove();
-                catName.textContent = `${cat.name} (${cat.cards.length})`;
-                const curShow = kw ? baseCards.filter(c => {
-                  const searchText = kw.toLowerCase();
-                  const nameText = (c.displayName || c.title || "").toLowerCase();
-                  const contentText = (c.content || "").toLowerCase();
-                  return nameText.includes(searchText) || contentText.includes(searchText);
-                }) : baseCards;
-                const allSel = curShow.length > 0 && curShow.every(c => this._innerSelectedCards.has(c.id));
-                const someSel = curShow.some(c => this._innerSelectedCards.has(c.id));
-                groupCheck.checked = allSel;
-                groupCheck.indeterminate = !allSel && someSel;
-                if (allCheckInput) {
-                  const allSelAll = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
-                  const someSelAll = showCardsAll.some(c => this._innerSelectedCards.has(c.id));
-                  allCheckInput.checked = allSelAll;
-                  allCheckInput.indeterminate = !allSelAll && someSelAll;
-                }
-                this._saveLocalNoRerender();
-              };
+                cat.cards = cat.cards.filter(c => c.id !== card.id); this._innerSelectedCards.delete(card.id); M.saveToStorage(); this.render(); } };
               ops.appendChild(sendBtn);
               if(!["voice","sticker","image"].includes(tabId)){
                   const editBtn = document.createElement("button");
 editBtn.innerHTML = SVG_PENCIL;
 editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);border-radius:4px;background:var(--color-bg);color:var(--color-main);cursor:pointer;display:flex;align-items:center;";
-                                   editBtn.onclick = () => {
+                  editBtn.onclick = () => {
                       const nt = prompt("编辑字卡内容：", card.content);
                       if(nt && nt.trim()) {
                           card.content = nt.trim();
-                          const txtDom = cardEl.querySelector(".inner-card-text");
-                          if (txtDom) txtDom.textContent = card.content;
-                          this._saveLocalNoRerender();
+                          M.saveToStorage();
+                          this.render();
                       }
                   };
                   ops.appendChild(editBtn);
@@ -2251,23 +2130,23 @@ editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);bo
               const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
               const voiceRenameDom = cardEl.querySelector('.voice-card-rename');
               const imageRenameDom = cardEl.querySelector('.image-card-rename');
-                           const audioDomInCard = cardEl.querySelector('.voice-audio-tag');
+              const audioDom = cardEl.querySelector('.voice-audio-tag');
               const playIconDom = cardEl.querySelector('.voice-play-icon');
-              if (audioDomInCard) {
-                  audioDomInCard.onclick = (e) => e.stopPropagation();
-                  audioDomInCard.onerror = () => Toast.show("音频加载失败，请检查格式");
+              if (audioDom) {
+                  audioDom.onclick = (e) => e.stopPropagation();
+                  audioDom.onerror = () => Toast.show("音频加载失败，请检查格式");
               }
               if (playIconDom) {
                   playIconDom.onclick = (e) => {
                       e.stopPropagation();
-                      if (audioDomInCard) {
-                          if (audioDomInCard.paused) {
-                              audioDomInCard.play().catch(err => {
+                      if (audioDom) {
+                          if (audioDom.paused) {
+                              audioDom.play().catch(err => {
                                   console.error(err);
                                   Toast.show("播放失败，请检查浏览器是否限制了音频播放");
                               });
                           } else {
-                              audioDomInCard.pause();
+                              audioDom.pause();
                           }
                       }
                   };
@@ -2289,13 +2168,12 @@ editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);bo
                 document.body.appendChild(mask);
                 mask.onclick = e=>{ if(e.target === mask) mask.remove(); };
                 modal.querySelector('#rename-cancel').onclick = ()=>mask.remove();
-                               modal.querySelector('#rename-ok').onclick = ()=>{
+                modal.querySelector('#rename-ok').onclick = ()=>{
                   const newName = modal.querySelector('#rename-input').value.trim();
                   card.displayName = newName;
-                  const nameDom = cardEl.querySelector(".inner-card-name");
-                  if (nameDom) nameDom.textContent = newName;
+                  M.saveToStorage();
                   mask.remove();
-                  this._saveLocalNoRerender();
+                  this.render();
                   Toast.show("名称已保存");
                 };
               };
@@ -2304,8 +2182,9 @@ editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);bo
               if(imageRenameDom) imageRenameDom.onclick = openRenameModal;
               cardList.appendChild(cardEl);
             });
-        catEl.appendChild(cardList);
-        catEl._catNameEl = catName;
+          }
+          catEl.appendChild(cardList);
+        }
         listWrap.appendChild(catEl);
       });
     }
@@ -2643,12 +2522,8 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     this._migrateContactData();
     this.render();
     EventBus.on("themeChange", () => this.render());
-    EventBus.on("my-audit-data-updated", () => {
-      if (this._suppressEventRenderUntil && Date.now() < this._suppressEventRenderUntil) return;
-      if (this._lastRenderInvokeAt && (Date.now() - this._lastRenderInvokeAt) < 50) return;
-      this._lastRenderInvokeAt = Date.now();
-      this.render();
-    });
+    EventBus.on("my-audit-data-updated", () => this.render());
+
     // 1. 尝试监听全局常见的联系人切换事件，确保切换时页面自动刷新
     const contactEvents = ["contactChange", "contact-change", "activeSessionChange", "active-session-change", "sessionChange", "session-change", "switchContact", "switch-contact"];
     contactEvents.forEach(evt => {
@@ -2701,12 +2576,9 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     setTimeout(restore, 60);
     setTimeout(restore, 180);
   },
-       render() {
+    render() {
     if (!this.rootEl || !this.rootEl.isConnected || !window.AuditCardModule) return;
-    const _nowInvoke = Date.now();
-    if (this._lastRenderInvokeAt && (_nowInvoke - this._lastRenderInvokeAt) < 50) return;
-    this._lastRenderInvokeAt = _nowInvoke;
-    const renderTs = Date.now();
+    const _invokeNow = Date.now();
     if (this._lastRenderInvokeAt && (_invokeNow - this._lastRenderInvokeAt) < 50) {
       return;
     }
