@@ -2304,8 +2304,7 @@ editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);bo
               if(imageRenameDom) imageRenameDom.onclick = openRenameModal;
               cardList.appendChild(cardEl);
             });
-          }
-               catEl.appendChild(cardList);
+        catEl.appendChild(cardList);
         catEl._catNameEl = catName;
         listWrap.appendChild(catEl);
       });
