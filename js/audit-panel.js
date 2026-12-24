@@ -332,9 +332,13 @@ const AuditPanelModule = {
       if (e.target === mask) this.close();
     };
   },
-          _saveScroll(key){
-    let scroller = document.getElementById("scrollerHide");
-    if(!scroller) scroller = document.getElementById("settingScroller");
+              _saveScroll(key){
+    let scroller = null;
+    if (this.panelEl) {
+      scroller = this.panelEl.querySelector("#scrollerHide") || this.panelEl.querySelector("#settingScroller");
+    } else {
+      scroller = document.getElementById("scrollerHide") || document.getElementById("settingScroller");
+    }
     if(scroller) {
       const oldPos = this._lastScrollPos[key] || 0;
       const now = Date.now();
@@ -344,13 +348,17 @@ const AuditPanelModule = {
       }
     }
   },
-       _restoreScroll(key){
+          _restoreScroll(key){
     const targetPos = this._lastScrollPos[key] || 0;
     // 恢复期间加锁，防止刚恢复前又被 _saveScroll 记成 0
     this._scrollLockUntil = Date.now() + 1200;
     const restoreNow = () => {
-      let scroller = document.getElementById("scrollerHide");
-      if(!scroller) scroller = document.getElementById("settingScroller");
+      let scroller = null;
+      if (this.panelEl) {
+        scroller = this.panelEl.querySelector("#scrollerHide") || this.panelEl.querySelector("#settingScroller");
+      } else {
+        scroller = document.getElementById("scrollerHide") || document.getElementById("settingScroller");
+      }
       if(scroller && targetPos >= 0) scroller.scrollTop = targetPos;
     };
     requestAnimationFrame(() => {
@@ -418,8 +426,8 @@ const AuditPanelModule = {
       box-sizing:border-box;
     `;
 
-     // 清空DOM前先保存当前滚动位置（解决编辑/勾选/切换后跳回顶部）
-    const oldScroller = document.getElementById("scrollerHide") || document.getElementById("settingScroller");
+        // 清空DOM前先保存当前滚动位置（只在审核弹窗 box 内部查找，避免拿到主页面 card-editor 的同名 #scrollerHide）
+    const oldScroller = box.querySelector("#scrollerHide") || box.querySelector("#settingScroller");
     const prevTab = box.dataset.currentTab || this.activeTab;
     if (oldScroller && box.dataset.currentTab) {
       const oldPos = this._lastScrollPos[prevTab] || 0;
@@ -480,7 +488,7 @@ checkInput.onchange = () => {
   } else {
     allIds.forEach(id => this.selectedIds.delete(id));
   }
-  const scroller = document.getElementById("scrollerHide");
+  const scroller = body.querySelector("#scrollerHide");
   if (scroller) {
     scroller.querySelectorAll(".pending-item-check").forEach(cb => {
       cb.checked = checkInput.checked;
