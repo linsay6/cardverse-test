@@ -39,6 +39,7 @@ const AuditPanelModule = {
    _isComposing: false,
   _lastScrollPos: {},
   _lastRenderAt: 0,
+  _scrollLockUntil: 0,
     init() {
      EventBus.on("open-panel", (payload) => {
       if (payload && payload.panel === "audit") this.open();
@@ -48,12 +49,10 @@ const AuditPanelModule = {
       this.updateFloatBallStyle();
     });
            const self = this;
-             EventBus.on("my-audit-data-updated", () => {
-      // 弹窗面板存在则刷新弹窗页面；设置页保存时跳过整页重绘，防止跳顶和输入框失焦
-      if (window.AuditPanelModule.panelEl && window.AuditPanelModule.activeTab !== "settings") {
-        window.AuditPanelModule.render(window.AuditPanelModule.panelEl.firstElementChild);
-      }
-      // ✅ 直接调用自身的更新角标方法，确保同步更新
+       EventBus.on("my-audit-data-updated", () => {
+      // 只更新角标，不自动整页重绘。
+      // 字卡库、待审核的各个操作函数会自己刷新当前列表；
+      // 如果这里再 render 一次，会连续重建 DOM，导致滚动位置被冲成 0，出现有时跳顶有时不跳。
       this.updateBadge();
     });
     this.initFloatBall();
@@ -333,19 +332,22 @@ const AuditPanelModule = {
       if (e.target === mask) this.close();
     };
   },
-     _saveScroll(key){
+          _saveScroll(key){
     let scroller = document.getElementById("scrollerHide");
     if(!scroller) scroller = document.getElementById("settingScroller");
     if(scroller) {
       const oldPos = this._lastScrollPos[key] || 0;
-      // 刚重建完的瞬间 scrollTop 会是 0，避免把原来的滚动位置覆盖成 0
-      if (!(scroller.scrollTop === 0 && Date.now() - (this._lastRenderAt || 0) < 500 && oldPos > 0)) {
+      const now = Date.now();
+      // 重建后的短暂时间内，新容器 scrollTop 可能是 0，不能用 0 覆盖旧位置
+      if (!(scroller.scrollTop === 0 && now < this._scrollLockUntil && oldPos > 0)) {
         this._lastScrollPos[key] = scroller.scrollTop;
       }
     }
   },
-    _restoreScroll(key){
+       _restoreScroll(key){
     const targetPos = this._lastScrollPos[key] || 0;
+    // 恢复期间加锁，防止刚恢复前又被 _saveScroll 记成 0
+    this._scrollLockUntil = Date.now() + 1200;
     const restoreNow = () => {
       let scroller = document.getElementById("scrollerHide");
       if(!scroller) scroller = document.getElementById("settingScroller");
@@ -356,6 +358,8 @@ const AuditPanelModule = {
       setTimeout(restoreNow, 30);
       setTimeout(restoreNow, 80);
       setTimeout(restoreNow, 200);
+      setTimeout(restoreNow, 350);
+      setTimeout(restoreNow, 600);
     });
   },
   // ========== 主渲染 ==========
@@ -414,12 +418,13 @@ const AuditPanelModule = {
       box-sizing:border-box;
     `;
 
-                // 清空DOM前先保存当前滚动位置（解决编辑/勾选/切换后跳回顶部）
+     // 清空DOM前先保存当前滚动位置（解决编辑/勾选/切换后跳回顶部）
     const oldScroller = document.getElementById("scrollerHide") || document.getElementById("settingScroller");
     const prevTab = box.dataset.currentTab || this.activeTab;
     if (oldScroller && box.dataset.currentTab) {
       const oldPos = this._lastScrollPos[prevTab] || 0;
-      if (!(oldScroller.scrollTop === 0 && Date.now() - (this._lastRenderAt || 0) < 500 && oldPos > 0)) {
+      const now = Date.now();
+      if (!(oldScroller.scrollTop === 0 && now < this._scrollLockUntil && oldPos > 0)) {
         this._lastScrollPos[prevTab] = oldScroller.scrollTop;
       }
     }
@@ -436,10 +441,11 @@ const AuditPanelModule = {
   },
 
   // ========== Tab1 待审核 ==========
-            renderPending(body) {
+    renderPending(body) {
     if (!body || !body.isConnected) return;
     this._saveScroll("pending");
     this._lastRenderAt = Date.now();
+    body.innerHTML = "";
     const M = AuditCardModule;
     const list = M.pendingApply || [];
     const cats = M.getAuditCategories();
@@ -675,8 +681,10 @@ checkInput.onchange = () => {
     if (item.__uiUniqueId) {
       this.selectedIds.delete(item.__uiUniqueId);
     }
-    Toast.show(result === "agree" ? "已同意" : "已驳回");
-    this.render(this.panelEl.firstElementChild);
+      Toast.show(result === "agree" ? "已同意" : "已驳回");
+    const box = this.panelEl && this.panelEl.firstElementChild;
+    const body = box && box.children[1];
+    if (body) this.renderPending(body);
   },
     batchApprove(result) {
     const list = AuditCardModule.pendingApply || [];
@@ -698,8 +706,10 @@ checkInput.onchange = () => {
       AuditCardModule.approveApply(item.applyId, result, "");
     });
     this.selectedIds.clear();
-    Toast.show(`已批量${result === "agree" ? "同意" : "驳回"} ${targets.length} 条`);
-    this.render(this.panelEl.firstElementChild);
+      Toast.show(`已批量${result === "agree" ? "同意" : "驳回"} ${targets.length} 条`);
+    const box = this.panelEl && this.panelEl.firstElementChild;
+    const body = box && box.children[1];
+    if (body) this.renderPending(body);
   },
 
   applyCardChange(item) {
