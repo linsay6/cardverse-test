@@ -1585,7 +1585,7 @@ padding:8px 0;
     wrap.appendChild(opRow1);
     // 操作行2 批量工具栏
         const batchBar = document.createElement("div");
-    batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:10px;position:sticky;top:42px;z-index:19;background:${solidBg};`;
+        batchBar.style.cssText = `display:flex;gap:6px;padding:10px 0;flex-wrap:wrap;align-items:center;font-size:12px;border-bottom:1px solid var(--color-border);margin-bottom:0;position:sticky;top:42px;z-index:19;background:${solidBg};`;
     const allCheck = document.createElement("label");
     allCheck.style.cssText = "display:flex;align-items:center;gap:4px;cursor:pointer;";
     const allCheckInput = document.createElement("input"); allCheckInput.type = "checkbox";
@@ -1604,13 +1604,39 @@ padding:8px 0;
         });
         showCardsAll.push(...cCards);
     });
-    allCheckInput.checked = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
-        allCheckInput.onchange = () => {
-        if (allCheckInput.checked) showCardsAll.forEach(c => this._innerSelectedCards.add(c.id));
-        else this._innerSelectedCards.clear();
-        // 只改勾选状态，不整页重渲染
+       allCheckInput.checked = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
+    allCheckInput.onchange = () => {
+        if (allCheckInput.checked) {
+            showCardsAll.forEach(c => this._innerSelectedCards.add(c.id));
+        } else {
+            showCardsAll.forEach(c => this._innerSelectedCards.delete(c.id));
+        }
+        if (listWrap) {
+            // 同步下面每张卡片的勾选框（用 String 比较，兼容旧数字ID）
+            listWrap.querySelectorAll(".inner-tab-card-ck").forEach(dom => {
+                const cardObj = showCardsAll.find(c => String(c.id) === dom.dataset.cardId);
+                dom.checked = cardObj ? this._innerSelectedCards.has(cardObj.id) : false;
+            });
+            // 同步每个分组头的勾选框
+            listWrap.querySelectorAll(".inner-tab-group-ck").forEach(gdom => {
+                const catObj = cats.find(x => String(x.id) === gdom.dataset.catId);
+                if (catObj) {
+                    let baseC = catObj.cards || [];
+                    if (contactId) baseC = baseC.filter(card => card.contactId === contactId);
+                    const showC = kw ? baseC.filter(c => {
+                        const st = kw.toLowerCase();
+                        const nt = (c.displayName || c.title || "").toLowerCase();
+                        const ct = (c.content || "").toLowerCase();
+                        return nt.includes(st) || ct.includes(st);
+                    }) : baseC;
+                    const allSel = showC.length > 0 && showC.every(c => this._innerSelectedCards.has(c.id));
+                    const someSel = showC.some(c => this._innerSelectedCards.has(c.id));
+                    gdom.checked = allSel;
+                    gdom.indeterminate = !allSel && someSel;
+                }
+            });
+        }
     };
-
     allCheck.appendChild(allCheckInput); allCheck.appendChild(document.createTextNode("全选"));
         const dedupBtn = document.createElement("button");
     dedupBtn.textContent = "一键去重";
@@ -1811,7 +1837,7 @@ padding:8px 0;
     wrap.appendChild(batchBar);
     // 分类与字卡列表
     const listWrap = document.createElement("div");
-    listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:10px 0;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;`;
+        listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;`;
     const hideScrollStyle = document.createElement('style');
     hideScrollStyle.textContent = `
 #innerTabListWrap::-webkit-scrollbar{display:none;width:0;height:0;}
@@ -1829,18 +1855,20 @@ padding:8px 0;
         catEl.style.cssText = `border:1px solid var(--color-border);border-radius:12px;margin-bottom:10px;`;
         
         const catHead = document.createElement("div");
-        catHead.style.cssText = `padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:${solidBg};font-size:13px;font-weight:bold;color:var(--color-text);position:sticky;top:0;z-index:18;border-bottom:1px solid var(--color-border);`;
+                catHead.style.cssText = `padding:8px 10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:${solidBg};font-size:13px;font-weight:bold;color:var(--color-text);position:sticky;top:0;z-index:18;border-radius:12px 12px 0 0;border-bottom:1px solid var(--color-border);`;
         
         const expandBtn = document.createElement("span");
         expandBtn.textContent = cat.expanded ? "▼" : "▶";
         expandBtn.style.cssText = "cursor:pointer;font-size:11px;width:14px;";
         expandBtn.onclick = () => { cat.expanded = !cat.expanded; M.saveToStorage(); this.render(); };
-        const catDisableCheck = document.createElement("input");
+               const catDisableCheck = document.createElement("input");
         catDisableCheck.type = "checkbox";
         catDisableCheck.checked = !cat.isDisabled;
         catDisableCheck.onchange = () => { cat.isDisabled = !catDisableCheck.checked; M.saveToStorage(); this.render(); };
         const groupCheck = document.createElement("input");
         groupCheck.type = "checkbox";
+        groupCheck.className = "inner-tab-group-ck";
+        groupCheck.dataset.catId = String(cat.id);
         let baseCards = cat.cards;
         if (contactId) baseCards = baseCards.filter(card => card.contactId === contactId);
         const showCardsGroup = kw ? baseCards.filter(c => {
@@ -1853,12 +1881,22 @@ padding:8px 0;
         const someSelectedInGroup = showCardsGroup.some(c => this._innerSelectedCards.has(c.id));
         groupCheck.checked = allSelectedInGroup;
         groupCheck.indeterminate = !allSelectedInGroup && someSelectedInGroup;
-               groupCheck.onchange = () => {
+                      groupCheck.onchange = () => {
           if(groupCheck.checked) showCardsGroup.forEach(c => this._innerSelectedCards.add(c.id));
           else showCardsGroup.forEach(c => this._innerSelectedCards.delete(c.id));
-          // 只改勾选状态，不整页重渲染
+          // 同步本组内每张卡片勾选框
+          catEl.querySelectorAll(".inner-tab-card-ck").forEach(dom => {
+            const cardObj = showCardsGroup.find(c => String(c.id) === dom.dataset.cardId);
+            dom.checked = cardObj ? this._innerSelectedCards.has(cardObj.id) : false;
+          });
+          // 同步顶部全选状态
+          if (allCheckInput) {
+            const allSelAll = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
+            const someSelAll = showCardsAll.some(c => this._innerSelectedCards.has(c.id));
+            allCheckInput.checked = allSelAll;
+            allCheckInput.indeterminate = !allSelAll && someSelAll;
+          }
         };
-
         const catName = document.createElement("span");
         catName.textContent = `${cat.name} (${cat.cards.length})`;
         catName.style.flex = "1";
@@ -1966,7 +2004,10 @@ const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PE
               const cardEl = document.createElement("div");
               cardEl.style.cssText = `padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}display:flex;align-items:center;gap:6px;`;
               
-              const ck = document.createElement("input"); ck.type = "checkbox";
+              const ck = document.createElement("input");
+              ck.type = "checkbox";
+              ck.className = "inner-tab-card-ck";
+              ck.dataset.cardId = String(card.id);
               ck.checked = this._innerSelectedCards.has(card.id);
               ck.onchange = () => {
                 if(ck.checked) this._innerSelectedCards.add(card.id);
@@ -1974,6 +2015,12 @@ const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PE
                 const allSel = showCards.every(c => this._innerSelectedCards.has(c.id));
                 const someSel = showCards.some(c => this._innerSelectedCards.has(c.id));
                 groupCheck.checked = allSel; groupCheck.indeterminate = !allSel && someSel;
+                if (allCheckInput) {
+                  const allSelAll = showCardsAll.length > 0 && showCardsAll.every(c => this._innerSelectedCards.has(c.id));
+                  const someSelAll = showCardsAll.some(c => this._innerSelectedCards.has(c.id));
+                  allCheckInput.checked = allSelAll;
+                  allCheckInput.indeterminate = !allSelAll && someSelAll;
+                }
               };
               const text = document.createElement("div");
               text.style.cssText = "flex:1;min-width:0;" + (card.isDisabled || cat.isDisabled ? "opacity:0.6;" : "");
@@ -2700,9 +2747,29 @@ const allCards = M.getAllAuditCards();
 const filteredCards = kw ? allCards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase())) : allCards;
 allCheckInput.checked = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
 allCheckInput.onchange = () => {
-  if (allCheckInput.checked) filteredCards.forEach(c => this._selectedCards.add(c.id));
-  else this._selectedCards.clear();
-  // 只改勾选状态，不整页重渲染
+  if (allCheckInput.checked) {
+    filteredCards.forEach(c => this._selectedCards.add(c.id));
+  } else {
+    filteredCards.forEach(c => this._selectedCards.delete(c.id));
+  }
+  if (listWrap) {
+    // 同步下面每张卡片勾选框
+    listWrap.querySelectorAll(".audit-card-ck").forEach(dom => {
+      const cardObj = filteredCards.find(c => String(c.id) === dom.dataset.cardId);
+      dom.checked = cardObj ? this._selectedCards.has(cardObj.id) : false;
+    });
+    // 同步每个分组头勾选框
+    listWrap.querySelectorAll(".audit-group-ck").forEach(gdom => {
+      const catObj = categories.find(x => String(x.id) === gdom.dataset.catId);
+      if (catObj) {
+        const showC = kw ? catObj.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase())) : catObj.cards;
+        const allSel = showC.length > 0 && showC.every(c => this._selectedCards.has(c.id));
+        const someSel = showC.some(c => this._selectedCards.has(c.id));
+        gdom.checked = allSel;
+        gdom.indeterminate = !allSel && someSel;
+      }
+    });
+  }
 };
 
 allCheck.appendChild(allCheckInput);
@@ -2844,23 +2911,34 @@ batchBar.appendChild(manageGroupBtn);
             M.toggleCategoryDisable(cat.id, !catDisableCheck.checked);
             this.render();
           };
-          const groupCheck = document.createElement("input");
+                    const groupCheck = document.createElement("input");
           groupCheck.type = "checkbox";
-          groupCheck.dataset.catId = cat.id;
+          groupCheck.className = "audit-group-ck";
+          groupCheck.dataset.catId = String(cat.id);
           const showCardsGroup = kw ? cat.cards.filter(c => c.content.toLowerCase().includes(kw.toLowerCase())) : cat.cards;
           const allSelectedInGroup = showCardsGroup.length>0 && showCardsGroup.every(c=>this._selectedCards.has(c.id));
           const someSelectedInGroup = showCardsGroup.some(c=>this._selectedCards.has(c.id));
           groupCheck.checked = allSelectedInGroup;
           groupCheck.indeterminate = !allSelectedInGroup && someSelectedInGroup;
-                    groupCheck.onchange = ()=>{
+                  groupCheck.onchange = ()=>{
             if(groupCheck.checked){
               showCardsGroup.forEach(c=>this._selectedCards.add(c.id));
             }else{
               showCardsGroup.forEach(c=>this._selectedCards.delete(c.id));
             }
-            // 只改勾选状态，不整页重渲染
+            // 同步本组内每张卡片勾选框
+            catEl.querySelectorAll(".audit-card-ck").forEach(dom => {
+              const cardObj = showCardsGroup.find(c => String(c.id) === dom.dataset.cardId);
+              dom.checked = cardObj ? this._selectedCards.has(cardObj.id) : false;
+            });
+            // 同步顶部全选状态
+            if (allCheckInput) {
+              const allSelAll = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
+              const someSelAll = filteredCards.some(c => this._selectedCards.has(c.id));
+              allCheckInput.checked = allSelAll;
+              allCheckInput.indeterminate = !allSelAll && someSelAll;
+            }
           };
-
           const catName = document.createElement("span");
           catName.textContent = `${cat.name} (${cat.cards.length})`;
           catName.style.flex = "1";
@@ -2925,8 +3003,10 @@ renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-r
               showCards.forEach(card => {
                 const cardEl = document.createElement("div");
                 cardEl.style.cssText = `padding:8px;border:1px solid var(--color-border);border-radius:8px;margin-bottom:6px;${card.isDisabled ? "opacity:0.6;background:var(--color-bg);" : ""}display:flex;align-items:flex-start;gap:6px;`;
-                const ck = document.createElement("input");
+                               const ck = document.createElement("input");
                 ck.type = "checkbox";
+                ck.className = "audit-card-ck";
+                ck.dataset.cardId = String(card.id);
                 ck.style.cssText = "margin-top:2px";
                 ck.checked = this._selectedCards.has(card.id);
                 ck.onchange = ()=>{
@@ -2939,6 +3019,12 @@ renameBtn.style = "padding:2px 6px;border:1px solid var(--color-border);border-r
                     const someSel = curShow.some(c=>this._selectedCards.has(c.id));
                     gCheckDom.checked = allSel;
                     gCheckDom.indeterminate = !allSel && someSel;
+                  }
+                  if (allCheckInput) {
+                    const allSelAll = filteredCards.length > 0 && filteredCards.every(c => this._selectedCards.has(c.id));
+                    const someSelAll = filteredCards.some(c => this._selectedCards.has(c.id));
+                    allCheckInput.checked = allSelAll;
+                    allCheckInput.indeterminate = !allSelAll && someSelAll;
                   }
                 };
                 const textwrap = document.createElement("div");
