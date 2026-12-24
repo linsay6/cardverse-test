@@ -1837,7 +1837,7 @@ padding:8px 0;
     wrap.appendChild(batchBar);
     // 分类与字卡列表
     const listWrap = document.createElement("div");
-        listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;`;
+     listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;overflow-anchor:none;`;
     const hideScrollStyle = document.createElement('style');
     hideScrollStyle.textContent = `
 #innerTabListWrap::-webkit-scrollbar{display:none;width:0;height:0;}
@@ -2036,21 +2036,39 @@ text.textContent = card.content;
               </div>
               `;
               // mediaId 异步解析；老 dataURL 兼容
-              const stickerImg = text.querySelector(".card-media-img");
+                         const stickerImg = text.querySelector(".card-media-img");
               if (stickerImg) {
-                _resolveMediaUrl(card.content).then(url => { if (url) stickerImg.src = url; });
+                _resolveMediaUrl(card.content).then(url => {
+                  if (url) {
+                    stickerImg.onload = () => {
+                      const scroller = document.getElementById("innerTabListWrap");
+                      const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
+                      if (scroller && saved != null) scroller.scrollTop = saved;
+                    };
+                    stickerImg.src = url;
+                  }
+                });
               }
            }else if(card.mediaType === "image"){
               const name = card.displayName || card.title || "";
               text.innerHTML = `
               <div style="position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer;" class="image-card-rename" data-card-id="${card.id}">
-                <img class="card-media-img" style="max-width:100%;max-height:220px;object-fit:contain;border-radius:6px;" alt="图片">
+              <img class="card-media-img" style="max-width:100%;max-height:220px;min-height:120px;object-fit:contain;border-radius:6px;" alt="图片">
                 <div style="font-size:11px;color:var(--color-text-2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
               </div>
               `;
-              const imageImg = text.querySelector(".card-media-img");
+                           const imageImg = text.querySelector(".card-media-img");
               if (imageImg) {
-                _resolveMediaUrl(card.content).then(url => { if (url) imageImg.src = url; });
+                _resolveMediaUrl(card.content).then(url => {
+                  if (url) {
+                    imageImg.onload = () => {
+                      const scroller = document.getElementById("innerTabListWrap");
+                      const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
+                      if (scroller && saved != null) scroller.scrollTop = saved;
+                    };
+                    imageImg.src = url;
+                  }
+                });
               }
               }else if(card.mediaType === "voice"){
               const name = card.displayName || card.title || "";
@@ -2063,9 +2081,18 @@ text.textContent = card.content;
                 <audio controls preload="metadata" style="width:130px;height:32px;flex-shrink:0;" class="voice-audio-tag">
               </div>
               `;
-              const audioDom = text.querySelector(".voice-audio-tag");
+                          const audioDom = text.querySelector(".voice-audio-tag");
               if (audioDom) {
-                _resolveMediaUrl(card.content).then(url => { if (url) audioDom.src = url; });
+                _resolveMediaUrl(card.content).then(url => {
+                  if (url) {
+                    audioDom.onloadedmetadata = () => {
+                      const scroller = document.getElementById("innerTabListWrap");
+                      const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
+                      if (scroller && saved != null) scroller.scrollTop = saved;
+                    };
+                    audioDom.src = url;
+                  }
+                });
               }
             }
               // 操作按钮组
@@ -2521,30 +2548,41 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       }
     }, 1200);
   },
-   _captureScrollState() {
+    _captureScrollState() {
     const state = { rootTop: this.rootEl ? this.rootEl.scrollTop : 0, innerTops: [] };
     if (this.rootEl) {
       this.rootEl.querySelectorAll(".panel-scroll, #innerTabListWrap, #scrollerHide").forEach(el => {
         state.innerTops.push(el.scrollTop);
       });
     }
+    this._lastCapturedScrollState = state;
     return state;
   },
     _restoreScrollState(state, renderTs) {
     if (!this.rootEl || !state || !renderTs) return;
-    requestAnimationFrame(() => {
-      // 只在这是最新一轮渲染时才恢复，旧的直接丢弃
+    const restore = () => {
       if (!this.rootEl || this._lastRenderAt !== renderTs) return;
       this.rootEl.scrollTop = state.rootTop || 0;
       const els = this.rootEl.querySelectorAll(".panel-scroll, #innerTabListWrap, #scrollerHide");
       els.forEach((el, i) => {
         if (state.innerTops[i] != null) el.scrollTop = state.innerTops[i];
       });
+    };
+    restore();
+    requestAnimationFrame(() => {
+      restore();
+      requestAnimationFrame(restore);
     });
+    setTimeout(restore, 60);
+    setTimeout(restore, 180);
   },
-
     render() {
     if (!this.rootEl || !this.rootEl.isConnected || !window.AuditCardModule) return;
+    const _invokeNow = Date.now();
+    if (this._lastRenderInvokeAt && (_invokeNow - this._lastRenderInvokeAt) < 50) {
+      return;
+    }
+    this._lastRenderInvokeAt = _invokeNow;
     const renderTs = Date.now();
     this._lastRenderAt = renderTs;
     const _scrollState = this._captureScrollState();
@@ -2884,7 +2922,7 @@ batchBar.appendChild(moveWrap);
 batchBar.appendChild(batchDelCardsBtn);
 batchBar.appendChild(manageGroupBtn);
       const listWrap = document.createElement("div");
-      listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;`;
+          listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;overflow-anchor:none;`;
       const styleHideScroll = document.createElement("style");
       styleHideScroll.textContent = `#scrollerHide::-webkit-scrollbar{display:none !important}`;
       listWrap.id = "scrollerHide";
@@ -3117,12 +3155,13 @@ editBtn.style.cssText = "padding:3px 6px;border:1px solid var(--color-border);bo
       if(!this.inSubgroupDetail){
         const scrollWrap = document.createElement("div");
         scrollWrap.className = "panel-scroll";
-        scrollWrap.style.cssText = `
+               scrollWrap.style.cssText = `
           flex:1;
           min-height:0;
           overflow-y:auto;
           scrollbar-width:none;
           -ms-overflow-style:none;
+          overflow-anchor:none;
         `;
         const stylePanelScroll = document.createElement('style');
         stylePanelScroll.textContent = `.panel-scroll::-webkit-scrollbar { display:none !important; }`;
