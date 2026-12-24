@@ -2164,20 +2164,20 @@ const renameBtn = document.createElement("button"); renameBtn.innerHTML = SVG_PE
                 <audio controls preload="metadata" style="width:130px;height:32px;flex-shrink:0;opacity:0;transition:opacity .12s;" class="voice-audio-tag">
               </div>
               `;
-              const audioDom = text.querySelector(".voice-audio-tag");
-              if (audioDom) {
+                         const audioDomInText = text.querySelector(".voice-audio-tag");
+              if (audioDomInText) {
                 _resolveMediaUrl(card.content).then(url => {
                   if (url) {
                     const showAudio = () => {
-                      audioDom.style.opacity = "1";
+                      audioDomInText.style.opacity = "1";
                       const scroller = document.getElementById("innerTabListWrap");
                       const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
                       if (scroller && saved != null) scroller.scrollTop = saved;
                     };
-                    audioDom.onloadedmetadata = showAudio;
-                    audioDom.oncanplay = showAudio;
-                    audioDom.onerror = () => { audioDom.style.opacity = "1"; };
-                    audioDom.src = url;
+                    audioDomInText.onloadedmetadata = showAudio;
+                    audioDomInText.oncanplay = showAudio;
+                    audioDomInText.onerror = () => { audioDomInText.style.opacity = "1"; };
+                    audioDomInText.src = url;
                   }
                 });
               }
@@ -2251,23 +2251,23 @@ editBtn.style.cssText = "padding:4px 6px;border:1px solid var(--color-border);bo
               const stickerRenameDom = cardEl.querySelector('.sticker-card-rename');
               const voiceRenameDom = cardEl.querySelector('.voice-card-rename');
               const imageRenameDom = cardEl.querySelector('.image-card-rename');
-              const audioDom = cardEl.querySelector('.voice-audio-tag');
+                           const audioDomInCard = cardEl.querySelector('.voice-audio-tag');
               const playIconDom = cardEl.querySelector('.voice-play-icon');
-              if (audioDom) {
-                  audioDom.onclick = (e) => e.stopPropagation();
-                  audioDom.onerror = () => Toast.show("音频加载失败，请检查格式");
+              if (audioDomInCard) {
+                  audioDomInCard.onclick = (e) => e.stopPropagation();
+                  audioDomInCard.onerror = () => Toast.show("音频加载失败，请检查格式");
               }
               if (playIconDom) {
                   playIconDom.onclick = (e) => {
                       e.stopPropagation();
-                      if (audioDom) {
-                          if (audioDom.paused) {
-                              audioDom.play().catch(err => {
+                      if (audioDomInCard) {
+                          if (audioDomInCard.paused) {
+                              audioDomInCard.play().catch(err => {
                                   console.error(err);
                                   Toast.show("播放失败，请检查浏览器是否限制了音频播放");
                               });
                           } else {
-                              audioDom.pause();
+                              audioDomInCard.pause();
                           }
                       }
                   };
