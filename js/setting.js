@@ -430,22 +430,7 @@ wrap.style.msOverflowStyle = "none";
       const appSet = this.getAppSettings();
       wrap.innerHTML += `<div style="margin-bottom:12px"><button id="back-home" style="padding:6px 8px;border:1px solid var(--color-border);border-radius:var(--radius-btn);background:var(--color-bg)">← 返回设置主页</button></div>`;
 
-      // 1、全屏模式
-      wrap.innerHTML += `
-  <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-      <span style="font-weight:bold;color:var(--color-text)">全屏模式（隐藏手机状态栏）</span>
-      <label class="setting-switch"><input type="checkbox" id="opt-fullscreen" ${appSet.fullscreen ? "checked" : ""}><span></span></label>
-    </div>
-    <div style="font-size:12px;color:var(--color-text-2);line-height:1.4;">
-手机端切到后台（锁屏 / 切去别的应用）会自动退出全屏，这是设备限制、不是 bug，切回来手动再开一次即可。
-开启后尽量隐藏手机顶部状态栏/浏览器栏，让内容占满全屏。<br>
-iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，任何网页都无法隐藏；从主屏幕打开时本开关会让内容顶满屏幕，应用内模拟状态栏（时间/电量）下移到系统状态栏正下方、两栏不重叠。
-    </div>
-  </div>
-  `;
-
-            // 2、数据导入导出
+                 // 1、数据导入导出
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">数据导入 / 导出</div>
@@ -467,7 +452,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //3、联系人/桌面原有模块
+      //2、联系人/桌面原有模块
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="font-weight:bold;margin-bottom:10px;color:var(--color-text)">联系人 / 桌面</div>
@@ -477,7 +462,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //4、开启群聊
+      //3、开启群聊
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -488,7 +473,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //5、联系人跨桌面查岗
+      //4、联系人跨桌面查岗
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -499,7 +484,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //6、联系人跨桌面打电话
+      //5、联系人跨桌面打电话
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -510,7 +495,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //7、跨桌面查岗频率
+      //6、跨桌面查岗频率
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="font-weight:bold;margin-bottom:8px;color:var(--color-text)">跨桌面查岗频率</div>
@@ -524,7 +509,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //8、夜间免打扰模式
+      //7、夜间免打扰模式
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -535,7 +520,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //9、打开时先进入此间
+      //8、打开时先进入此间
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -546,7 +531,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //10、打开时显示联系人列表
+      //9、打开时显示联系人列表
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -557,7 +542,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //11、默认进入的桌面
+      //10、默认进入的桌面
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="font-weight:bold;margin-bottom:8px;color:var(--color-text)">默认进入的桌面</div>
@@ -568,7 +553,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //12、深色模式
+      //11、深色模式
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -579,7 +564,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
   </div>
   `;
 
-      //13、手机桌面美化
+      //12、手机桌面美化
       wrap.innerHTML += `
   <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;margin-bottom:12px">
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -604,9 +589,13 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
       wrap.innerHTML += `
       <div style="border:1px solid var(--color-border);border-radius:var(--radius-card);padding:14px;">
         <div style="font-weight:bold;margin-bottom:12px;color:var(--color-text)">主题配色</div>
-        <div style="margin-bottom:10px;">
+                <div style="margin-bottom:10px;">
           <div style="font-size:13px;color:var(--color-text-2);margin-bottom:4px;">主色调</div>
           <input id="input-main-color" type="color" value="${ThemeManager.currentTheme.colorMain}">
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="font-size:13px;color:var(--color-text-2);margin-bottom:4px;">次要色调</div>
+          <input id="input-secondary-color" type="color" value="${ThemeManager.currentTheme.colorSecondary}">
         </div>
         <div style="margin-bottom:10px;">
           <div style="font-size:13px;color:var(--color-text-2);margin-bottom:4px;">背景色</div>
@@ -620,6 +609,7 @@ iOS 限制：iPhone 顶部系统状态栏（时间/电量）由系统控制，�
           <div style="font-size:13px;color:var(--color-text-2);margin-bottom:4px;">次要文字颜色</div>
           <input id="input-text2-color" type="color" value="${ThemeManager.currentTheme.colorText2}">
         </div>
+
         <button id="btn-save-theme" style="width:100%;padding:8px;background:var(--color-main);color:#fff;border:none;border-radius:var(--radius-btn);margin-bottom:8px">保存配色</button>
         <button id="btn-reset-theme" style="width:100%;padding:8px;border:1px solid var(--color-border);background:var(--color-bg);color:var(--color-text);border-radius:var(--radius-btn)">恢复默认配色</button>
       </div>
@@ -777,13 +767,15 @@ if(importBtn){
     }
     const saveThemeBtn = document.getElementById("btn-save-theme");
     if (saveThemeBtn) {
-      saveThemeBtn.onclick = () => {
+           saveThemeBtn.onclick = () => {
         const newTheme = {
           colorMain: document.getElementById("input-main-color").value,
+          colorSecondary: document.getElementById("input-secondary-color").value,
           colorBg: document.getElementById("input-bg-color").value,
           colorText: document.getElementById("input-text-color").value,
           colorText2: document.getElementById("input-text2-color").value
         };
+
         ThemeManager.update(newTheme);
         Toast.show("配色已保存");
         this.render();
@@ -857,23 +849,7 @@ if(importBtn){
 
     //==== 新增设置项事件绑定（放在所有原有事件之后） ====
     const appSet = this.getAppSettings();
-    // 全屏开关
-    const optFullscreen = document.getElementById("opt-fullscreen");
-    if (optFullscreen) {
-      optFullscreen.onchange = async () => {
-        this.saveAppSettings({ fullscreen: optFullscreen.checked });
-        if (optFullscreen.checked) {
-          try {
-            await document.documentElement.requestFullscreen();
-          } catch (e) {
-            Toast.show("当前设备/浏览器不支持全屏");
-          }
-        } else {
-          if (document.fullscreenElement) await document.exitFullscreen();
-        }
-      };
-    }
-    // 群聊
+     // 群聊
     const optGroupChatEnable = document.getElementById("opt-groupChatEnable");
     if (optGroupChatEnable) {
       optGroupChatEnable.onchange = () => {
