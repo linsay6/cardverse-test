@@ -1888,14 +1888,18 @@ padding:8px 0;
     // 分类与字卡列表
     const listWrap = document.createElement("div");
      listWrap.style.cssText = `flex:1;overflow-y:auto;min-height:0;padding:0;scrollbar-width:none;-ms-overflow-style:none;-webkit-overflow-scrolling:touch;overflow-anchor:none;`;
-    const hideScrollStyle = document.createElement('style');
+       const hideScrollStyle = document.createElement('style');
     hideScrollStyle.textContent = `
 #innerTabListWrap::-webkit-scrollbar{display:none;width:0;height:0;}
+input[type="checkbox"] {
+  accent-color: var(--color-main);
+}
 `;
     if(!document.querySelector('#innerTabScrollStyle')){
         hideScrollStyle.id = 'innerTabScrollStyle';
         document.head.appendChild(hideScrollStyle);
     }
+
     listWrap.id = "innerTabListWrap";
     if (cats.length === 0) {
       listWrap.innerHTML = `<div style="text-align:center;padding:30px 0;color:var(--color-text-2);font-size:13px">暂无分类</div>`;
@@ -2117,28 +2121,31 @@ text.textContent = card.content;
                   });
                 }
               }
-                          }else if(card.mediaType === "voice"){
+           }else if(card.mediaType === "voice"){
               const name = card.displayName || card.title || "";
               text.innerHTML = `
-              <div style="display:flex;align-items:center;gap:8px;width:100%;" class="voice-card-rename" data-card-id="${card.id}">
-                <div class="voice-play-btn" style="width:34px;height:34px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;">
-                  <svg class="play-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
-                  </svg>
-                </div>
-                <div style="flex:1;min-width:0;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</div>
-                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
-                  <input type="range" class="voice-progress" min="0" max="100" value="0" style="width:90px;">
-                  <div class="voice-volume-btn" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
-                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+              <div style="width:100%;display:flex;flex-direction:column;gap:6px;" class="voice-card-rename" data-card-id="${card.id}">
+                <div style="font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</div>
+                <div style="display:flex;align-items:center;gap:8px;">
+                  <div class="voice-play-btn" style="width:34px;height:34px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                    <svg class="play-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="5 3 19 12 5 21 5 3"></polygon>
                     </svg>
                   </div>
+                  <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex:1;">
+                    <input type="range" class="voice-progress" min="0" max="100" value="0" style="width:90px;accent-color:var(--color-text);">
+                    <div class="voice-volume-btn" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                      </svg>
+                    </div>
+                  </div>
+                  <audio preload="metadata" class="voice-audio-tag" style="display:none;">
                 </div>
-                <audio preload="metadata" class="voice-audio-tag" style="display:none;">
               </div>
               `;
+
               const audioDom = text.querySelector(".voice-audio-tag");
               const playBtn = text.querySelector(".voice-play-btn");
               const playSvg = text.querySelector(".play-svg");
