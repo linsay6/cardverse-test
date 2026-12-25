@@ -48,7 +48,7 @@ export const ModalAvatarNick = {
   contactInfo: null,
   callbackClose: null,
   chatModuleRef: null,
-  primaryColor: "#7c68ee",
+  primaryColor: "",
   mainTab: "avatar",
   subTab: "ta",
   globalRotateTimer: null,
@@ -118,13 +118,19 @@ export const ModalAvatarNick = {
       }
     });
   },
-  open(parentDom, cid, closeCb) {
+    open(parentDom, cid, closeCb) {
     this.contactId = cid;
     this.callbackClose = closeCb;
     this.chatModuleRef = window.ChatModule;
     this._clickThrottle = false;
+    // 优先读取 ThemeManager 当前生效主色调，其次读取存储，兜底默认黑色
     const theme = Store.get("app-theme", {});
-    this.primaryColor = theme.colorMain || "#7c68ee";
+    if(window.ThemeManager?.currentTheme?.colorMain){
+      this.primaryColor = window.ThemeManager.currentTheme.colorMain;
+    }else{
+      this.primaryColor = theme.colorMain || "#000000";
+    }
+
     const list = Store.get("contactList", []);
     this.contactInfo = list.find(i => i.id === cid);
     if (!this.contactInfo) {
