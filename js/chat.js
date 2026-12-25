@@ -30,10 +30,8 @@ const ChatModule = {
     }
     return ref;
   },
-    async _bindImgSrc(ref, imgEl) {
+  async _bindImgSrc(ref, imgEl) {
     if (!imgEl) return;
-    // 提前设置占位，避免加载后高度突变
-    imgEl.style.display = "block";
     const url = await this._resolveMediaUrl(ref);
     if (url) {
       imgEl.src = url;
@@ -201,7 +199,6 @@ const ChatModule = {
     this.msgListEl.style.padding = "12px";
     this.msgListEl.style.boxSizing = "border-box";
     this.msgListEl.id = "msg-list";
-        this.msgListEl.style.scrollBehavior = "auto";
     const styleHideScroll = document.createElement("style");
     styleHideScroll.textContent = `#msg-list::-webkit-scrollbar{display:none}`;
     document.head.appendChild(styleHideScroll);
@@ -572,18 +569,9 @@ const ChatModule = {
       tip.textContent = `${this.activeContactInfo.name} 正在输入...`;
       this.msgListEl.appendChild(tip);
     }
-       // 滚动到底部
-    const scrollToBottom = () => {
-      this.msgListEl.scrollTop = this.msgListEl.scrollHeight;
-    };
-    scrollToBottom();
-    // 图片加载完之后再次兜底滚到底，防止图片撑开高度往上挤
-    const imgs = this.msgListEl.querySelectorAll("img");
-    imgs.forEach(img => {
-      img.onload = scrollToBottom;
-    });
+    this.msgListEl.scrollTop = this.msgListEl.scrollHeight;
   },
-   sendMessage() {
+  sendMessage() {
     const content = this.inputEl.value.trim();
     if (!content) return;
     if (this.activeContactId) {
@@ -591,6 +579,7 @@ const ChatModule = {
       this.saveHistory();
     }
     this.inputEl.value = "";
+    this.renderMessages();
     if (!this.activeContactId) {
       Toast.show("提示：未选中联系人，消息不会保存");
       return;
@@ -604,7 +593,6 @@ const ChatModule = {
       this.renderMessages();
     }, 1200);
   },
-
   saveHistory() {
     if (!this.activeContactId) return;
     Store.set(`chat-contact-${this.activeContactId}`, this.messageList);
