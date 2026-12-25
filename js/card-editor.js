@@ -7,6 +7,9 @@ import { saveMediaBlob, getMediaBlob, blobToObjectUrl, removeMedia, dataUrlToBlo
 function _isMediaId(ref) {
   return typeof ref === "string" && ref.startsWith("m_");
 }
+// ✅ 媒体 URL 内存缓存：避免重复读 IndexedDB 与重建 objectURL，可让 <img>/<audio> 同步拿到 URL，消除破图闪烁
+const _MEDIA_URL_CACHE = new Map();
+
 // 把 mediaId 解析成可直接给 img.src / audio.src 使用的地址；老 dataURL 原样返回
 async function _resolveMediaUrl(ref) {
   if (!ref) return "";
@@ -15,14 +18,44 @@ async function _resolveMediaUrl(ref) {
     return ref;
   }
   if (_isMediaId(ref)) {
+    // 缓存命中，直接返回，不再重复读 IndexedDB
+    if (_MEDIA_URL_CACHE.has(ref)) {
+      return _MEDIA_URL_CACHE.get(ref);
+    }
     const blob = await getMediaBlob(ref);
-    if (blob) return blobToObjectUrl(blob);
+    if (blob) {
+      const url = blobToObjectUrl(blob);
+      _MEDIA_URL_CACHE.set(ref, url);
+      return url;
+    }
     console.warn("_resolveMediaUrl 找不到媒体资源 mediaId=", ref);
     return "";
   }
   return ref;
 }
 
+// ✅ 同步读取缓存中的 URL：命中返回字符串，未命中返回 null
+function _getCachedMediaUrl(ref) {
+  if (!ref) return "";
+  if (ref.startsWith("http://") || ref.startsWith("https://")) return ref;
+  if (_isMediaId(ref) && _MEDIA_URL_CACHE.has(ref)) {
+    return _MEDIA_URL_CACHE.get(ref);
+  }
+  return null;
+}
+
+// ✅ 批量预热 mediaId 到缓存
+async function _preloadMediaUrls(refs) {
+  const tasks = [];
+  (refs || []).forEach(ref => {
+    if (!ref) return;
+    if (ref.startsWith("http://") || ref.startsWith("https://")) return;
+    if (_isMediaId(ref) && !_MEDIA_URL_CACHE.has(ref)) {
+      tasks.push(_resolveMediaUrl(ref));
+    }
+  });
+  if (tasks.length > 0) await Promise.all(tasks);
+}
 // 导入老备份时，若 content 仍是 base64 dataURL，自动转存独立媒体库并返回 mediaId；其余原样返回
 async function _importResolveContent(content) {
   if (typeof content !== "string") return content;
@@ -1227,6 +1260,20 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
     mask.appendChild(modal);
     document.body.appendChild(mask);
   },
+    // ✅ 预加载 tab 内所有媒体卡 URL 到缓存，避免首次进入 / 后续渲染出现破图与抖动
+  async _preloadInnerTabMedia(tab) {
+    if (!tab || !tab.categories) return;
+    const refs = [];
+    tab.categories.forEach(cat => {
+      (cat.cards || []).forEach(card => {
+        if (card.mediaType && ["sticker","image","voice"].includes(card.mediaType)) {
+          refs.push(card.content);
+        }
+      });
+    });
+    if (refs.length > 0) await _preloadMediaUrls(refs);
+  },
+
   // ====== 公用字卡渲染 ======
   renderCustomGlobalEditor(wrap, group, M) {
     const globalSg = group.subgroups.find(sg => sg.subgroupId === 'custom-global');
@@ -1265,11 +1312,12 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
           <span style="color:var(--color-text-2);">▶</span>
         </div>
       `;
-      cardItem.onclick = () => {
+          cardItem.onclick = async () => {
         this._currentInnerTabId = tab.id;
         this.inInnerTabDetail = true;
         this._innerActiveCategoryId = tab.categories[0]?.id || null;
         this._innerSelectedCards.clear();
+        await this._preloadInnerTabMedia(tab);
         this.render();
       };
       listWrap.appendChild(cardItem);
@@ -1322,11 +1370,12 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
           <span style="color:var(--color-text-2);">▶</span>
         </div>
       `;
-      cardItem.onclick = () => {
+            cardItem.onclick = async () => {
         this._currentInnerTabId = tab.id;
         this.inInnerTabDetail = true;
         this._innerActiveCategoryId = tab.categories[0]?.id || null;
         this._innerSelectedCards.clear();
+        await this._preloadInnerTabMedia(tab);
         this.render();
       };
       listWrap.appendChild(cardItem);
@@ -2035,19 +2084,17 @@ text.textContent = card.content;
                 <div style="font-size:11px;color:var(--color-text-2);max-width:80px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
               </div>
               `;
-              // mediaId 异步解析；老 dataURL 兼容
-                         const stickerImg = text.querySelector(".card-media-img");
+                            // ✅ 优先同步读缓存，命中时立即设 src，避免破图闪烁；未命中再异步解析
+              const stickerImg = text.querySelector(".card-media-img");
               if (stickerImg) {
-                _resolveMediaUrl(card.content).then(url => {
-                  if (url) {
-                    stickerImg.onload = () => {
-                      const scroller = document.getElementById("innerTabListWrap");
-                      const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
-                      if (scroller && saved != null) scroller.scrollTop = saved;
-                    };
-                    stickerImg.src = url;
-                  }
-                });
+                const cachedUrl = _getCachedMediaUrl(card.content);
+                if (cachedUrl) {
+                  stickerImg.src = cachedUrl;
+                } else {
+                  _resolveMediaUrl(card.content).then(url => {
+                    if (url) stickerImg.src = url;
+                  });
+                }
               }
            }else if(card.mediaType === "image"){
               const name = card.displayName || card.title || "";
@@ -2057,18 +2104,17 @@ text.textContent = card.content;
                 <div style="font-size:11px;color:var(--color-text-2);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;">${name}</div>
               </div>
               `;
-                           const imageImg = text.querySelector(".card-media-img");
+                        // ✅ 优先同步读缓存，命中时立即设 src，避免破图闪烁；未命中再异步解析
+              const imageImg = text.querySelector(".card-media-img");
               if (imageImg) {
-                _resolveMediaUrl(card.content).then(url => {
-                  if (url) {
-                    imageImg.onload = () => {
-                      const scroller = document.getElementById("innerTabListWrap");
-                      const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
-                      if (scroller && saved != null) scroller.scrollTop = saved;
-                    };
-                    imageImg.src = url;
-                  }
-                });
+                const cachedUrl = _getCachedMediaUrl(card.content);
+                if (cachedUrl) {
+                  imageImg.src = cachedUrl;
+                } else {
+                  _resolveMediaUrl(card.content).then(url => {
+                    if (url) imageImg.src = url;
+                  });
+                }
               }
               }else if(card.mediaType === "voice"){
               const name = card.displayName || card.title || "";
@@ -2081,18 +2127,17 @@ text.textContent = card.content;
                 <audio controls preload="metadata" style="width:130px;height:32px;flex-shrink:0;" class="voice-audio-tag">
               </div>
               `;
-                          const audioDom = text.querySelector(".voice-audio-tag");
+                           // ✅ 优先同步读缓存，命中时立即设 src，避免破图闪烁；未命中再异步解析
+              const audioDom = text.querySelector(".voice-audio-tag");
               if (audioDom) {
-                _resolveMediaUrl(card.content).then(url => {
-                  if (url) {
-                    audioDom.onloadedmetadata = () => {
-                      const scroller = document.getElementById("innerTabListWrap");
-                      const saved = this._lastCapturedScrollState && this._lastCapturedScrollState.innerTops && this._lastCapturedScrollState.innerTops[0];
-                      if (scroller && saved != null) scroller.scrollTop = saved;
-                    };
-                    audioDom.src = url;
-                  }
-                });
+                const cachedUrl = _getCachedMediaUrl(card.content);
+                if (cachedUrl) {
+                  audioDom.src = cachedUrl;
+                } else {
+                  _resolveMediaUrl(card.content).then(url => {
+                    if (url) audioDom.src = url;
+                  });
+                }
               }
             }
               // 操作按钮组
