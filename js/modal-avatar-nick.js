@@ -48,7 +48,7 @@ export const ModalAvatarNick = {
   contactInfo: null,
   callbackClose: null,
   chatModuleRef: null,
-  primaryColor: "#000000",
+  primaryColor: "",
   mainTab: "avatar",
   subTab: "ta",
   globalRotateTimer: null,
