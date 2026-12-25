@@ -352,7 +352,7 @@ export const DesktopModule = {
           opacity:0.92;
           transform: scale(1.04);
         }
-        .desktop-card .card-icon {
+          .desktop-card .card-icon {
           width:42px;
           height:42px;
           display:flex;
@@ -361,8 +361,8 @@ export const DesktopModule = {
           font-size:26px;
           border-radius:14px;
           overflow:hidden;
-          color:var(--color-text);
-          -webkit-text-fill-color: var(--color-text);
+          color:var(--color-secondary);
+          -webkit-text-fill-color: var(--color-secondary);
           filter:grayscale(0.1) var(--icon-filter,none);
         }
          .desktop-card .card-icon img{
