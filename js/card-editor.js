@@ -1095,9 +1095,10 @@ export const CardEditorModule = {
         row.style.cssText = "display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--color-border);" + (c.isDisabled ? "opacity:0.6;" : "");
         
         const checkEl = document.createElement("input"); checkEl.type = "checkbox"; checkEl.className = "group-check"; checkEl.dataset.catid = c.id;
-        const nameSpan = document.createElement("span");
-        nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;" + (c.isDisabled ? "text-decoration:line-through;" : "");
-        nameSpan.textContent = c.name;
+       const nameSpan = document.createElement("span");
+nameSpan.style.cssText = "font-size:13px;color:var(--color-text);flex:1;display:flex;gap:6px;align-items:center;" + (c.isDisabled ? "text-decoration:line-through;" : "");
+const cardCount = (c.cards && Array.isArray(c.cards)) ? c.cards.length : 0;
+nameSpan.innerHTML = `${c.name}<span style="font-size:11px;opacity:0.7;">(${cardCount})</span>`;
         const btnWrap = document.createElement("div");
         btnWrap.style.cssText = "display:flex;gap:6px;align-items:center;";
         const eyeBtn = document.createElement("button");
@@ -3129,10 +3130,8 @@ if(groupDisabled && !card.isDisabled){
 const _isMediaCard = card.mediaType && ["sticker","image","voice"].includes(card.mediaType);
 const _displayText = _isMediaCard ? (card.displayName || card.title || "媒体卡") : (card.content || "");
 textwrap.innerHTML = `
-  <div style="font-size:12px;color:var(--color-text-2);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;${finalLineThrough}">
-    ${_displayText}
-  </div>
-  <div style="text-align:right;margin-top:3px;">
+  <div style="display:flex;align-items:center;gap:6px;flex-wrap:nowrap;font-size:12px;color:var(--color-text-2);${finalLineThrough}">
+    <span style="overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1;min-width:0;">${_displayText}</span>
     ${badgeHtml}${extraGroupBadge}
   </div>
 `;
