@@ -14,7 +14,7 @@ const ChatModule = {
   messageList: [],
   isTyping: false,
   viewMode: "chat",
-  primaryColor: "#7c68ee",
+  primaryColor: "",
   bgColor: "#ffffff",
 
   // ========== 媒体引用兼容辅助（mediaId / 老 base64 dataURL 双兼容） ==========
@@ -47,9 +47,15 @@ const ChatModule = {
       console.error("聊天容器找不到", containerSelector);
       return;
     }
-    const theme = Store.get("app-theme", {});
-    this.primaryColor = theme.colorMain || "#7c68ee";
+        const theme = Store.get("app-theme", {});
+    // 优先拿全局 ThemeManager 当前生效主色
+    if(window.ThemeManager?.currentTheme?.colorMain){
+      this.primaryColor = window.ThemeManager.currentTheme.colorMain;
+    }else{
+      this.primaryColor = theme.colorMain || "#000000";
+    }
     this.bgColor = theme.colorBg || "#ffffff";
+
     this.render();
     document.addEventListener("contact:change", (ev) => {
       this.loadContactSession(ev.detail);
@@ -59,7 +65,7 @@ const ChatModule = {
       this.loadContactSession(initCid);
     }
     EventBus.on("themeChange", (theme) => {
-      this.primaryColor = theme.colorMain || "#7c68ee";
+      this.primaryColor = theme.colorMain || "#000000";
       this.bgColor = theme.colorBg || "#ffffff";
       if (this.viewMode === "chat") {
         this.renderChatLayout();
