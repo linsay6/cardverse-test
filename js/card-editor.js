@@ -2121,11 +2121,11 @@ text.textContent = card.content;
                   });
                 }
               }
-                      }else if(card.mediaType === "voice"){
+          }else if(card.mediaType === "voice"){
               const name = card.displayName || card.title || "";
               text.innerHTML = `
-              <div style="width:100%;display:flex;flex-direction:column;gap:6px;align-items:center;" class="voice-card-rename" data-card-id="${card.id}">
-                <div style="font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-text-2);">${name}</div>
+              <div style="width:100%;display:flex;flex-direction:column;gap:6px;align-items:center;">
+                <div class="voice-card-rename" data-card-id="${card.id}" style="font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-text-2);max-width:100%;">${name}</div>
                 <div style="display:flex;align-items:center;gap:8px;color:var(--color-text-2);">
                   <div class="voice-play-btn" style="width:34px;height:34px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-2);">
                     <svg class="play-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -2176,11 +2176,14 @@ text.textContent = card.content;
                   progressEl.value = (audioDom.currentTime / audioDom.duration) * 100;
                 }
               };
-              progressEl.oninput = () => {
-                if (audioDom.duration) {
-                  audioDom.currentTime = (progressEl.value / 100) * audioDom.duration;
-                }
-              };
+              progressEl.oninput = (e) => {
+  e.stopPropagation();
+  if (audioDom.duration) {
+    audioDom.currentTime = (progressEl.value / 100) * audioDom.duration;
+  }
+};
+progressEl.onclick = (e) => e.stopPropagation();
+
               audioDom.onended = () => {
                 progressEl.value = 0;
                 updatePlayIcon();
