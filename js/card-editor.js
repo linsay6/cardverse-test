@@ -2117,30 +2117,93 @@ text.textContent = card.content;
                   });
                 }
               }
-              }else if(card.mediaType === "voice"){
+                          }else if(card.mediaType === "voice"){
               const name = card.displayName || card.title || "";
               text.innerHTML = `
-              <div style="display:flex;align-items:center;gap:10px;width:100%;" class="voice-card-rename" data-card-id="${card.id}">
-                <div class="voice-play-icon" style="width:36px;height:36px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              <div style="display:flex;align-items:center;gap:8px;width:100%;" class="voice-card-rename" data-card-id="${card.id}">
+                <div class="voice-play-btn" style="width:34px;height:34px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                  <svg class="play-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                  </svg>
                 </div>
                 <div style="flex:1;min-width:0;font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</div>
-                <audio controls preload="metadata" style="width:130px;height:32px;flex-shrink:0;" class="voice-audio-tag">
+                <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                  <input type="range" class="voice-progress" min="0" max="100" value="0" style="width:90px;">
+                  <div class="voice-volume-btn" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                      <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                    </svg>
+                  </div>
+                </div>
+                <audio preload="metadata" class="voice-audio-tag" style="display:none;">
               </div>
               `;
-                           // ✅ 优先同步读缓存，命中时立即设 src，避免破图闪烁；未命中再异步解析
               const audioDom = text.querySelector(".voice-audio-tag");
-              if (audioDom) {
-                const cachedUrl = _getCachedMediaUrl(card.content);
-                if (cachedUrl) {
-                  audioDom.src = cachedUrl;
-                } else {
-                  _resolveMediaUrl(card.content).then(url => {
-                    if (url) audioDom.src = url;
-                  });
-                }
+              const playBtn = text.querySelector(".voice-play-btn");
+              const playSvg = text.querySelector(".play-svg");
+              const progressEl = text.querySelector(".voice-progress");
+              const volumeBtn = text.querySelector(".voice-volume-btn");
+              let muted = false;
+
+              const cachedUrl = _getCachedMediaUrl(card.content);
+              if (cachedUrl) {
+                audioDom.src = cachedUrl;
+              } else {
+                _resolveMediaUrl(card.content).then(url => {
+                  if (url) audioDom.src = url;
+                });
               }
+              // 播放/暂停切换图标
+              const updatePlayIcon = () => {
+                if (audioDom.paused) {
+                  playSvg.setAttribute("d", "");
+                  playSvg.innerHTML = `<polygon points="5 3 19 12 5 21 5 3"></polygon>`;
+                } else {
+                  playSvg.innerHTML = `<rect x="6" y="4" width="4" height="16"></rect><rect x="14" y="4" width="4" height="16"></rect>`;
+                }
+              };
+              // 进度条更新
+              audioDom.ontimeupdate = () => {
+                if (audioDom.duration) {
+                  progressEl.value = (audioDom.currentTime / audioDom.duration) * 100;
+                }
+              };
+              progressEl.oninput = () => {
+                if (audioDom.duration) {
+                  audioDom.currentTime = (progressEl.value / 100) * audioDom.duration;
+                }
+              };
+              audioDom.onended = () => {
+                progressEl.value = 0;
+                updatePlayIcon();
+              };
+              playBtn.onclick = (e) => {
+                e.stopPropagation();
+                if (audioDom.paused) {
+                  audioDom.play().catch(err => {
+                    console.error(err);
+                    Toast.show("播放失败，请检查浏览器是否限制了音频播放");
+                  });
+                } else {
+                  audioDom.pause();
+                }
+                updatePlayIcon();
+              };
+              // 静音切换
+              volumeBtn.onclick = (e) => {
+                e.stopPropagation();
+                muted = !muted;
+                audioDom.muted = muted;
+                if (muted) {
+                  volumeBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
+                } else {
+                  volumeBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>`;
+                }
+              };
+              audioDom.onerror = () => Toast.show("音频加载失败，请检查格式");
             }
+
               // 操作按钮组
               const ops = document.createElement("div");
               ops.style.cssText = "display:flex;gap:4px;";
