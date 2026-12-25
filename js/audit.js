@@ -59,7 +59,7 @@ system: {
   pendingApply: [],
   auditHistory: [],
   auditConfig: {
-    floatBall: { enable: true, size: 48, color: "#7c68ee", avatarBase64: "", posX: null, posY: null },
+   floatBall: { enable: true, size: 48, color: "#000000", avatarBase64: "", posX: null, posY: null },
         dreamEngine: {
       enableGrabChat: true,
       enableChaos: true,
