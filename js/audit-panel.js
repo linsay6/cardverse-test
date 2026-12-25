@@ -126,7 +126,7 @@ const AuditPanelModule = {
     ball.style.cssText = `
       position:relative;
       border-radius:50%;
-      background:${cfg.avatarBase64 ? "transparent" : (cfg.color || "#7c68ee")};
+      background:${cfg.avatarBase64 ? "transparent" : (cfg.color || "#000000")};
       display:flex;align-items:center;justify-content:center;
       color:#fff;font-weight:bold;cursor:pointer;
       user-select:none;overflow:hidden;
@@ -296,7 +296,7 @@ const AuditPanelModule = {
     if(!ball) return;
     ball.style.width = cfg.size + "px";
     ball.style.height = cfg.size + "px";
-    ball.style.background = cfg.avatarBase64 ? "transparent" : (cfg.color || "#7c68ee");
+    ball.style.background = cfg.avatarBase64 ? "transparent" : (cfg.color || "#000000");
     ball.style.border = "none";
     ball.style.outline = "none";
     ball.style.boxShadow = "none";
@@ -2000,10 +2000,10 @@ sel.style.cssText = "width:100%;padding:8px;margin-bottom:16px;border:1px solid 
 resetColorBtn.textContent = "默认";
 resetColorBtn.style = "padding:4px 8px;border:1px solid var(--color-main);border-radius:6px;background:transparent;color:var(--color-main);font-size:11px;cursor:pointer;";
  resetColorBtn.onclick = () => {
-      float.color = "#7c68ee";
-      colorInput.value = float.color;
-      M.saveToStorage();
-      this.updateFloatBallStyle();
+      float.color = "#000000";
+colorInput.value = float.color;
+M.saveToStorage();
+this.updateFloatBallStyle();
     };
     colorWrap.appendChild(colorInput);
     colorWrap.appendChild(resetColorBtn);
