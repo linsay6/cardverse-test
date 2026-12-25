@@ -5,11 +5,12 @@ import { EventBus } from './context.js';
  */
 export const ThemeManager = {
   // 默认主题配置，和index.html里:root的变量一一对应
-  defaultTheme: {
-    colorMain: "#7c68ee",
+    defaultTheme: {
+    colorMain: "#000000",
+    colorSecondary: "#ffffff",
     colorBg: "#ffffff",
-    colorText: "#222222",
-    colorText2: "#666666",
+    colorText: "#000000",
+    colorText2: "#343232",
     colorBorder: "#e5e7eb",
     radiusGlobal: "18px",
     radiusCard: "14px",
@@ -17,6 +18,7 @@ export const ThemeManager = {
     tabInactive: "#999",
     colorBgCard: "rgba(255,255,255,0.24)"
   },
+
   // 当前生效的主题
   currentTheme: {},
   /**
@@ -41,8 +43,10 @@ export const ThemeManager = {
     root.style.setProperty("--radius-card", this.currentTheme.radiusCard);
     root.style.setProperty("--radius-btn", this.currentTheme.radiusBtn);
     root.style.setProperty("--tab-inactive", this.currentTheme.tabInactive);
-    root.style.setProperty("--tab-active", this.currentTheme.colorMain);
+        root.style.setProperty("--tab-active", this.currentTheme.colorMain);
+    root.style.setProperty("--color-secondary", this.currentTheme.colorSecondary);
     root.style.setProperty("--color-bg-card", this.currentTheme.colorBgCard);
+
     // 全局：占位提示文字、时间标签跟随次要文字颜色
         let globalStyle = document.getElementById('global-theme-aux-style');
     if (!globalStyle) {
