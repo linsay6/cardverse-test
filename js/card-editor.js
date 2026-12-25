@@ -2121,20 +2121,20 @@ text.textContent = card.content;
                   });
                 }
               }
-           }else if(card.mediaType === "voice"){
+                     }else if(card.mediaType === "voice"){
               const name = card.displayName || card.title || "";
               text.innerHTML = `
               <div style="width:100%;display:flex;flex-direction:column;gap:6px;" class="voice-card-rename" data-card-id="${card.id}">
-                <div style="font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${name}</div>
-                <div style="display:flex;align-items:center;gap:8px;">
-                  <div class="voice-play-btn" style="width:34px;height:34px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                <div style="font-size:13px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--color-text-2);">${name}</div>
+                <div style="display:flex;align-items:center;gap:8px;color:var(--color-text-2);">
+                  <div class="voice-play-btn" style="width:34px;height:34px;flex-shrink:0;border-radius:8px;background:var(--color-bg-2);display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-2);">
                     <svg class="play-svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                       <polygon points="5 3 19 12 5 21 5 3"></polygon>
                     </svg>
                   </div>
                   <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;flex:1;">
-                    <input type="range" class="voice-progress" min="0" max="100" value="0" style="width:90px;accent-color:var(--color-text);">
-                    <div class="voice-volume-btn" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                    <input type="range" class="voice-progress" min="0" max="100" value="0" style="width:90px;accent-color:var(--color-text-2);">
+                    <div class="voice-volume-btn" style="width:30px;height:30px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--color-text-2);">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
                         <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path>
