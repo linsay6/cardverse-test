@@ -59,26 +59,26 @@ export const ChatExtendPanel = {
         grid.style.gridTemplateColumns = "repeat(4, 1fr)";
         grid.style.gap = "20px 12px";
         grid.style.padding = "8px 4px";
-            const items = [
+              const items = [
           {
             label:"通话",
             iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.574 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`
           },
           {
             label:"拍一拍",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 11.5l-4 1.5L8 11.5M12 13v3M7 17l-2-2 2-2M17 17l2-2-2-2"/><path d="M10 14.5c-2-1-3.5-2.5-3.5-4.5 0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5c0 2-1.5 3.5-3.5 4.5z"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6 C 8 3, 16 3, 18 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9 5V14M12 4V15M15 5V14M17 10V16C17 18 15 20 12 20C9 20 7 18 7 16V10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
           },
           {
             label:"红包",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 4H19C20.1 4 21 4.9 21 6V18C21 19.1 20.1 20 19 20H5C3.9 20 3 19.1 3 18V6C3 4.9 3.9 4 5 4Z" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M3 7C7 9 17 9 21 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M10 10L12 13L14 10M9 13H15M9 16H15M12 13V18" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
           },
           {
             label:"邀请TA",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="2"/><path d="M4 17C4 14.5 6.5 13 9 13C11.5 13 14 14.5 14 17" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M17 7V13M14 10H20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
           },
           {
             label:"心意集市",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M3 3h2l.4 2M7 13h10l4-8H5.4"/></svg>`
+            iconSvg: `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"></circle><circle cx="20" cy="21" r="1"></circle><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"></path></svg>`
           },
           {
             label:"心意柜",
@@ -90,7 +90,7 @@ export const ChatExtendPanel = {
           },
           {
             label:"漂流瓶",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6l1 4-2 2v12H10V8L8 6z"/><path d="M12 2v4"/><path d="M18 18h3v3h-3z"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11 4 H13 L13 6 C15 8, 15 11, 14 13 L12 16 L10 13 C9 11, 9 8, 11 6 V4 Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M10.5 10 H13.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M7 17 L17 17 M9 19 L15 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`
           }
         ];
         items.forEach(it=>{
