@@ -208,14 +208,20 @@ const ChatModule = {
     inputWrap.style.display = "flex";
     inputWrap.style.gap = "8px";
     inputWrap.style.background = this.bgColor;
-    const extendBtn = document.createElement("button");
+     const extendBtn = document.createElement("button");
     extendBtn.id = "chat-extend-btn";
-    extendBtn.innerText = "···";
+    extendBtn.innerHTML = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+<circle cx="12" cy="12" r="1"></circle>
+<circle cx="19" cy="12" r="1"></circle>
+<circle cx="5" cy="12" r="1"></circle>
+</svg>`;
     extendBtn.style.border = "none";
     extendBtn.style.background = "transparent";
-    extendBtn.style.fontSize = "20px";
     extendBtn.style.cursor = "pointer";
     extendBtn.style.padding = "0 4px";
+    extendBtn.style.display = "flex";
+    extendBtn.style.alignItems = "center";
+    extendBtn.style.justifyContent = "center";
 
     const stickerBtn = document.createElement("button");
     stickerBtn.id = "chat‑sticker‑btn";
