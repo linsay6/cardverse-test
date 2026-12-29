@@ -59,18 +59,18 @@ export const ChatExtendPanel = {
         grid.style.gridTemplateColumns = "repeat(4, 1fr)";
         grid.style.gap = "20px 12px";
         grid.style.padding = "8px 4px";
-                const items = [
+               const items = [
           {
             label:"通话",
             iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.574 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`
           },
           {
             label:"拍一拍",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 11.5l-4 1.5L8 11.5M12 13v3M7 17l-2-2 2-2M17 17l2-2-2-2"/><path d="M10 14.5c-2-1-3.5-2.5-3.5-4.5 0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5c0 2-1.5 3.5-3.5 4.5z"/></svg>`
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7l3‑3M10 7l‑3 3M14 7l3‑3M17 7l‑3 3"/><path d="M6 14.5 9 12l2 4 2‑4 3 2.5"/><path d="M5 18a7 7 0 0 0 14 0"/></svg>`
           },
           {
             label:"红包",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 4v5a7 7 0 0 1‑14 0V7l7‑4z"/><path d="M12 12v4"/></svg>`
           },
           {
             label:"邀请TA",
@@ -78,7 +78,7 @@ export const ChatExtendPanel = {
           },
           {
             label:"心意集市",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M3 3h2l.4 2M7 13h10l4-8H5.4"/></svg>`
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M3 3h2l.4 2M7 13h10l4‑8H5.4"/></svg>`
           },
           {
             label:"心意柜",
@@ -86,11 +86,11 @@ export const ChatExtendPanel = {
           },
           {
             label:"头像和昵称互动",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v‑2a4 4 0 0 0‑4‑4H8a4 4 0 0 0‑4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
           },
           {
             label:"漂流瓶",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6l1 4-2 2v12H10V8L8 6z"/><path d="M12 2v4"/><path d="M18 18h3v3h-3z"/></svg>`
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6l1 4‑2 2v12H10V8L8 6z"/><path d="M12 2v4"/><path d="M18 18h3v3h‑3z"/></svg>`
           }
         ];
         items.forEach(it=>{
@@ -113,7 +113,6 @@ export const ChatExtendPanel = {
           }
           grid.appendChild(itemDom);
         })
-
         contentBox.appendChild(grid);
       }else{
         // ========== Tab1 / Tab2 / Tab3：工具、小游戏、TA的提问 占位 ==========
