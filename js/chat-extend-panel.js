@@ -59,15 +59,39 @@ export const ChatExtendPanel = {
         grid.style.gridTemplateColumns = "repeat(4, 1fr)";
         grid.style.gap = "20px 12px";
         grid.style.padding = "8px 4px";
-        const items = [
-          {label:"通话",icon:"📞"},
-          {label:"拍一拍",icon:"👏"},
-          {label:"红包",icon:"🧧"},
-          {label:"邀请TA",icon:"➕"},
-          {label:"心意集市",icon:"🎁"},
-          {label:"心意柜",icon:"🗄️"},
-          {label:"头像和昵称互动",icon:"👤"},
-          {label:"漂流瓶",icon:"🍶"}
+                const items = [
+          {
+            label:"通话",
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.574 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`
+          },
+          {
+            label:"拍一拍",
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 11.5l-4 1.5L8 11.5M12 13v3M7 17l-2-2 2-2M17 17l2-2-2-2"/><path d="M10 14.5c-2-1-3.5-2.5-3.5-4.5 0-2 1.5-3.5 3.5-3.5s3.5 1.5 3.5 3.5c0 2-1.5 3.5-3.5 4.5z"/></svg>`
+          },
+          {
+            label:"红包",
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>`
+          },
+          {
+            label:"邀请TA",
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>`
+          },
+          {
+            label:"心意集市",
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="19" r="2"/><circle cx="17" cy="19" r="2"/><path d="M3 3h2l.4 2M7 13h10l4-8H5.4"/></svg>`
+          },
+          {
+            label:"心意柜",
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="12" y1="4" x2="12" y2="12"/></svg>`
+          },
+          {
+            label:"头像和昵称互动",
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
+          },
+          {
+            label:"漂流瓶",
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6l1 4-2 2v12H10V8L8 6z"/><path d="M12 2v4"/><path d="M18 18h3v3h-3z"/></svg>`
+          }
         ];
         items.forEach(it=>{
           const itemDom = document.createElement("div");
@@ -77,8 +101,8 @@ export const ChatExtendPanel = {
           itemDom.style.gap = "8px";
           itemDom.style.cursor = "pointer";
           itemDom.innerHTML = `
-            <div style="width:64px;height:64px;background:#f5f5f5;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px">${it.icon}</div>
-            <span style="font-size:12px;text-align:center;line-height:1.3">${it.label}</span>
+            <div style="width:64px;height:64px;background:#f5f5f5;border-radius:16px;display:flex;align-items:center;justify-content:center">${it.iconSvg}</div>
+            <span style="font-size:12px;text-align:center;line-height:1.3;color:currentColor">${it.label}</span>
           `;
           if(it.label === "头像和昵称互动"){
             itemDom.onclick = ()=>{
@@ -89,6 +113,7 @@ export const ChatExtendPanel = {
           }
           grid.appendChild(itemDom);
         })
+
         contentBox.appendChild(grid);
       }else{
         // ========== Tab1 / Tab2 / Tab3：工具、小游戏、TA的提问 占位 ==========
