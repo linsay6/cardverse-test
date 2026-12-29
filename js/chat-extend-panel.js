@@ -115,7 +115,7 @@ export const ChatExtendPanel = {
         })
 
         contentBox.appendChild(grid);
-           }else if(activeTab === 1){
+            }else if(activeTab === 1){
         // ========== Tab1：工具 ==========
         const grid = document.createElement("div");
         grid.style.display = "grid";
@@ -125,7 +125,7 @@ export const ChatExtendPanel = {
         const items = [
           {
             label:"帮我决定",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 8v4l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9 9 C9 7.5 10.5 6.5 12 6.5 C13.5 6.5 15 7.5 15 9 C15 10.5 13.5 11.5 12 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.5" r="0.9" fill="currentColor"/></svg>`
           },
           {
             label:"多人决定",
@@ -137,11 +137,11 @@ export const ChatExtendPanel = {
           },
           {
             label:"搜索记录",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="2"/><path d="M21 21L16.65 16.65" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M11 8v3l2 2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="10.2" cy="10.2" r="6.2" stroke="currentColor" stroke-width="1.8"/><path d="M15.8 15.8 L19 19" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`
           },
           {
-            label:"卜星",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2L15.09 8.26L22 9.27L17 14.14L18.18 21.02L12 17.77L5.82 21.02L7 14.14L2 9.27L8.91 8.26L12 2Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`
+            label:"占卜",
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" stroke-width="1.8"/><path d="M12 8.5 L13.3 10.6 L15.5 12 L13.3 13.4 L12 15.5 L10.7 13.4 L8.5 12 L10.7 10.6 Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>`
           },
           {
             label:"行迹",
@@ -149,7 +149,7 @@ export const ChatExtendPanel = {
           },
           {
             label:"共鸣",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M9 18V5l12-2v13" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M9 18c0 0 0 3 3 3s3-3 3-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="2 12 7 12 10 6 14 18 17 12 22 12"></polyline></svg>`
           },
           {
             label:"朝夕之居",
@@ -201,15 +201,15 @@ export const ChatExtendPanel = {
           },
           {
             label:"四子棋",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="7" r="2" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="7" r="2" stroke="currentColor" stroke-width="2"/><circle cx="7" cy="12" r="2" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="2" stroke="currentColor" stroke-width="2"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="9" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="9" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="9" cy="15" r="3" stroke="currentColor" stroke-width="1.8"/><circle cx="15" cy="15" r="3" stroke="currentColor" stroke-width="1.8"/></svg>`
           },
           {
             label:"扫雷",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M12 8v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="14" r="2" stroke="currentColor" stroke-width="2"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://://www.w3.org/2000/svg"><rect x="3" y="3" width="18" height="18" rx="2" stroke="currentColor" stroke-width="2"/><path d="M12 8v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="14" r="2" stroke="currentColor" stroke-width="2"/></svg>`
           },
           {
             label:"记忆翻牌",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="7" height="8" rx="1" stroke="currentColor" stroke-width="2"/><rect x="14" y="3" width="7" height="8" rx="1" stroke="currentColor" stroke-width="2"/><rect x="3" y="13" width="7" height="8" rx="1" stroke="currentColor" stroke-width="2"/><rect x="14" y="13" width="7" height="8" rx="1" stroke="currentColor" stroke-width="2"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="8" width="14" height="10" rx="1.5" stroke="currentColor" stroke-width="1.8"/><path d="M12 10 L13.2 11.5 L15 12 L13.2 13.5 L12 15 L10.8 13.5 L9 12 L10.8 11.5 Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 6 L12 4 L16 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
           },
           {
             label:"五子棋",
@@ -253,7 +253,7 @@ export const ChatExtendPanel = {
         const items = [
           {
             label:"询问",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M12 16v.01M12 13c0-2 1.5-3 3-3 1.5 0 3 1 3 3 0 1.5-1 2.5-2 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M9 9 C9 7.5 10.5 6.5 12 6.5 C13.5 6.5 15 7.5 15 9 C15 10.5 13.5 11.5 12 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="16.5" r="0.9" fill="currentColor"/></svg>`
           },
           {
             label:"小问题",
@@ -269,7 +269,7 @@ export const ChatExtendPanel = {
           },
           {
             label:"邀请",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 8l4 4-4 4M6 12h12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3.5" y="8.5" width="17" height="7" rx="3.5" stroke="currentColor" stroke-width="1.8"/><path d="M7 12 L9 12 M8 11 L8 13" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="15" cy="11" r="0.9" fill="currentColor"/><circle cx="17" cy="13" r="0.9" fill="currentColor"/></svg>`
           },
           {
             label:"贴贴",
@@ -281,7 +281,7 @@ export const ChatExtendPanel = {
           },
           {
             label:"跨桌面查岗",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><rect x="14" y="14" width="7" height="7" rx="1" stroke="currentColor" stroke-width="2"/><path d="M10 6.5h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M6.5 10v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="4" y="6" width="9" height="7" rx="1.2" stroke="currentColor" stroke-width="1.8"/><rect x="8" y="11" width="9" height="7" rx="1.2" stroke="currentColor" stroke-width="1.8"/></svg>`
           }
         ];
         items.forEach(it=>{
@@ -300,6 +300,7 @@ export const ChatExtendPanel = {
         })
         contentBox.appendChild(grid);
       }
+
       panel.appendChild(tabWrap);
       panel.appendChild(contentBox);
       this.rootDom.appendChild(panel);
