@@ -2814,8 +2814,11 @@ const delBtn = document.createElement("button"); delBtn.innerHTML = SVG_TRASH; d
       }
       const kw = this._cardSearch || "";
       const selectedCards = this._selectedCards || new Set();
-      const head = document.createElement("div");
-      head.style.cssText = `padding:12px 0;flex-shrink:0;flex-grow:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;background:${_solidBg};`;
+            const head = document.createElement("div");
+      head.style.cssText = `
+padding:12px 0;flex-shrink:0;flex-grow:0;border-bottom:1px solid var(--color-border);display:flex;flex-direction:column;gap:8px;background:${_solidBg};
+position:sticky;position:-webkit‑sticky;top:0;z‑index:12;`;
+
     const searchInput = document.createElement("input");
 searchInput.placeholder = "搜索字卡内容...";
 searchInput.value = kw;
