@@ -140,7 +140,7 @@ export const ChatExtendPanel = {
             iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="10.2" cy="10.2" r="6.2" stroke="currentColor" stroke-width="1"/><path d="M15.8 15.8 L19 19" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>`
           },
           {
-            label:"占卜",
+            label:"卜星",
             iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" stroke-width="1"/><path d="M12 8.5 L13.3 10.6 L15.5 12 L13.3 13.4 L12 15.5 L10.7 13.4 L8.5 12 L10.7 10.6 Z" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></svg>`
           },
           {
