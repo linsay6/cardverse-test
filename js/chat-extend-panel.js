@@ -62,19 +62,19 @@ export const ChatExtendPanel = {
               const items = [
           {
             label:"通话",
-            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.574 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`
+            iconSvg: `<svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.574 2.81.7A2 2 0 0 1 22 16.92z"/></svg>`
           },
           {
             label:"拍一拍",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6 C 8 3, 16 3, 18 6" stroke="currentColor" stroke-width="1" stroke-linecap="round"/><path d="M9 5V14M12 4V15M15 5V14M17 10V16C17 18 15 20 12 20C9 20 7 18 7 16V10" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 6 C 8 3, 16 3, 18 6" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M9 5V14M12 4V15M15 5V14M17 10V16C17 18 15 20 12 20C9 20 7 18 7 16V10" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
           },
           {
             label:"红包",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 4H19C20.1 4 21 4.9 21 6V18C21 19.1 20.1 20 19 20H5C3.9 20 3 19.1 3 18V6C3 4.9 3.9 4 5 4Z" stroke="currentColor" stroke-width="1" stroke-linecap="round"/><path d="M3 7C7 9 17 9 21 7" stroke="currentColor" stroke-width="1" stroke-linecap="round"/><path d="M10 10L12 13L14 10M9 13H15M9 16H15M12 13V18" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5 4H19C20.1 4 21 4.9 21 6V18C21 19.1 20.1 20 19 20H5C3.9 20 3 19.1 3 18V6C3 4.9 3.9 4 5 4Z" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M3 7C7 9 17 9 21 7" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M10 10L12 13L14 10M9 13H15M9 16H15M12 13V18" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`
           },
           {
             label:"邀请TA",
-            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1"/><path d="M4 17C4 14.5 6.5 13 9 13C11.5 13 14 14.5 14 17" stroke="currentColor" stroke-width="1" stroke-linecap="round"/><path d="M17 7V13M14 10H20" stroke="currentColor" stroke-width="1" stroke-linecap="round"/></svg>`
+            iconSvg: `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="9" cy="8" r="3" stroke="currentColor" stroke-width="1"/><path d="M4 17C4 14.5 6.5 13 9 13C11.5 13 14 14.5 14 17" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/><path d="M17 7V13M14 10H20" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>`
           },
           {
             label:"心意集市",
