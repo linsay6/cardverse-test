@@ -16,6 +16,9 @@ const ChatModule = {
   viewMode: "chat",
   primaryColor: "",
   bgColor: "#ffffff",
+  _mediaUrlCache: new Map(),
+  _renderedContactId: null,
+  _renderedCount: 0,
 
   // ========== 媒体引用兼容辅助（mediaId / 老 base64 dataURL 双兼容） ==========
   _isMediaId(ref) {
@@ -24,14 +27,40 @@ const ChatModule = {
   async _resolveMediaUrl(ref) {
     if (!ref) return "";
     if (this._isMediaId(ref)) {
+      if (this._mediaUrlCache.has(ref)) {
+        return this._mediaUrlCache.get(ref);
+      }
       const blob = await getMediaBlob(ref);
-      if (blob) return blobToObjectUrl(blob);
+      if (blob) {
+        const url = blobToObjectUrl(blob);
+        this._mediaUrlCache.set(ref, url);
+        return url;
+      }
       return "";
     }
     return ref;
   },
   async _bindImgSrc(ref, imgEl) {
     if (!imgEl) return;
+    if (!ref) {
+      imgEl.alt = "图片加载失败";
+      return;
+    }
+    if (imgEl.dataset.mediaRef === ref && imgEl.src) {
+      return;
+    }
+    imgEl.dataset.mediaRef = ref;
+    if (!this._isMediaId(ref)) {
+      imgEl.src = ref;
+      imgEl.dataset.objUrl = "";
+      return;
+    }
+    if (this._mediaUrlCache.has(ref)) {
+      const cachedUrl = this._mediaUrlCache.get(ref);
+      imgEl.src = cachedUrl;
+      imgEl.dataset.objUrl = cachedUrl.startsWith("blob:") ? cachedUrl : "";
+      return;
+    }
     const url = await this._resolveMediaUrl(ref);
     if (url) {
       imgEl.src = url;
@@ -71,21 +100,21 @@ const ChatModule = {
         this.renderChatLayout();
       }
     });
-    EventBus.on("chatThemeChange", () => {
-      this.renderMessages();
+        EventBus.on("chatThemeChange", () => {
+      this.renderMessages(true);
     });
     EventBus.on("contactInfoChange", (cid) => {
       if (cid === this.activeContactId) {
         const list = Store.get("contactList", []);
         this.activeContactInfo = list.find(item => item.id === cid);
-        this.renderMessages();
+        this.renderMessages(true);
       }
     });
     EventBus.on("chatLogClear", (cid) => {
       if (cid === this.activeContactId) {
         this.messageList = [];
         this.saveHistory();
-        this.renderMessages();
+        this.renderMessages(true);
       }
     });
     window.ChatModule = this;
@@ -286,26 +315,28 @@ const ChatModule = {
       }
       Toast.show("返回联系人列表");
     };
-    document.getElementById("chat-extend-btn").onclick = () => {
+        document.getElementById("chat-extend-btn").onclick = () => {
       if (!this.activeContactId) {
         Toast.show("请先选中联系人");
         return;
       }
       ChatExtendPanel.open(this.rootEl, this.activeContactId, () => { });
     };
-    this.renderMessages();
+    this._renderedContactId = null;
+    this._renderedCount = 0;
+    this.renderMessages(true);
   },
-  updateContact(patch) {
+   updateContact(patch) {
     const list = Store.get("contactList", []);
     const idx = list.findIndex(x => x.id === this.activeContactId);
     if (idx === -1) return;
     list[idx] = { ...list[idx], ...patch };
     Store.set("contactList", list);
     this.activeContactInfo = list[idx];
-    this.renderMessages();
+    this.renderMessages(true);
     Toast.show("已更新");
   },
-  renderMessages() {
+   renderMessages(forceFull = false) {
     const titleDom = document.getElementById("chat-title");
     const avatarDom = document.getElementById("chat-header-avatar");
     if (titleDom && avatarDom) {
@@ -318,7 +349,6 @@ const ChatModule = {
       }
     }
     if (!this.msgListEl) return;
-    this.msgListEl.innerHTML = "";
     let chatTheme = Store.get("chatTheme", { avatarShape: "circle", timePos: "avatarBottom" });
     const allowTimePos = ["avatarBottom", "bubbleOuter", "hide"];
     if (!allowTimePos.includes(chatTheme.timePos)) {
@@ -330,16 +360,37 @@ const ChatModule = {
     const headerAvatar = document.getElementById("chat-header-avatar");
     if (headerAvatar) headerAvatar.style.borderRadius = avatarRadius;
     if (!this.activeContactId) {
+      this._renderedContactId = null;
+      this._renderedCount = 0;
       this.msgListEl.innerHTML = `<div style="text-align:center;margin-top:40px;color:var(--color-text-2)">请前往设置选择一个梦角联系人开始对话</div>`;
       return;
     }
     if (this.messageList.length === 0) {
+      this._renderedContactId = this.activeContactId;
+      this._renderedCount = 0;
       this.msgListEl.innerHTML = `<div style="text-align:center;margin-top:40px;color:var(--color-text-2)">暂无消息，发送第一条消息吧</div>`;
       return;
     }
     const myCurrentAvatar = this.activeContactInfo?.myAvatar || "";
     const taCurrentAvatar = this.activeContactInfo?.avatar || "";
-    this.messageList.forEach(msg => {
+
+    const needFullReset =
+      forceFull ||
+      this._renderedContactId !== this.activeContactId ||
+      this._renderedCount > this.messageList.length ||
+      this._renderedCount === 0;
+
+    if (needFullReset) {
+      this.msgListEl.innerHTML = "";
+      this._renderedContactId = this.activeContactId;
+      this._renderedCount = 0;
+    } else {
+      const oldTyping = document.getElementById("chat-typing-tip");
+      if (oldTyping) oldTyping.remove();
+    }
+
+    const startIndex = this._renderedCount;
+    this.messageList.slice(startIndex).forEach(msg => {
       if (msg.type === "notice") {
         const noticeEl = document.createElement("div");
         noticeEl.style.margin = "10px auto";
@@ -568,8 +619,12 @@ const ChatModule = {
       this._bindImgSrc(msg.role === "user" ? myCurrentAvatar : taCurrentAvatar, avatarImg);
       this.msgListEl.appendChild(msgItem);
     });
+        this._renderedCount = this.messageList.length;
+    const oldTypingAfter = document.getElementById("chat-typing-tip");
+    if (oldTypingAfter) oldTypingAfter.remove();
     if (this.isTyping) {
       const tip = document.createElement("div");
+      tip.id = "chat-typing-tip";
       tip.style.color = "var(--color-text-2)";
       tip.style.fontSize = "13px";
       tip.textContent = `${this.activeContactInfo.name} 正在输入...`;
@@ -577,19 +632,17 @@ const ChatModule = {
     }
     this.msgListEl.scrollTop = this.msgListEl.scrollHeight;
   },
-  sendMessage() {
+   sendMessage() {
     const content = this.inputEl.value.trim();
     if (!content) return;
-    if (this.activeContactId) {
-      this.messageList.push({ role: "user", content, time: Date.now() });
-      this.saveHistory();
-    }
-    this.inputEl.value = "";
-    this.renderMessages();
     if (!this.activeContactId) {
+      this.inputEl.value = "";
       Toast.show("提示：未选中联系人，消息不会保存");
       return;
     }
+    this.messageList.push({ role: "user", content, time: Date.now() });
+    this.saveHistory();
+    this.inputEl.value = "";
     this.isTyping = true;
     this.renderMessages();
     setTimeout(() => {
