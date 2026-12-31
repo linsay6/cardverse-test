@@ -116,6 +116,52 @@ export const ModalAvatarNick = {
           }
         }
       }
+      if (contact.myAvatarRandom?.enable && contact.myAvatarPool?.length > 0) {
+        const cfg = contact.myAvatarRandom;
+        const gapMinMs = cfg.minHour * 3600 * 1000;
+        const gapMaxMs = cfg.maxHour * 3600 * 1000;
+        const diff = nowTs - (cfg.lastTriggerTs || 0);
+        if (diff >= gapMinMs) {
+          const randWait = Math.floor(Math.random() * (gapMaxMs - gapMinMs) + gapMinMs);
+          if (diff >= randWait) {
+            const randImg = contact.myAvatarPool[Math.floor(Math.random() * contact.myAvatarPool.length)];
+            contact.myAvatarRandom.lastTriggerTs = nowTs;
+            Store.set("contactList", contactList);
+            const fakeApply = {
+              targetType: "myAvatar",
+              newVal: randImg,
+              desc: `${contact.name}邀请你换上这个头像`,
+              from: "ta"
+            };
+            if (this.maskDom) {
+              this.openApplyCountdownModal(fakeApply);
+            }
+          }
+        }
+      }
+      if (contact.myNickRandom?.enable && contact.myNickPool?.length > 0) {
+        const cfg = contact.myNickRandom;
+        const gapMinMs = cfg.minHour * 3600 * 1000;
+        const gapMaxMs = cfg.maxHour * 3600 * 1000;
+        const diff = nowTs - (cfg.lastTriggerTs || 0);
+        if (diff >= gapMinMs) {
+          const randWait = Math.floor(Math.random() * (gapMaxMs - gapMinMs) + gapMinMs);
+          if (diff >= randWait) {
+            const randNick = contact.myNickPool[Math.floor(Math.random() * contact.myNickPool.length)];
+            contact.myNickRandom.lastTriggerTs = nowTs;
+            Store.set("contactList", contactList);
+            const fakeApply = {
+              targetType: "myNick",
+              newVal: randNick,
+              desc: `${contact.name}向你发起变更你的昵称为：${randNick}`,
+              from: "ta"
+            };
+            if (this.maskDom) {
+              this.openApplyCountdownModal(fakeApply);
+            }
+          }
+        }
+      }
     });
   },
     open(parentDom, cid, closeCb) {
@@ -365,7 +411,16 @@ export const ModalAvatarNick = {
     panel.style.msOverflowStyle = "none";
     panel.id = "modal-panel";
     const panelScrollStyle = document.createElement("style");
-    panelScrollStyle.textContent = `#modal-panel::-webkit-scrollbar{display:none}`;
+    panelScrollStyle.textContent = `#modal-panel::-webkit-scrollbar{display:none}
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+      }
+      input[type="number"] {
+        -moz-appearance: textfield;
+      }
+    `;
     document.head.appendChild(panelScrollStyle);
     const head = document.createElement("div");
     head.style.padding = "14px 16px";
@@ -375,16 +430,6 @@ export const ModalAvatarNick = {
     head.style.borderBottom = "1px solid #eee";
     head.innerHTML = `<span style="font-weight:bold;font-size:16px">头像昵称互动</span><button id="modal-an-close" style="border:none;background:none;font-size:20px">×</button>`;
     panel.appendChild(head);
-    const testBar = document.createElement("div");
-    testBar.style.padding = "8px 16px";
-    testBar.style.background = "#fff0cc";
-    testBar.style.borderBottom = "1px solid #eee";
-    testBar.innerHTML = `
-      <div style="font-size:12px;color:#999;margin-bottom:4px">【本地模拟测试｜发布版本删除此块】</div>
-      <button id="sim-ta-avatar" style="padding:4px 8px;margin-right:6px">模拟TA发起头像申请</button>
-      <button id="sim-ta-nick" style="padding:4px 8px">模拟TA发起昵称申请</button>
-    `;
-    panel.appendChild(testBar);
     const mainTabWrap = document.createElement("div");
     mainTabWrap.style.display = "flex";
     mainTabWrap.style.borderBottom = "1px solid #eee";
@@ -485,7 +530,7 @@ export const ModalAvatarNick = {
       const minVal = Number(cfg.minHour ?? 2);
       hourRow.innerHTML = `
         <span style="font-size:13px">最小小时</span>
-        <input id="rand-min" type="number" min="1" value="${minVal}" style="width:60px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center">
+        <input id="rand-min" type="number" min="1" value="${minVal}" style="width:70px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center;outline:none">
       `;
       randBox.appendChild(hourRow);
       const hourRow2 = document.createElement("div");
@@ -496,7 +541,7 @@ export const ModalAvatarNick = {
       const maxVal = Number(cfg.maxHour ?? 6);
       hourRow2.innerHTML = `
         <span style="font-size:13px">最大小时</span>
-        <input id="rand-max" type="number" min="1" value="${maxVal}" style="width:60px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center">
+        <input id="rand-max" type="number" min="1" value="${maxVal}" style="width:70px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center;outline:none">
       `;
       randBox.appendChild(hourRow2);
     } else {
@@ -524,7 +569,7 @@ export const ModalAvatarNick = {
       const minVal = Number(cfg.minHour ?? 2);
       hourRow.innerHTML = `
         <span style="font-size:13px">最小小时</span>
-        <input id="rand-min" type="number" min="1" value="${minVal}" style="width:60px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center">
+        <input id="rand-min" type="number" min="1" value="${minVal}" style="width:70px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center;outline:none">
       `;
       randBox.appendChild(hourRow);
       const hourRow2 = document.createElement("div");
@@ -535,41 +580,38 @@ export const ModalAvatarNick = {
       const maxVal = Number(cfg.maxHour ?? 6);
       hourRow2.innerHTML = `
         <span style="font-size:13px">最大小时</span>
-        <input id="rand-max" type="number" min="1" value="${maxVal}" style="width:60px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center">
+        <input id="rand-max" type="number" min="1" value="${maxVal}" style="width:70px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center;outline:none">
       `;
       randBox.appendChild(hourRow2);
     }
     contentWrap.appendChild(randBox);
-    const inMin = panel.querySelector("#rand-min");
-    const inMax = panel.querySelector("#rand-max");
+    const inMin = randBox.querySelector("#rand-min");
+    const inMax = randBox.querySelector("#rand-max");
     if (inMin && inMax) {
       const key = this.mainTab === "avatar" ? (this.subTab === "ta" ? "taAvatarRandom" : "myAvatarRandom") : (this.subTab === "ta" ? "taNickRandom" : "myNickRandom");
-      inMin.onchange = async () => {
-        const v1 = Number(inMin.value);
-        const v2 = Number(inMax.value);
-        if (v1 >= 1 && v2 >= v1) {
+      let lastSavedMin = Number(this.contactInfo[key].minHour ?? 2);
+      let lastSavedMax = Number(this.contactInfo[key].maxHour ?? 6);
+      const saveRange = async () => {
+        const v1 = parseInt(inMin.value, 10);
+        const v2 = parseInt(inMax.value, 10);
+        if (!Number.isNaN(v1) && !Number.isNaN(v2) && v1 >= 1 && v2 >= v1) {
+          if (v1 === lastSavedMin && v2 === lastSavedMax) return;
+          lastSavedMin = v1;
+          lastSavedMax = v2;
           this.contactInfo[key].minHour = v1;
           this.contactInfo[key].maxHour = v2;
           await this.saveContact();
           Toast.show("区间已保存");
-          this.render();
         } else {
-          Toast.show("最大必须大于等于最小");
+          Toast.show("最大必须大于等于最小，且最小不能小于1");
+          inMin.value = lastSavedMin;
+          inMax.value = lastSavedMax;
         }
-      }
-      inMax.onchange = async () => {
-        const v1 = Number(inMin.value);
-        const v2 = Number(inMax.value);
-        if (v1 >= 1 && v2 >= v1) {
-          this.contactInfo[key].minHour = v1;
-          this.contactInfo[key].maxHour = v2;
-          await this.saveContact();
-          Toast.show("区间已保存");
-          this.render();
-        } else {
-          Toast.show("最大必须大于等于最小");
-        }
-      }
+      };
+      inMin.onchange = saveRange;
+      inMin.onblur = saveRange;
+      inMax.onchange = saveRange;
+      inMax.onblur = saveRange;
     }
     let poolArr, poolKey, targetType;
     if (this.mainTab === "avatar") {
@@ -786,30 +828,6 @@ export const ModalAvatarNick = {
     contentWrap.appendChild(poolArea);
     panel.appendChild(contentWrap);
     this.maskDom.appendChild(panel);
-    const simAvatarBtn = panel.querySelector("#sim-ta-avatar");
-    const simNickBtn = panel.querySelector("#sim-ta-nick");
-    if (simAvatarBtn) {
-            simAvatarBtn.onclick = () => {
-        const fakeApply = {
-          targetType: "taAvatar",
-          newVal: "",
-          desc: "TA发起变更自己头像申请",
-          from: "ta"
-        };
-        this.openApplyCountdownModal(fakeApply);
-      }
-    }
-    if (simNickBtn) {
-      simNickBtn.onclick = () => {
-        const fakeApply = {
-          targetType: "myNick",
-          newVal: "星光",
-          desc: `TA向我发起变更我的昵称为：星光`,
-          from: "ta"
-        };
-        this.openApplyCountdownModal(fakeApply);
-      }
-    }
     panel.querySelectorAll("[data-del-idx]").forEach(btn => {
       btn.onclick = async (e) => {
         e.stopPropagation();
