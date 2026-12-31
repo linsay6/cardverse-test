@@ -142,11 +142,10 @@ export const ModalAvatarNick = {
     if (!this.contactInfo.taNickPool) this.contactInfo.taNickPool = [];
     if (!this.contactInfo.myNickPool) this.contactInfo.myNickPool = [];
     if (!this.contactInfo.pendingApplyList) this.contactInfo.pendingApplyList = [];
-        // 补全配置，保留用户已经修改的值，只补缺失字段
-    this.contactInfo.taAvatarRandom = Object.assign({ enable: false, minHour: 2, maxHour: 6, lastTriggerTs: 0 }, this.contactInfo.taAvatarRandom || {});
-    this.contactInfo.taNickRandom = Object.assign({ enable: false, minHour: 2, maxHour: 6, lastTriggerTs: 0 }, this.contactInfo.taNickRandom || {});
-    this.contactInfo.myAvatarRandom = Object.assign({ enable: false, minHour: 2, maxHour: 6, lastTriggerTs: 0 }, this.contactInfo.myAvatarRandom || {});
-    this.contactInfo.myNickRandom = Object.assign({ enable: false, minHour: 2, maxHour: 6, lastTriggerTs: 0 }, this.contactInfo.myNickRandom || {});
+    if (!this.contactInfo.taAvatarRandom) this.contactInfo.taAvatarRandom = { enable: false, minHour: 2, maxHour: 6, lastTriggerTs: 0 };
+    if (!this.contactInfo.taNickRandom) this.contactInfo.taNickRandom = { enable: false, minHour: 2, maxHour: 6, lastTriggerTs: 0 };
+    if (!this.contactInfo.myAvatarRandom) this.contactInfo.myAvatarRandom = { enable: false, minHour: 2, maxHour: 6, lastTriggerTs: 0 };
+    if (!this.contactInfo.myNickRandom) this.contactInfo.myNickRandom = { enable: false, minHour: 2, maxHour: 6, lastTriggerTs: 0 };
     if (!this.contactInfo.taApplyIntervalHours) this.contactInfo.taApplyIntervalHours = 4;
     this.mainTab = "avatar";
     this.subTab = "ta";
@@ -483,7 +482,7 @@ export const ModalAvatarNick = {
       hourRow.style.alignItems = "center";
       hourRow.style.justifyContent = "space-between";
       hourRow.style.padding = "6px 0 8px 0";
-           const minVal = Number(cfg.minHour) || 2;
+      const minVal = Number(cfg.minHour ?? 2);
       hourRow.innerHTML = `
         <span style="font-size:13px">最小小时</span>
         <input id="rand-min" type="number" min="1" value="${minVal}" style="width:60px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center">
@@ -494,7 +493,7 @@ export const ModalAvatarNick = {
       hourRow2.style.alignItems = "center";
       hourRow2.style.justifyContent = "space-between";
       hourRow2.style.padding = "6px 0 8px 0";
-      const maxVal = Number(cfg.maxHour) || 6;
+      const maxVal = Number(cfg.maxHour ?? 6);
       hourRow2.innerHTML = `
         <span style="font-size:13px">最大小时</span>
         <input id="rand-max" type="number" min="1" value="${maxVal}" style="width:60px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center">
@@ -522,7 +521,7 @@ export const ModalAvatarNick = {
       hourRow.style.alignItems = "center";
       hourRow.style.justifyContent = "space-between";
       hourRow.style.padding = "6px 0 8px 0";
-           const minVal = Number(cfg.minHour) || 2;
+      const minVal = Number(cfg.minHour ?? 2);
       hourRow.innerHTML = `
         <span style="font-size:13px">最小小时</span>
         <input id="rand-min" type="number" min="1" value="${minVal}" style="width:60px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center">
@@ -533,12 +532,11 @@ export const ModalAvatarNick = {
       hourRow2.style.alignItems = "center";
       hourRow2.style.justifyContent = "space-between";
       hourRow2.style.padding = "6px 0 8px 0";
-      const maxVal = Number(cfg.maxHour) || 6;
+      const maxVal = Number(cfg.maxHour ?? 6);
       hourRow2.innerHTML = `
         <span style="font-size:13px">最大小时</span>
         <input id="rand-max" type="number" min="1" value="${maxVal}" style="width:60px;padding:6px;border:1px solid #ddd;border-radius:6px;text-align:center">
       `;
-
       randBox.appendChild(hourRow2);
     }
     contentWrap.appendChild(randBox);
